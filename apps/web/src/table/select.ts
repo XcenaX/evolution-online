@@ -1,0 +1,53 @@
+// What the player is in the middle of choosing, and which animals are valid targets for it.
+import { create } from 'zustand';
+import type { Cid, Intent } from '@evo/engine';
+
+export type Selection =
+  | { kind: 'none' }
+  /** Card preview open: choose a half or «Животным». */
+  | { kind: 'card'; cid: Cid }
+  /** A trait side chosen: pick its animal(s). */
+  | { kind: 'trait'; cid: Cid; side: 0 | 1; first?: Cid }
+  /** Feeding: own animal clicked, its actions are shown. */
+  | { kind: 'animal'; id: Cid }
+  | { kind: 'attack'; predator: Cid }
+  | { kind: 'piracy'; pirate: Cid };
+
+export const useSel = create<{ sel: Selection; logOpen: boolean | null }>(() => ({ sel: { kind: 'none' }, logOpen: null }));
+export const select = (sel: Selection) => useSel.setState({ sel });
+export const cancel = () => useSel.setState({ sel: { kind: 'none' } });
+
+/** For every clickable animal: the intents a click on it may lead to. */
+export function targetsFor(sel: Selection, legal: Intent[]): Map<Cid, Intent[]> {
+  const m = new Map<Cid, Intent[]>();
+  const add = (id: Cid, i: Intent) => m.set(id, [...(m.get(id) ?? []), i]);
+  for (const i of legal) {
+    if (sel.kind === 'trait' && i.t === 'playTrait' && i.cid === sel.cid && i.side === sel.side) {
+      if (i.target2 === undefined) add(i.target, i);
+      else if (sel.first === undefined) add(i.target, i);
+      else if (i.target === sel.first) add(i.target2, i);
+    }
+    if (sel.kind === 'attack' && i.t === 'attack' && i.predator === sel.predator) add(i.target, i);
+    if (sel.kind === 'piracy' && i.t === 'piracy' && i.pirate === sel.pirate) add(i.target, i);
+  }
+  return m;
+}
+
+/** Intents of the feeding phase that belong to one of my animals. */
+export function actionsOf(id: Cid, legal: Intent[]): Intent[] {
+  return legal.filter((i) => {
+    switch (i.t) {
+      case 'takeFood':
+      case 'useFat':
+      case 'hibernate':
+      case 'graze':
+        return i.animal === id;
+      case 'attack':
+        return i.predator === id;
+      case 'piracy':
+        return i.pirate === id;
+      default:
+        return false;
+    }
+  });
+}

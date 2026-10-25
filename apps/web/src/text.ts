@@ -1,65 +1,69 @@
-// Russian texts: animal labels and the event log.
-import { TRAITS, type Cid, type GameEvent, type PlayerView } from '@evo/engine';
+// Russian texts: the chronicle lines for game events.
+import { TRAITS, type Cid, type GameEvent, type TraitId } from '@evo/engine';
 
-/** Stable per-owner names: «Ламарк · 2». Built from the log, so dead animals keep their name. */
-export function animalLabels(v: PlayerView): Map<Cid, string> {
-  const names = new Map(v.players.map((p) => [p.id, p.name]));
-  const counters = new Map<string, number>();
-  const out = new Map<Cid, string>();
-  for (const e of v.log) {
-    if (e.e !== 'animalPlayed') continue;
-    const n = (counters.get(e.by) ?? 0) + 1;
-    counters.set(e.by, n);
-    out.set(e.animal, `${names.get(e.by)} · ${n}`);
-  }
-  return out;
+export const traitName = (t: string) => TRAITS[t as TraitId]?.name ?? t;
+
+export interface Namer {
+  who(pid: string): string;
+  an(cid: Cid): string;
 }
 
-const trait = (t: string) => TRAITS[t as keyof typeof TRAITS]?.name ?? t;
+export type LineKind = 'turn' | 'phase' | 'play' | 'food' | 'hunt' | 'death' | 'info' | 'end';
 
-export function describe(e: GameEvent, v: PlayerView, label: Map<Cid, string>): string | null {
-  const who = (pid: string) => v.players.find((p) => p.id === pid)?.name ?? pid;
-  const an = (cid: Cid) => label.get(cid) ?? 'животное';
+export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind } | null {
+  const { who, an } = n;
   switch (e.e) {
     case 'turnStart':
-      return `— Ход ${e.turn}${e.last ? ' (последний!)' : ''}. Первым ходит ${who(e.first)}`;
+      return { text: `Ход ${e.turn}${e.last ? ' — последний!' : ''} Первым ходит ${who(e.first)}`, kind: 'turn' };
     case 'phase':
-      return e.phase === 'extinction' ? 'Фаза вымирания' : e.phase === 'feeding' ? 'Фаза питания' : e.phase === 'development' ? 'Фаза развития' : null;
+      if (e.phase === 'food') return null;
+      return { text: e.phase === 'extinction' ? 'Фаза вымирания' : e.phase === 'feeding' ? 'Фаза питания' : 'Фаза развития', kind: 'phase' };
     case 'animalPlayed':
-      return `${who(e.by)}: новое животное (${an(e.animal)})`;
+      return { text: `${who(e.by)}: новое животное (${an(e.animal)})`, kind: 'play' };
     case 'traitPlayed':
-      return `${who(e.by)}: «${trait(e.trait)}» → ${an(e.animal)}${e.animal2 ? ` и ${an(e.animal2)}` : ''}`;
+      return { text: `${who(e.by)}: «${traitName(e.trait)}» → ${an(e.animal)}${e.animal2 ? ` и ${an(e.animal2)}` : ''}`, kind: 'play' };
     case 'passed':
-      return `${who(e.by)}: пас`;
+      return { text: `${who(e.by)}: пас`, kind: 'info' };
     case 'foodRolled':
-      return `Кубики: ${e.dice.join(' + ')} → в кормовой базе ${e.food}`;
+      return { text: `Кубики: ${e.dice.join(' + ')} → в кормовой базе ${e.food}`, kind: 'food' };
     case 'food':
-      return `${an(e.animal)} ${e.fat ? 'запасает жир' : e.color === 'red' ? 'берёт еду' : 'получает синюю'}${e.via ? ` («${trait(e.via)}»)` : ''}`;
+      return {
+        text: `${an(e.animal)} ${e.fat ? 'запасает жир' : e.color === 'red' ? 'берёт еду' : 'получает синюю фишку'}${e.via ? ` («${traitName(e.via)}»)` : ''}`,
+        kind: 'food',
+      };
     case 'fatUsed':
-      return `${an(e.animal)} тратит жир (${e.count})`;
+      return { text: `${an(e.animal)} тратит жир: ${e.count}`, kind: 'food' };
     case 'grazed':
-      return `${an(e.animal)} топчет фишку еды`;
+      return { text: `${an(e.animal)} топчет фишку в кормовой базе`, kind: 'food' };
     case 'hibernated':
-      return `${an(e.animal)} впадает в спячку`;
+      return { text: `${an(e.animal)} впадает в спячку`, kind: 'food' };
     case 'stolen':
-      return `${an(e.pirate)} ворует еду у ${an(e.from)}`;
+      return { text: `${an(e.pirate)} крадёт еду у ${an(e.from)}`, kind: 'hunt' };
     case 'attack':
-      return `${an(e.predator)} нападает на ${an(e.target)}!`;
+      return { text: `${an(e.predator)} нападает на ${an(e.target)}!`, kind: 'hunt' };
     case 'redirected':
-      return `Мимикрия: атака переходит на ${an(e.to)}`;
+      return { text: `Мимикрия: атака переходит на ${an(e.to)}`, kind: 'hunt' };
     case 'ran':
-      return `${an(e.animal)} убегает: выпало ${e.roll} — ${e.escaped ? 'спаслось' : 'не вышло'}`;
+      return { text: `${an(e.animal)} убегает: выпало ${e.roll} — ${e.escaped ? 'спаслось!' : 'не вышло'}`, kind: 'hunt' };
     case 'tailLost':
-      return `${an(e.animal)} отбрасывает «${trait(e.trait)}» и выживает`;
+      return { text: `${an(e.animal)} отбрасывает «${traitName(e.trait)}» и выживает`, kind: 'hunt' };
     case 'eaten':
-      return `${an(e.predator)} съедает ${an(e.victim)}`;
+      return { text: `${an(e.predator)} съедает ${an(e.victim)}`, kind: 'death' };
     case 'died':
-      return `${an(e.animal)} ${e.reason === 'poison' ? 'погибает от яда' : 'вымирает от голода'}`;
+      return { text: `${an(e.animal)} ${e.reason === 'poison' ? 'погибает от яда' : 'вымирает от голода'}`, kind: 'death' };
     case 'dealt':
-      return `${who(e.to)} берёт карт: ${e.count}`;
+      return { text: `${who(e.to)} берёт карт: ${e.count}`, kind: 'info' };
     case 'endTurn':
       return null;
     case 'gameOver':
-      return `Игра окончена! Победа: ${e.winners.map(who).join(', ')}`;
+      return { text: `Игра окончена! Победа: ${e.winners.map(who).join(', ')}`, kind: 'end' };
   }
+}
+
+export function plural(n: number, one: string, few: string, many: string): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
 }

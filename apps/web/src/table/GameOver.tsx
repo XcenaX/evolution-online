@@ -1,0 +1,109 @@
+// Final table: places, points by animals / traits / food bonus, and every surviving animal's worth.
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { TRAITS, type PlayerView } from '@evo/engine';
+import { AnimalArt } from '../art/animals';
+import { TraitIcon } from '../art/traits';
+import { useDirector } from '../director/director';
+import { colorOf } from './layout';
+
+export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerView; onClose(): void; onRestart?: () => void; onExit(): void }) {
+  const r = view.result!;
+  const me = useDirector((s) => s.me);
+  const labels = useDirector((s) => s.labels);
+  const [open, setOpen] = useState<string | null>(r.winners[0] ?? null);
+  const name = (pid: string) => (pid === me ? 'Вы' : view.players.find((p) => p.id === pid)?.name ?? pid);
+  const rows = [...r.scores].sort((a, b) => b.total - a.total || b.discard - a.discard);
+  const won = r.winners.includes(me);
+  return (
+    <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+      <motion.div className="modal gameover" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }}>
+        <div className="go-title">{won ? 'Ваш вид победил!' : `Победа: ${r.winners.map(name).join(', ')}`}</div>
+        <div className="go-sub">{won ? 'Естественный отбор на вашей стороне' : 'Эволюция бывает жестока. Ещё партию?'}</div>
+        <div className="go-table-wrap">
+          <table className="go-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Игрок</th>
+                <th data-tip="2 очка за каждое выжившее животное">Животные</th>
+                <th data-tip="1 очко за каждое свойство">Свойства</th>
+                <th data-tip="Доп. потребность в еде: Хищник, Большой +1, Паразит +2">Бонус</th>
+                <th>Итого</th>
+                <th data-tip="При равенстве очков побеждает тот, у кого больше сброс">Сброс</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((x, i) => (
+                <tr key={x.pid} className={`${r.winners.includes(x.pid) ? 'win' : ''} ${open === x.pid ? 'open' : ''}`} onClick={() => setOpen(open === x.pid ? null : x.pid)}>
+                  <td>{i + 1}</td>
+                  <td>
+                    <span className="go-dot" style={{ background: colorOf(view, x.pid) }} /> {name(x.pid)}
+                    {r.winners.includes(x.pid) && ' 🏆'}
+                  </td>
+                  <td>
+                    {x.animals} <small>×2 = {x.animals * 2}</small>
+                  </td>
+                  <td>{x.traits}</td>
+                  <td>{x.bonus}</td>
+                  <td>
+                    <b>{x.total}</b>
+                  </td>
+                  <td>{x.discard}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {open && <Breakdown view={view} pid={open} labels={labels} title={name(open)} />}
+        <div className="go-buttons">
+          {onRestart && (
+            <button className="btn gold big" onClick={onRestart}>
+              Ещё партию
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>
+            К столу
+          </button>
+          <button className="btn ghost" onClick={onExit}>
+            В меню
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+function Breakdown({ view, pid, labels, title }: { view: PlayerView; pid: string; labels: Record<number, string>; title: string }) {
+  const p = view.players.find((x) => x.id === pid);
+  if (!p) return null;
+  return (
+    <div className="go-break">
+      <div className="go-break-title">{title}: кто выжил</div>
+      {p.animals.length === 0 && <div className="go-none">Никого не осталось…</div>}
+      <div className="go-animals">
+        {p.animals.map((id) => {
+          const a = view.animals[id];
+          if (!a) return null;
+          const links = view.links.filter((l) => l.a === id);
+          const bonus = a.traits.reduce((s, t) => s + TRAITS[t.trait].food, 0);
+          const pts = 2 + a.traits.length + links.length + bonus;
+          return (
+            <div key={id} className="go-animal" data-tip={labels[id]}>
+              <AnimalArt cid={id} className="go-art" />
+              <div className="go-traits">
+                {a.traits.map((t) => (
+                  <TraitIcon key={t.cid} trait={t.trait} size={14} />
+                ))}
+                {links.map((l) => (
+                  <TraitIcon key={l.id} trait={l.trait} size={14} />
+                ))}
+              </div>
+              <b className="go-pts">{pts}</b>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
