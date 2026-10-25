@@ -15,6 +15,8 @@ export interface RoomManagerOptions {
   maxRooms?: number;
   /** How often rooms are checked for hand-over and removal (ms). */
   sweepMs?: number;
+  /** Per-socket flood limit (messages per second). */
+  maxEventsPerSecond?: number;
   /** Saved rooms older than this are not restored (ms). */
   maxAgeMs?: number;
 }
@@ -24,6 +26,7 @@ const SAVE_DELAY_MS = 200;
 export class RoomManager {
   readonly rooms = new Map<string, Room>();
   readonly timing: Timing;
+  readonly maxEventsPerSecond: number;
   transport: TransportHooks = { room() {}, game() {}, notice() {}, kicked() {} };
   private dirty = new Set<Room>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -32,6 +35,7 @@ export class RoomManager {
 
   constructor(private opts: RoomManagerOptions = {}) {
     this.timing = { ...DEFAULT_TIMING, ...opts.timing };
+    this.maxEventsPerSecond = opts.maxEventsPerSecond ?? 40;
     this.hooks = {
       room: (r) => this.transport.room(r),
       game: (r, f) => this.transport.game(r, f),

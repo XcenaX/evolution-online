@@ -23,8 +23,6 @@ interface RawSocket {
   on(event: string, fn: (payload: any, ack?: (r: unknown) => void) => void): void;
 }
 
-const MAX_EVENTS_PER_SECOND = 40;
-
 const validToken = (t: unknown): t is string => typeof t === 'string' && t.length >= 8 && t.length <= 128;
 
 function toNetError(e: unknown): NetError {
@@ -104,7 +102,7 @@ export function attachSockets(io: EvoServer, rooms: RoomManager) {
             s.data.windowStart = now;
             s.data.hits = 0;
           }
-          if (++s.data.hits > MAX_EVENTS_PER_SECOND) throw new RoomError('too_fast', 'Слишком часто');
+          if (++s.data.hits > rooms.maxEventsPerSecond) throw new RoomError('too_fast', 'Слишком часто');
           if (typeof payload !== 'object' || payload === null) payload = {} as C2S[K];
           const extra = fn(payload) ?? {};
           if (typeof ack === 'function') ack({ ok: true, ...extra });
