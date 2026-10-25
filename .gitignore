@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+*.log
+/tmp/
+__pycache__/
+*.py[cod]
+.claude/worktrees/
+# print-ready fan PDF is large and regenerable from the archive
+data/source/fan83/*.pdf

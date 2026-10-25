@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest';
+import { apply, cardCount, createGame, legalActions, need, viewFor, type GameState } from '../src';
+import { animal, feeding, hand, link, run, table } from './harness';
+
+const eaten = (s: GameState, id: number) => !s.animals[id];
+
+describe('setup', () => {
+  it('deals six cards, 84-card base deck', () => {
+    const s = createGame({ seed: 'x', players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }, { id: 'C', name: 'C' }] });
+    expect(cardCount(s)).toBe(84);
+    expect(s.players.map((p) => p.hand.length)).toEqual([6, 6, 6]);
+    expect(s.deck.length).toBe(84 - 18);
+    expect(s.phase).toBe('development');
+  });
+
+  it('is deterministic by seed', () => {
+    const mk = () => createGame({ seed: 42, players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
+    expect(mk().deck).toEqual(mk().deck);
+  });
+});
+
+describe('development', () => {
+  it('plays animals and traits, then rolls the food bank', () => {
+    let s = table(2);
+    const [a1, t1] = hand(s, 'A', ['swimming', 'big+carnivorous', 'running']);
+    const [b1] = hand(s, 'B', ['running']);
+    s.players.forEach((p) => (p.passed = false));
+    s = run(s, { t: 'playAnimal', by: 'A', cid: a1 }, { t: 'playAnimal', by: 'B', cid: b1 });
+    s = run(s, { t: 'playTrait', by: 'A', cid: t1, side: 1, target: a1 });
+    expect(s.animals[a1].traits.map((t) => t.trait)).toEqual(['carnivorous']);
+    // B has no cards left and auto-passed; A passes too
+    s = run(s, { t: 'pass', by: 'A' });
+    expect(s.phase).toBe('feeding');
+    expect(s.feeding.dice.length).toBe(1);
+    expect(s.feeding.food).toBeGreaterThanOrEqual(3);
+  });
+
+  it('parasite goes only on an opponent, no duplicate traits, scavenger excludes carnivore', () => {
+    const s = table(2);
+    const mine = animal(s, 'A', ['carnivorous']);
+    const theirs = animal(s, 'B');
+    const [par, sc, carn] = hand(s, 'A', ['parasite+carnivorous', 'scavenger', 'poisonous+carnivorous']);
+    const acts = legalActions(s, 'A');
+    const on = (cid: number, side: number) => acts.filter((a) => a.t === 'playTrait' && a.cid === cid && a.side === side).map((a) => (a as { target: number }).target);
+    expect(on(par, 0)).toEqual([theirs]);
+    expect(on(sc, 0)).toEqual([]); // only animal of A is a carnivore
+    expect(on(carn, 1)).toEqual([]); // already a carnivore
+  });
+
+  it('pair traits need two own animals', () => {
+    const s = table(2);
+    const a = animal(s, 'A');
+    const b = animal(s, 'A');
+    animal(s, 'B');
+    const [sym] = hand(s, 'A', ['symbiosis']);
+    const pairs = legalActions(s, 'A').filter((x) => x.t === 'playTrait' && x.cid === sym);
+    expect(pairs).toHaveLength(2); // a→b and b→a (symbiont matters)
+    const s2 = apply(s, { t: 'playTrait', by: 'A', cid: sym, side: 0, target: a, target2: b });
+    expect(s2.links).toHaveLength(1);
+  });
+});
+
+describe('feeding basics', () => {
+  it('need adds big, carnivore and parasite', () => {
+    const s = table(2);
+    const id = animal(s, 'A', ['big', 'carnivorous', 'parasite']);
+    expect(need(s.animals[id])).toBe(5);
+  });
+
+  it('must take food while possible; fed animals refuse more', () => {
+    let s = feeding(table(2), 3);
+    const a = animal(s, 'A');
+    animal(s, 'B');
+    expect(legalActions(s, 'A').some((x) => x.t === 'endTurn')).toBe(false);
+    s = run(s, { t: 'takeFood', by: 'A', animal: a });
+    expect(s.animals[a].food).toBe(1);
+    // A's only animal is fed: sub-turn closes automatically
+    expect(s.current).toBe(1);
+  });
+
+  it('feeding ends after everyone idles, hungry animals die, survivors draw +1', () => {
+    let s = feeding(table(2), 1);
+    const a = animal(s, 'A');
+    const b = animal(s, 'B');
+    s = run(s, { t: 'takeFood', by: 'A', animal: a });
+    // bank is empty now: nobody can do anything -> extinction -> next turn
+    expect(s.turn).toBe(2);
+    expect(s.animals[a]).toBeDefined();
+    expect(s.animals[b]).toBeUndefined();
+    expect(s.players[0].hand.length).toBe(2);
+    expect(s.players[1].hand.length).toBe(6); // no animals, no cards
+    expect(cardCount(s)).toBe(84);
+  });
+});
+
+describe('carnivore and defences', () => {
+  it('eats an unprotected animal and gets two blue tokens', () => {
+    let s = feeding(table(2), 0);
+    const c = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B');
+    s = run(s, { t: 'attack', by: 'A', predator: c, target: v });
+    expect(eaten(s, v)).toBe(true);
+    expect(s.players[1].discard).toContain(v);
+  });
+
+  it('respects big, swimming, camouflage, burrowing and symbiosis', () => {
+    const s = feeding(table(2), 0);
+    const c = animal(s, 'A', ['carnivorous']);
+    const big = animal(s, 'B', ['big']);
+    const swim = animal(s, 'B', ['swimming']);
+    const cam = animal(s, 'B', ['camouflage']);
+    const bur = animal(s, 'B', ['burrowing']);
+    s.animals[bur].food = 1;
+    const host = animal(s, 'B');
+    const prot = animal(s, 'B');
+    link(s, 'symbiosis', host, prot);
+    const targets = legalActions(s, 'A').filter((x) => x.t === 'attack').map((x) => (x as { target: number }).target);
+    expect(targets.sort()).toEqual([host].sort());
+    expect(targets).not.toContain(big);
+    expect(targets).not.toContain(swim);
+    expect(targets).not.toContain(cam);
+  });
+
+  it('mimicry redirects to the only other valid animal', () => {
+    let s = feeding(table(2), 5);
+    const c = animal(s, 'A', ['carnivorous']);
+    const m = animal(s, 'B', ['mimicry']);
+    const decoy = animal(s, 'B');
+    s = run(s, { t: 'attack', by: 'A', predator: c, target: m });
+    expect(eaten(s, m)).toBe(false);
+    expect(eaten(s, decoy)).toBe(true);
+  });
+
+  it('tail loss asks the defender, predator gets one token, poison does not trigger', () => {
+    let s = feeding(table(2), 5);
+    const c = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B', ['tailLoss', 'poisonous']);
+    s = run(s, { t: 'attack', by: 'A', predator: c, target: v });
+    expect(s.pending?.who).toBe('B');
+    const poison = s.animals[v].traits[1].cid;
+    s = run(s, { t: 'defend', by: 'B', choice: 'tailLoss', card: poison });
+    expect(s.animals[v].traits.map((t) => t.trait)).toEqual(['tailLoss']);
+    expect(s.animals[c].food).toBe(1);
+    expect(s.animals[c].poisoned).toBe(false);
+  });
+
+  it('running is rolled automatically and logged', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      let s = feeding(table(2, seed), 5);
+      const c = animal(s, 'A', ['carnivorous']);
+      const v = animal(s, 'B', ['running']);
+      s = run(s, { t: 'attack', by: 'A', predator: c, target: v });
+      const ran = s.log.find((e) => e.e === 'ran');
+      expect(ran).toBeDefined();
+      expect(eaten(s, v)).toBe(!(ran as { escaped: boolean }).escaped);
+    }
+  });
+
+  it('poisonous kills the predator at extinction; scavenger gets a token', () => {
+    let s = feeding(table(2), 0);
+    const c = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B', ['poisonous']);
+    const sc = animal(s, 'B', ['scavenger']);
+    s = run(s, { t: 'attack', by: 'A', predator: c, target: v });
+    expect(s.animals[c]).toBeUndefined(); // fed (2 blue) but poisoned
+    expect(s.log.some((e) => e.e === 'died' && e.reason === 'poison')).toBe(true);
+    expect(s.log.some((e) => e.e === 'food' && e.animal === sc && e.via === 'scavenger')).toBe(true);
+  });
+});
+
+describe('other traits', () => {
+  it('piracy steals from an unfed animal', () => {
+    let s = feeding(table(2), 0);
+    const pir = animal(s, 'A', ['piracy']);
+    const v = animal(s, 'B', ['big']);
+    s.animals[v].food = 1;
+    s = run(s, { t: 'piracy', by: 'A', pirate: pir, target: v });
+    expect(s.animals[v]?.food ?? 0).toBe(0);
+    expect(s.log.some((e) => e.e === 'stolen')).toBe(true);
+  });
+
+  it('grazing destroys bank food', () => {
+    let s = feeding(table(2), 3);
+    const g = animal(s, 'A', ['grazing']);
+    animal(s, 'B');
+    s = run(s, { t: 'graze', by: 'A', animal: g }, { t: 'takeFood', by: 'A', animal: g });
+    expect(s.feeding.food).toBe(1);
+  });
+
+  it('hibernation counts as fed but not two turns in a row', () => {
+    let s = feeding(table(2), 0);
+    const h = animal(s, 'A', ['hibernation']);
+    animal(s, 'B', ['carnivorous']);
+    s.animals[h].food = 0;
+    s = run(s, { t: 'hibernate', by: 'A', animal: h });
+    expect(s.animals[h].hibernating).toBe(true);
+  });
+
+  it('fat tissue stores food and converts it back', () => {
+    let s = feeding(table(2), 3);
+    const f = animal(s, 'A', ['fatTissue']);
+    animal(s, 'B');
+    s = run(s, { t: 'takeFood', by: 'A', animal: f });
+    s.current = 0;
+    s.feeding.mainDone = false;
+    s = run(s, { t: 'takeFood', by: 'A', animal: f });
+    expect(s.animals[f].traits[0].fat).toBe(true);
+    s.animals[f].food = 0;
+    s.current = 0;
+    s.feeding.mainDone = false;
+    s.feeding.food = 0;
+    s = run(s, { t: 'useFat', by: 'A', animal: f, count: 1 });
+    // the turn ran on to extinction: the fat-fed animal survived and its fat card is empty again
+    expect(s.log.some((e) => e.e === 'fatUsed' && e.animal === f)).toBe(true);
+    expect(s.animals[f].traits[0].fat).toBe(false);
+    expect(s.turn).toBe(2);
+  });
+
+  it('communication pulls red from the bank, cooperation gives blue', () => {
+    let s = feeding(table(2), 5);
+    const a = animal(s, 'A');
+    const b = animal(s, 'A');
+    const c = animal(s, 'A');
+    animal(s, 'B');
+    link(s, 'communication', a, b);
+    link(s, 'cooperation', b, c);
+    s = run(s, { t: 'takeFood', by: 'A', animal: a });
+    expect([a, b, c].map((id) => s.animals[id].food)).toEqual([1, 1, 1]);
+    expect(s.feeding.food).toBe(3);
+  });
+
+  it('symbiont must be fed before the protected animal eats', () => {
+    const s = feeding(table(2), 5);
+    const host = animal(s, 'A');
+    const prot = animal(s, 'A');
+    link(s, 'symbiosis', host, prot);
+    const takes = legalActions(s, 'A').filter((x) => x.t === 'takeFood').map((x) => (x as { animal: number }).animal);
+    expect(takes).toEqual([host]);
+  });
+});
+
+describe('view', () => {
+  it('hides other hands and the trait side of their animals', () => {
+    const s = createGame({ seed: 3, players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
+    const v = viewFor(s, 'A');
+    expect(v.players[1].hand).toBeNull();
+    expect(v.players[1].handCount).toBe(6);
+    for (const cid of s.players[1].hand) expect(v.cards[cid]).toBeUndefined();
+    for (const cid of s.players[0].hand) expect(v.cards[cid]).toBeDefined();
+    expect((v as unknown as { deck?: unknown }).deck).toBeUndefined();
+  });
+});

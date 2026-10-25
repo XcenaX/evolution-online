@@ -1,0 +1,587 @@
+// Game flow: setup, the four phases, intents and their legality.
+import { CARD_DEFS, TRAITS, buildDeck, type PairTraitId, type TraitId } from './content';
+import { nextRandom, rollDie, seedFrom, shuffle } from './rng';
+import {
+  canAttack,
+  canHunt,
+  canReceiveFood,
+  cardTraits,
+  filledFat,
+  has,
+  isFed,
+  linksOf,
+  need,
+  other,
+  player,
+  seatOf,
+  traitCount,
+} from './rules';
+import type { Animal, Attack, Cid, DefenseOption, GameState, Intent, Pid, ScoreLine } from './types';
+
+export class IllegalIntent extends Error {}
+
+export interface NewGameOptions {
+  seed: string | number;
+  players: { id: Pid; name: string; isBot?: boolean }[];
+  /** Card def ids; defaults to the base set. */
+  deck?: string[];
+  handSize?: number;
+}
+
+/** Food bank by player count: [dice, bonus]. 5–8 players follow the «two sets» rule. */
+export const FOOD_TABLE: Record<number, [number, number]> = {
+  2: [1, 2],
+  3: [2, 0],
+  4: [2, 2],
+  5: [3, 2],
+  6: [3, 4],
+  7: [4, 2],
+  8: [4, 4],
+};
+
+export function createGame(opts: NewGameOptions): GameState {
+  const n = opts.players.length;
+  if (n < 2 || n > 8) throw new Error('2–8 players');
+  const seed = seedFrom(opts.seed);
+  const defs = opts.deck ?? buildDeck();
+  const cards: Record<Cid, string> = {};
+  defs.forEach((d, i) => (cards[i + 1] = d));
+  const s: GameState = {
+    seed,
+    rng: seed,
+    players: opts.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, hand: [], discard: [], animals: [], passed: false })),
+    cards,
+    deck: [],
+    animals: {},
+    links: [],
+    nextLinkId: 1,
+    turn: 1,
+    first: 0,
+    current: 0,
+    lastTurn: false,
+    phase: 'development',
+    feeding: { food: 0, dice: [], mainDone: false, acted: false, idleStreak: 0 },
+    pending: null,
+    log: [],
+    result: null,
+  };
+  s.deck = shuffle(s, Object.keys(cards).map(Number));
+  const hand = opts.handSize ?? 6;
+  for (let k = 0; k < hand; k++) for (const p of s.players) if (s.deck.length) p.hand.push(s.deck.shift()!);
+  s.first = Math.floor(nextRandom(s) * n);
+  s.lastTurn = s.deck.length === 0;
+  startTurn(s);
+  return s;
+}
+
+export function replay(opts: NewGameOptions, intents: Intent[]): GameState {
+  let s = createGame(opts);
+  for (const i of intents) s = apply(s, i);
+  return s;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Legal actions
+
+export function legalActions(s: GameState, pid: Pid): Intent[] {
+  if (s.phase === 'gameOver') return [];
+  if (s.pending) {
+    if (s.pending.who !== pid) return [];
+    return s.pending.options.flatMap((o): Intent[] => {
+      if (o.t === 'running' || o.t === 'accept') return [{ t: 'defend', by: pid, choice: o.t }];
+      if (o.t === 'mimicry') return o.targets.map((redirect) => ({ t: 'defend', by: pid, choice: 'mimicry', redirect }));
+      return o.cards.map((card) => ({ t: 'defend', by: pid, choice: 'tailLoss', card }));
+    });
+  }
+  const p = s.players[s.current];
+  if (p.id !== pid) return [];
+  if (s.phase === 'development') return developmentActions(s, pid);
+  const out = feedingActions(s, pid);
+  if (s.feeding.mainDone || !mustTakeFood(s, pid)) out.push({ t: 'endTurn', by: pid });
+  return out;
+}
+
+function developmentActions(s: GameState, pid: Pid): Intent[] {
+  const p = player(s, pid);
+  const out: Intent[] = [];
+  const all = Object.values(s.animals);
+  const mine = p.animals.map((id) => s.animals[id]);
+  for (const cid of p.hand) {
+    out.push({ t: 'playAnimal', by: pid, cid });
+    cardTraits(s, cid).forEach((trait, i) => {
+      const side = i as 0 | 1;
+      if (TRAITS[trait].pair) {
+        for (const a of mine)
+          for (const b of mine)
+            if (a.id !== b.id && (trait === 'symbiosis' || a.id < b.id) && canPlayTrait(s, pid, trait, a, b))
+              out.push({ t: 'playTrait', by: pid, cid, side, target: a.id, target2: b.id });
+      } else {
+        for (const a of all) if (canPlayTrait(s, pid, trait, a)) out.push({ t: 'playTrait', by: pid, cid, side, target: a.id });
+      }
+    });
+  }
+  out.push({ t: 'pass', by: pid });
+  return out;
+}
+
+export function canPlayTrait(s: GameState, pid: Pid, trait: TraitId, a: Animal, b?: Animal): boolean {
+  const def = TRAITS[trait];
+  if (def.hostile) {
+    if (a.owner === pid || has(a, trait)) return false;
+    return true;
+  }
+  if (a.owner !== pid) return false;
+  if (def.pair) {
+    if (!b || b.owner !== pid || a.id === b.id) return false;
+    return !s.links.some((l) => l.trait === trait && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)));
+  }
+  if (trait !== 'fatTissue' && has(a, trait)) return false;
+  if (trait === 'scavenger' && has(a, 'carnivorous')) return false;
+  if (trait === 'carnivorous' && has(a, 'scavenger')) return false;
+  return true;
+}
+
+export function mustTakeFood(s: GameState, pid: Pid): boolean {
+  if (s.feeding.mainDone || s.feeding.food <= 0) return false;
+  return player(s, pid).animals.some((id) => canReceiveFood(s, s.animals[id]));
+}
+
+function feedingActions(s: GameState, pid: Pid): Intent[] {
+  const p = player(s, pid);
+  const out: Intent[] = [];
+  const mine = p.animals.map((id) => s.animals[id]);
+  const all = Object.values(s.animals);
+  const f = s.feeding;
+  if (!f.mainDone) {
+    if (f.food > 0) for (const a of mine) if (canReceiveFood(s, a)) out.push({ t: 'takeFood', by: pid, animal: a.id });
+    for (const a of mine)
+      if (canHunt(a)) for (const t of all) if (canAttack(s, a, t)) out.push({ t: 'attack', by: pid, predator: a.id, target: t.id });
+    for (const a of mine) {
+      const room = need(a) - a.food;
+      if (a.hibernating || room <= 0) continue;
+      for (let c = 1; c <= Math.min(filledFat(a), room); c++) out.push({ t: 'useFat', by: pid, animal: a.id, count: c });
+    }
+  }
+  for (const a of mine) {
+    if (has(a, 'piracy') && !a.piracyUsed && canReceiveFood(s, a))
+      for (const t of all) if (t.id !== a.id && t.food > 0 && !isFed(t)) out.push({ t: 'piracy', by: pid, pirate: a.id, target: t.id });
+    if (has(a, 'grazing') && !a.grazingUsed && f.food > 0) out.push({ t: 'graze', by: pid, animal: a.id });
+    if (has(a, 'hibernation') && !a.hibernating && !a.hibernatedLastTurn && !s.lastTurn && !isFed(a))
+      out.push({ t: 'hibernate', by: pid, animal: a.id });
+  }
+  return out;
+}
+
+export const intentKey = (i: Intent): string => JSON.stringify(i, Object.keys(i).sort());
+
+// ---------------------------------------------------------------------------------------------
+// Apply
+
+export function apply(state: GameState, intent: Intent): GameState {
+  const legal = legalActions(state, intent.by);
+  const key = intentKey(intent);
+  if (!legal.some((l) => intentKey(l) === key)) throw new IllegalIntent(`illegal: ${key}`);
+  const s = structuredClone(state);
+  switch (intent.t) {
+    case 'playAnimal': {
+      const p = player(s, intent.by);
+      p.hand.splice(p.hand.indexOf(intent.cid), 1);
+      s.animals[intent.cid] = newAnimal(intent.cid, p.id);
+      p.animals.push(intent.cid);
+      s.log.push({ e: 'animalPlayed', by: p.id, animal: intent.cid });
+      nextDeveloper(s, s.current + 1);
+      break;
+    }
+    case 'playTrait': {
+      const p = player(s, intent.by);
+      p.hand.splice(p.hand.indexOf(intent.cid), 1);
+      const trait = cardTraits(s, intent.cid)[intent.side]!;
+      if (TRAITS[trait].pair) {
+        s.links.push({ id: s.nextLinkId++, cid: intent.cid, trait: trait as PairTraitId, a: intent.target, b: intent.target2!, owner: p.id, used: false });
+      } else {
+        s.animals[intent.target].traits.push({ cid: intent.cid, trait });
+      }
+      s.log.push({ e: 'traitPlayed', by: p.id, trait, animal: intent.target, animal2: intent.target2, cid: intent.cid });
+      nextDeveloper(s, s.current + 1);
+      break;
+    }
+    case 'pass': {
+      s.players[s.current].passed = true;
+      s.log.push({ e: 'passed', by: intent.by });
+      nextDeveloper(s, s.current + 1);
+      break;
+    }
+    case 'takeFood': {
+      s.feeding.food--;
+      gainFood(s, s.animals[intent.animal], 'red', true);
+      markMain(s);
+      break;
+    }
+    case 'attack': {
+      markMain(s);
+      const pred = s.animals[intent.predator];
+      pred.carnivoreUsed = true;
+      s.log.push({ e: 'attack', predator: pred.id, target: intent.target });
+      resolveAttack(s, { predator: pred.id, target: intent.target, used: [] });
+      break;
+    }
+    case 'useFat': {
+      const a = s.animals[intent.animal];
+      let left = intent.count;
+      for (const t of a.traits) if (left > 0 && t.trait === 'fatTissue' && t.fat) (t.fat = false), left--;
+      a.food += intent.count;
+      s.log.push({ e: 'fatUsed', animal: a.id, count: intent.count });
+      markMain(s);
+      break;
+    }
+    case 'hibernate': {
+      s.animals[intent.animal].hibernating = true;
+      s.log.push({ e: 'hibernated', animal: intent.animal });
+      s.feeding.acted = true;
+      break;
+    }
+    case 'piracy': {
+      const pirate = s.animals[intent.pirate];
+      pirate.piracyUsed = true;
+      s.animals[intent.target].food--;
+      s.log.push({ e: 'stolen', pirate: pirate.id, from: intent.target });
+      gainFood(s, pirate, 'blue', false, 'piracy');
+      s.feeding.acted = true;
+      break;
+    }
+    case 'graze': {
+      s.animals[intent.animal].grazingUsed = true;
+      s.feeding.food--;
+      s.log.push({ e: 'grazed', animal: intent.animal });
+      s.feeding.acted = true;
+      break;
+    }
+    case 'endTurn': {
+      s.log.push({ e: 'endTurn', by: intent.by });
+      endSubturn(s);
+      return s;
+    }
+    case 'defend': {
+      const atk = s.pending!.attack;
+      s.pending = null;
+      applyDefense(s, atk, intent);
+      break;
+    }
+  }
+  if (s.phase === 'feeding' && !s.pending) autoAdvance(s);
+  return s;
+}
+
+function newAnimal(id: Cid, owner: Pid): Animal {
+  return {
+    id,
+    owner,
+    traits: [],
+    food: 0,
+    hibernating: false,
+    hibernatedLastTurn: false,
+    carnivoreUsed: false,
+    piracyUsed: false,
+    mimicryUsed: false,
+    poisoned: false,
+    grazingUsed: false,
+  };
+}
+
+function markMain(s: GameState) {
+  s.feeding.mainDone = true;
+  s.feeding.acted = true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Turn structure
+
+function startTurn(s: GameState) {
+  s.phase = 'development';
+  for (const p of s.players) p.passed = false;
+  s.log.push({ e: 'turnStart', turn: s.turn, first: s.players[s.first].id, last: s.lastTurn });
+  s.log.push({ e: 'phase', phase: 'development' });
+  nextDeveloper(s, s.first);
+}
+
+/** Hand the development phase to the next player (from seat `from`) who has not passed. */
+function nextDeveloper(s: GameState, from: number) {
+  const n = s.players.length;
+  for (let k = 0; k < n; k++) {
+    const idx = (from + k) % n;
+    const p = s.players[idx];
+    if (p.passed) continue;
+    if (p.hand.length === 0) {
+      p.passed = true;
+      s.log.push({ e: 'passed', by: p.id });
+      continue;
+    }
+    s.current = idx;
+    return;
+  }
+  startFeeding(s);
+}
+
+function startFeeding(s: GameState) {
+  s.log.push({ e: 'phase', phase: 'food' });
+  const [dice, bonus] = FOOD_TABLE[s.players.length];
+  const rolls = Array.from({ length: dice }, () => rollDie(s));
+  const food = rolls.reduce((x, y) => x + y, 0) + bonus;
+  s.feeding = { food, dice: rolls, mainDone: false, acted: false, idleStreak: 0 };
+  s.log.push({ e: 'foodRolled', dice: rolls, food });
+  s.phase = 'feeding';
+  s.log.push({ e: 'phase', phase: 'feeding' });
+  beginSubturn(s, s.first);
+  autoAdvance(s);
+}
+
+function beginSubturn(s: GameState, idx: number) {
+  s.current = idx % s.players.length;
+  s.feeding.mainDone = false;
+  s.feeding.acted = false;
+  for (const l of s.links) l.used = false;
+  for (const id of s.players[s.current].animals) s.animals[id].grazingUsed = false;
+}
+
+function endSubturn(s: GameState) {
+  s.feeding.idleStreak = s.feeding.acted ? 0 : s.feeding.idleStreak + 1;
+  if (s.feeding.idleStreak >= s.players.length) return extinction(s);
+  beginSubturn(s, s.current + 1);
+  autoAdvance(s);
+}
+
+/** Skip sub-turns where the player has nothing (more) to do. */
+function autoAdvance(s: GameState) {
+  while (s.phase === 'feeding' && !s.pending) {
+    const pid = s.players[s.current].id;
+    if (feedingActions(s, pid).length > 0) return;
+    // nothing left to do: close the sub-turn
+    s.feeding.idleStreak = s.feeding.acted ? 0 : s.feeding.idleStreak + 1;
+    if (s.feeding.idleStreak >= s.players.length) return extinction(s);
+    beginSubturn(s, s.current + 1);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Food
+
+export function gainFood(s: GameState, a: Animal, color: 'red' | 'blue', fromBank: boolean, via?: TraitId): boolean {
+  if (!canReceiveFood(s, a)) return false;
+  let fat = false;
+  if (!isFed(a)) a.food++;
+  else {
+    a.traits.find((t) => t.trait === 'fatTissue' && !t.fat)!.fat = true;
+    fat = true;
+  }
+  s.log.push({ e: 'food', animal: a.id, color, fat, via });
+  for (const l of linksOf(s, a.id)) {
+    if (l.used || !s.animals[a.id]) continue;
+    const o = s.animals[other(l, a.id)];
+    if (l.trait === 'communication' && color === 'red' && fromBank) {
+      if (s.feeding.food > 0 && canReceiveFood(s, o)) {
+        l.used = true;
+        s.feeding.food--;
+        gainFood(s, o, 'red', true, 'communication');
+      }
+    } else if (l.trait === 'cooperation') {
+      if (canReceiveFood(s, o)) {
+        l.used = true;
+        gainFood(s, o, 'blue', false, 'cooperation');
+      }
+    }
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Attacks
+
+function defenseOptions(s: GameState, atk: Attack): DefenseOption[] {
+  const t = s.animals[atk.target];
+  const pred = s.animals[atk.predator];
+  const opts: DefenseOption[] = [];
+  let mandatory = false;
+  if (has(t, 'running') && !atk.used.includes('running')) {
+    opts.push({ t: 'running' });
+    mandatory = true;
+  }
+  if (has(t, 'mimicry') && !t.mimicryUsed) {
+    const targets = player(s, t.owner)
+      .animals.filter((id) => id !== t.id)
+      .filter((id) => canAttack(s, pred, s.animals[id]));
+    if (targets.length) {
+      opts.push({ t: 'mimicry', targets });
+      mandatory = true;
+    }
+  }
+  if (has(t, 'tailLoss')) opts.push({ t: 'tailLoss', cards: [...t.traits.map((x) => x.cid), ...linksOf(s, t.id).map((l) => l.cid)] });
+  if (!mandatory) opts.push({ t: 'accept' });
+  return opts;
+}
+
+function resolveAttack(s: GameState, atk: Attack): void {
+  const opts = defenseOptions(s, atk);
+  const owner = s.animals[atk.target].owner;
+  if (opts.length === 1) {
+    const o = opts[0];
+    if (o.t === 'accept') return eat(s, atk);
+    if (o.t === 'running') return applyDefense(s, atk, { t: 'defend', by: owner, choice: 'running' });
+    if (o.t === 'mimicry' && o.targets.length === 1)
+      return applyDefense(s, atk, { t: 'defend', by: owner, choice: 'mimicry', redirect: o.targets[0] });
+  }
+  s.pending = { kind: 'defense', who: owner, attack: atk, options: opts };
+}
+
+function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend' }>): void {
+  const target = s.animals[atk.target];
+  switch (d.choice) {
+    case 'running': {
+      const roll = rollDie(s);
+      const escaped = roll >= 4;
+      s.log.push({ e: 'ran', animal: target.id, roll, escaped });
+      if (!escaped) resolveAttack(s, { ...atk, used: [...atk.used, 'running'] });
+      return;
+    }
+    case 'mimicry': {
+      target.mimicryUsed = true;
+      s.log.push({ e: 'redirected', from: target.id, to: d.redirect });
+      return resolveAttack(s, { predator: atk.predator, target: d.redirect, used: [] });
+    }
+    case 'tailLoss': {
+      const idx = target.traits.findIndex((t) => t.cid === d.card);
+      let trait: TraitId;
+      if (idx >= 0) {
+        trait = target.traits[idx].trait;
+        target.traits.splice(idx, 1);
+        player(s, target.owner).discard.push(d.card);
+      } else {
+        const link = s.links.find((l) => l.cid === d.card)!;
+        trait = link.trait;
+        removeLink(s, link.id);
+      }
+      s.log.push({ e: 'tailLost', animal: target.id, trait });
+      gainFood(s, s.animals[atk.predator], 'blue', false);
+      return;
+    }
+    case 'accept':
+      return eat(s, atk);
+  }
+}
+
+function eat(s: GameState, atk: Attack) {
+  const pred = s.animals[atk.predator];
+  const victim = s.animals[atk.target];
+  if (has(victim, 'poisonous')) pred.poisoned = true;
+  killAnimal(s, victim);
+  s.log.push({ e: 'eaten', predator: pred.id, victim: victim.id });
+  gainFood(s, pred, 'blue', false);
+  gainFood(s, pred, 'blue', false);
+  // one scavenger in the whole game gets a blue token, starting from the predator's owner clockwise
+  const n = s.players.length;
+  const start = seatOf(s, pred.owner);
+  for (let k = 0; k < n; k++) {
+    const p = s.players[(start + k) % n];
+    const sc = p.animals.map((id) => s.animals[id]).find((a) => has(a, 'scavenger') && canReceiveFood(s, a));
+    if (sc) {
+      gainFood(s, sc, 'blue', false, 'scavenger');
+      return;
+    }
+  }
+}
+
+function removeLink(s: GameState, linkId: number) {
+  const i = s.links.findIndex((l) => l.id === linkId);
+  const [l] = s.links.splice(i, 1);
+  player(s, l.owner).discard.push(l.cid);
+}
+
+function killAnimal(s: GameState, a: Animal) {
+  const p = player(s, a.owner);
+  for (const l of linksOf(s, a.id)) removeLink(s, l.id);
+  for (const t of a.traits) p.discard.push(t.cid);
+  p.discard.push(a.id);
+  p.animals.splice(p.animals.indexOf(a.id), 1);
+  delete s.animals[a.id];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Extinction, dealing, scoring
+
+function extinction(s: GameState): void {
+  s.log.push({ e: 'phase', phase: 'extinction' });
+  s.feeding.food = 0;
+  const n = s.players.length;
+  const dying: { a: Animal; reason: 'hunger' | 'poison' }[] = [];
+  for (let k = 0; k < n; k++)
+    for (const id of s.players[(s.first + k) % n].animals) {
+      const a = s.animals[id];
+      if (!isFed(a)) dying.push({ a, reason: 'hunger' });
+      else if (a.poisoned) dying.push({ a, reason: 'poison' });
+    }
+  for (const { a, reason } of dying) {
+    s.log.push({ e: 'died', animal: a.id, owner: a.owner, reason });
+    killAnimal(s, a);
+  }
+  if (s.lastTurn) return finish(s);
+
+  for (const a of Object.values(s.animals)) {
+    a.food = 0;
+    a.hibernatedLastTurn = a.hibernating;
+    a.hibernating = false;
+    a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = false;
+  }
+  const want = s.players.map((p) => (p.animals.length === 0 && p.hand.length === 0 ? 6 : p.animals.length + 1));
+  const got = s.players.map(() => 0);
+  let dealing = true;
+  while (dealing && s.deck.length) {
+    dealing = false;
+    for (let k = 0; k < n && s.deck.length; k++) {
+      const idx = (s.first + k) % n;
+      if (got[idx] < want[idx]) {
+        s.players[idx].hand.push(s.deck.shift()!);
+        got[idx]++;
+        dealing = true;
+      }
+    }
+  }
+  s.players.forEach((p, i) => got[i] && s.log.push({ e: 'dealt', to: p.id, count: got[i] }));
+  s.lastTurn = s.deck.length === 0;
+  s.first = (s.first + 1) % n;
+  s.turn++;
+  startTurn(s);
+}
+
+export function scoreOf(s: GameState, pid: Pid): ScoreLine {
+  const p = player(s, pid);
+  let traits = 0;
+  let bonus = 0;
+  for (const id of p.animals) {
+    const a = s.animals[id];
+    traits += traitCount(s, a);
+    for (const t of a.traits) bonus += TRAITS[t.trait].food;
+  }
+  const animals = p.animals.length;
+  return { pid, animals, traits, bonus, total: animals * 2 + traits + bonus, discard: p.discard.length };
+}
+
+function finish(s: GameState) {
+  s.phase = 'gameOver';
+  const scores = s.players.map((p) => scoreOf(s, p.id));
+  const best = Math.max(...scores.map((x) => x.total));
+  let top = scores.filter((x) => x.total === best);
+  const maxDiscard = Math.max(...top.map((x) => x.discard));
+  top = top.filter((x) => x.discard === maxDiscard);
+  const winners = top.map((x) => x.pid);
+  s.result = { scores, winners };
+  s.log.push({ e: 'gameOver', winners });
+}
+
+/** All cards accounted for: deck + hands + discards + table. Used by tests and the simulator. */
+export function cardCount(s: GameState): number {
+  let n = s.deck.length + s.links.length;
+  for (const p of s.players) n += p.hand.length + p.discard.length;
+  for (const a of Object.values(s.animals)) n += 1 + a.traits.length;
+  return n;
+}
+
+export { CARD_DEFS };

@@ -1,0 +1,157 @@
+import type { PairTraitId, TraitId } from './content';
+
+export type Pid = string;
+/** Physical card instance id. An animal's id is the cid of the card it was played from. */
+export type Cid = number;
+
+export interface TraitOnAnimal {
+  cid: Cid;
+  trait: TraitId;
+  /** Fat tissue only: a yellow token lies on this card. */
+  fat?: boolean;
+}
+
+export interface Animal {
+  id: Cid;
+  owner: Pid;
+  traits: TraitOnAnimal[];
+  /** Red + blue tokens. Yellow tokens live on fat tissue cards. */
+  food: number;
+  // per-turn flags (cleared at the end of the turn)
+  hibernating: boolean;
+  hibernatedLastTurn: boolean;
+  carnivoreUsed: boolean;
+  piracyUsed: boolean;
+  mimicryUsed: boolean;
+  poisoned: boolean;
+  /** Grazing: used during the current feeding round. */
+  grazingUsed: boolean;
+}
+
+export interface Link {
+  id: number;
+  cid: Cid;
+  trait: PairTraitId;
+  /** For symbiosis `a` is the symbiont, `b` is the protected animal. */
+  a: Cid;
+  b: Cid;
+  /** Played by (owner of the card, for the discard pile). */
+  owner: Pid;
+  /** Fired during the current feeding round. */
+  used: boolean;
+}
+
+export interface PlayerState {
+  id: Pid;
+  name: string;
+  isBot: boolean;
+  hand: Cid[];
+  discard: Cid[];
+  /** Animal ids in the order they were played. */
+  animals: Cid[];
+  passed: boolean;
+}
+
+export type Phase = 'development' | 'feeding' | 'gameOver';
+
+export interface Attack {
+  predator: Cid;
+  target: Cid;
+  /** Defensive reactions already used against this attack (on the current target). */
+  used: ('running' | 'mimicry')[];
+}
+
+export type Decision = {
+  kind: 'defense';
+  who: Pid;
+  attack: Attack;
+  /** What the defender may do right now. */
+  options: DefenseOption[];
+};
+
+export type DefenseOption =
+  | { t: 'running' }
+  | { t: 'mimicry'; targets: Cid[] }
+  | { t: 'tailLoss'; cards: Cid[] }
+  | { t: 'accept' };
+
+export interface FeedingState {
+  /** Food tokens in the food bank. */
+  food: number;
+  dice: number[];
+  /** Current player already made the main action (take food / attack / fat) this sub-turn. */
+  mainDone: boolean;
+  /** Current player did anything at all this sub-turn. */
+  acted: boolean;
+  /** Consecutive sub-turns that ended with no action at all. */
+  idleStreak: number;
+}
+
+export interface ScoreLine {
+  pid: Pid;
+  animals: number;
+  traits: number;
+  bonus: number;
+  total: number;
+  discard: number;
+}
+
+export interface GameState {
+  seed: number;
+  rng: number;
+  players: PlayerState[];
+  /** cid -> card def id */
+  cards: Record<Cid, string>;
+  deck: Cid[];
+  animals: Record<Cid, Animal>;
+  links: Link[];
+  nextLinkId: number;
+  turn: number;
+  /** Seat index of the first player this turn. */
+  first: number;
+  /** Seat index of the player who acts now. */
+  current: number;
+  lastTurn: boolean;
+  phase: Phase;
+  feeding: FeedingState;
+  pending: Decision | null;
+  log: GameEvent[];
+  result: { scores: ScoreLine[]; winners: Pid[] } | null;
+}
+
+export type Intent =
+  | { t: 'playAnimal'; by: Pid; cid: Cid }
+  | { t: 'playTrait'; by: Pid; cid: Cid; side: 0 | 1; target: Cid; target2?: Cid }
+  | { t: 'pass'; by: Pid }
+  | { t: 'takeFood'; by: Pid; animal: Cid }
+  | { t: 'attack'; by: Pid; predator: Cid; target: Cid }
+  | { t: 'useFat'; by: Pid; animal: Cid; count: number }
+  | { t: 'hibernate'; by: Pid; animal: Cid }
+  | { t: 'piracy'; by: Pid; pirate: Cid; target: Cid }
+  | { t: 'graze'; by: Pid; animal: Cid }
+  | { t: 'endTurn'; by: Pid }
+  | { t: 'defend'; by: Pid; choice: 'running' | 'accept' }
+  | { t: 'defend'; by: Pid; choice: 'mimicry'; redirect: Cid }
+  | { t: 'defend'; by: Pid; choice: 'tailLoss'; card: Cid };
+
+export type GameEvent =
+  | { e: 'turnStart'; turn: number; first: Pid; last: boolean }
+  | { e: 'phase'; phase: 'development' | 'food' | 'feeding' | 'extinction' }
+  | { e: 'animalPlayed'; by: Pid; animal: Cid }
+  | { e: 'traitPlayed'; by: Pid; trait: TraitId; animal: Cid; animal2?: Cid; cid: Cid }
+  | { e: 'passed'; by: Pid }
+  | { e: 'foodRolled'; dice: number[]; food: number }
+  | { e: 'food'; animal: Cid; color: 'red' | 'blue'; fat: boolean; via?: TraitId }
+  | { e: 'fatUsed'; animal: Cid; count: number }
+  | { e: 'grazed'; animal: Cid }
+  | { e: 'hibernated'; animal: Cid }
+  | { e: 'stolen'; pirate: Cid; from: Cid }
+  | { e: 'attack'; predator: Cid; target: Cid }
+  | { e: 'redirected'; from: Cid; to: Cid }
+  | { e: 'ran'; animal: Cid; roll: number; escaped: boolean }
+  | { e: 'tailLost'; animal: Cid; trait: TraitId }
+  | { e: 'eaten'; predator: Cid; victim: Cid }
+  | { e: 'died'; animal: Cid; owner: Pid; reason: 'hunger' | 'poison' }
+  | { e: 'dealt'; to: Pid; count: number }
+  | { e: 'endTurn'; by: Pid }
+  | { e: 'gameOver'; winners: Pid[] };
