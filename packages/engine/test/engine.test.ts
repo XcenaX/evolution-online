@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, cardCount, createGame, legalActions, need, scoreOf, viewFor, type GameState } from '../src';
+import { apply, applyWithFrames, cardCount, createGame, legalActions, need, scoreOf, viewFor, type GameState } from '../src';
 import { animal, feeding, hand, link, run, table } from './harness';
 
 const eaten = (s: GameState, id: number) => !s.animals[id];
@@ -260,5 +260,21 @@ describe('view', () => {
     for (const cid of s.players[1].hand) expect(v.cards[cid]).toBeUndefined();
     for (const cid of s.players[0].hand) expect(v.cards[cid]).toBeDefined();
     expect((v as unknown as { deck?: unknown }).deck).toBeUndefined();
+  });
+});
+
+describe('frames', () => {
+  it('records the state after every event of an intent', () => {
+    let s = feeding(table(2), 0);
+    const c = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B', ['poisonous']);
+    const before = s.log.length;
+    const { state, frames } = applyWithFrames(s, { t: 'attack', by: 'A', predator: c, target: v });
+    expect(frames.map((f) => f.e)).toEqual(state.log.slice(before));
+    const eatenAt = frames.findIndex((f) => f.e.e === 'eaten');
+    expect(frames[eatenAt].s.animals[v]).toBeUndefined();
+    expect(frames[eatenAt - 1].s.animals[v]).toBeDefined();
+    for (const f of frames) expect(cardCount(f.s)).toBe(84);
+    s = state;
   });
 });

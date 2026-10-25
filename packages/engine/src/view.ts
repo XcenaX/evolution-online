@@ -9,7 +9,7 @@ export interface PlayerView extends Omit<GameState, 'cards' | 'deck' | 'rng' | '
   players: (Omit<GameState['players'][number], 'hand' | 'discard'> & { hand: Cid[] | null; handCount: number; discard: Cid[] | null; discardCount: number })[];
 }
 
-export function viewFor(s: GameState, me: Pid | null): PlayerView {
+export function viewFor(s: GameState, me: Pid | null, opts: { log?: boolean } = {}): PlayerView {
   const visible: Record<Cid, string> = {};
   const show = (cid: Cid) => (visible[cid] = s.cards[cid]);
   for (const a of Object.values(s.animals)) {
@@ -26,6 +26,6 @@ export function viewFor(s: GameState, me: Pid | null): PlayerView {
     }
     return { ...p, hand: mine ? [...p.hand] : null, handCount: p.hand.length, discard: mine ? [...p.discard] : null, discardCount: p.discard.length };
   });
-  const { cards: _c, deck, rng: _r, players: _p, ...rest } = structuredClone(s);
-  return { ...rest, me, deckCount: deck.length, cards: visible, players };
+  const { cards: _c, deck, rng: _r, players: _p, log, ...rest } = s;
+  return { ...structuredClone(rest), log: opts.log === false ? [] : [...log], me, deckCount: deck.length, cards: visible, players };
 }

@@ -15,9 +15,48 @@ import {
   player,
   seatOf,
 } from './rules';
-import type { Animal, Attack, Cid, DefenseOption, GameState, Intent, Pid, ScoreLine } from './types';
+import type { Animal, Attack, Cid, DefenseOption, GameEvent, GameState, Intent, Pid, ScoreLine } from './types';
 
 export class IllegalIntent extends Error {}
+
+/** A game event together with the state right after it: the client plays these one by one. */
+export interface Frame {
+  e: GameEvent;
+  /** State after the event, with an empty log. */
+  s: GameState;
+}
+
+let recording: Frame[] | null = null;
+
+function emit(s: GameState, e: GameEvent) {
+  s.log.push(e);
+  if (recording) {
+    const { log: _log, ...rest } = s;
+    recording.push({ e, s: { ...structuredClone(rest), log: [] } });
+  }
+}
+
+function record<T>(fn: () => T): { result: T; frames: Frame[] } {
+  const prev = recording;
+  const frames: Frame[] = [];
+  recording = frames;
+  try {
+    return { result: fn(), frames };
+  } finally {
+    recording = prev;
+  }
+}
+
+export function createGameWithFrames(opts: NewGameOptions): { state: GameState; frames: Frame[] } {
+  const { result, frames } = record(() => createGame(opts));
+  return { state: result, frames };
+}
+
+/** Like `apply`, plus the intermediate states after every event the intent caused. */
+export function applyWithFrames(state: GameState, intent: Intent): { state: GameState; frames: Frame[] } {
+  const { result, frames } = record(() => apply(state, intent));
+  return { state: result, frames };
+}
 
 export interface NewGameOptions {
   seed: string | number;
@@ -187,7 +226,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       p.hand.splice(p.hand.indexOf(intent.cid), 1);
       s.animals[intent.cid] = newAnimal(intent.cid, p.id);
       p.animals.push(intent.cid);
-      s.log.push({ e: 'animalPlayed', by: p.id, animal: intent.cid });
+      emit(s, { e: 'animalPlayed', by: p.id, animal: intent.cid });
       nextDeveloper(s, s.current + 1);
       break;
     }
@@ -200,13 +239,13 @@ export function apply(state: GameState, intent: Intent): GameState {
       } else {
         s.animals[intent.target].traits.push({ cid: intent.cid, trait });
       }
-      s.log.push({ e: 'traitPlayed', by: p.id, trait, animal: intent.target, animal2: intent.target2, cid: intent.cid });
+      emit(s, { e: 'traitPlayed', by: p.id, trait, animal: intent.target, animal2: intent.target2, cid: intent.cid });
       nextDeveloper(s, s.current + 1);
       break;
     }
     case 'pass': {
       s.players[s.current].passed = true;
-      s.log.push({ e: 'passed', by: intent.by });
+      emit(s, { e: 'passed', by: intent.by });
       nextDeveloper(s, s.current + 1);
       break;
     }
@@ -220,7 +259,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       markMain(s);
       const pred = s.animals[intent.predator];
       pred.carnivoreUsed = true;
-      s.log.push({ e: 'attack', predator: pred.id, target: intent.target });
+      emit(s, { e: 'attack', predator: pred.id, target: intent.target });
       resolveAttack(s, { predator: pred.id, target: intent.target, used: [] });
       break;
     }
@@ -229,13 +268,13 @@ export function apply(state: GameState, intent: Intent): GameState {
       let left = intent.count;
       for (const t of a.traits) if (left > 0 && t.trait === 'fatTissue' && t.fat) (t.fat = false), left--;
       a.food += intent.count;
-      s.log.push({ e: 'fatUsed', animal: a.id, count: intent.count });
+      emit(s, { e: 'fatUsed', animal: a.id, count: intent.count });
       markMain(s);
       break;
     }
     case 'hibernate': {
       s.animals[intent.animal].hibernating = true;
-      s.log.push({ e: 'hibernated', animal: intent.animal });
+      emit(s, { e: 'hibernated', animal: intent.animal });
       s.feeding.acted = true;
       break;
     }
@@ -243,7 +282,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       const pirate = s.animals[intent.pirate];
       pirate.piracyUsed = true;
       s.animals[intent.target].food--;
-      s.log.push({ e: 'stolen', pirate: pirate.id, from: intent.target });
+      emit(s, { e: 'stolen', pirate: pirate.id, from: intent.target });
       gainFood(s, pirate, 'blue', false, 'piracy');
       s.feeding.acted = true;
       break;
@@ -251,12 +290,12 @@ export function apply(state: GameState, intent: Intent): GameState {
     case 'graze': {
       s.animals[intent.animal].grazingUsed = true;
       s.feeding.food--;
-      s.log.push({ e: 'grazed', animal: intent.animal });
+      emit(s, { e: 'grazed', animal: intent.animal });
       s.feeding.acted = true;
       break;
     }
     case 'endTurn': {
-      s.log.push({ e: 'endTurn', by: intent.by });
+      emit(s, { e: 'endTurn', by: intent.by });
       endSubturn(s);
       return s;
     }
@@ -298,8 +337,8 @@ function markMain(s: GameState) {
 function startTurn(s: GameState) {
   s.phase = 'development';
   for (const p of s.players) p.passed = false;
-  s.log.push({ e: 'turnStart', turn: s.turn, first: s.players[s.first].id, last: s.lastTurn });
-  s.log.push({ e: 'phase', phase: 'development' });
+  emit(s, { e: 'turnStart', turn: s.turn, first: s.players[s.first].id, last: s.lastTurn });
+  emit(s, { e: 'phase', phase: 'development' });
   nextDeveloper(s, s.first);
 }
 
@@ -312,7 +351,7 @@ function nextDeveloper(s: GameState, from: number) {
     if (p.passed) continue;
     if (p.hand.length === 0) {
       p.passed = true;
-      s.log.push({ e: 'passed', by: p.id });
+      emit(s, { e: 'passed', by: p.id });
       continue;
     }
     s.current = idx;
@@ -322,14 +361,14 @@ function nextDeveloper(s: GameState, from: number) {
 }
 
 function startFeeding(s: GameState) {
-  s.log.push({ e: 'phase', phase: 'food' });
+  emit(s, { e: 'phase', phase: 'food' });
   const [dice, bonus] = FOOD_TABLE[s.players.length];
   const rolls = Array.from({ length: dice }, () => rollDie(s));
   const food = rolls.reduce((x, y) => x + y, 0) + bonus;
   s.feeding = { food, dice: rolls, mainDone: false, acted: false, idleStreak: 0 };
-  s.log.push({ e: 'foodRolled', dice: rolls, food });
+  emit(s, { e: 'foodRolled', dice: rolls, food });
   s.phase = 'feeding';
-  s.log.push({ e: 'phase', phase: 'feeding' });
+  emit(s, { e: 'phase', phase: 'feeding' });
   beginSubturn(s, s.first);
   autoAdvance(s);
 }
@@ -372,7 +411,7 @@ export function gainFood(s: GameState, a: Animal, color: 'red' | 'blue', fromBan
     a.traits.find((t) => t.trait === 'fatTissue' && !t.fat)!.fat = true;
     fat = true;
   }
-  s.log.push({ e: 'food', animal: a.id, color, fat, via });
+  emit(s, { e: 'food', animal: a.id, color, fat, via });
   for (const l of linksOf(s, a.id)) {
     if (l.used || !s.animals[a.id]) continue;
     const o = s.animals[other(l, a.id)];
@@ -437,13 +476,13 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
     case 'running': {
       const roll = rollDie(s);
       const escaped = roll >= 4;
-      s.log.push({ e: 'ran', animal: target.id, roll, escaped });
+      emit(s, { e: 'ran', animal: target.id, roll, escaped });
       if (!escaped) resolveAttack(s, { ...atk, used: [...atk.used, 'running'] });
       return;
     }
     case 'mimicry': {
       target.mimicryUsed = true;
-      s.log.push({ e: 'redirected', from: target.id, to: d.redirect });
+      emit(s, { e: 'redirected', from: target.id, to: d.redirect });
       return resolveAttack(s, { predator: atk.predator, target: d.redirect, used: [] });
     }
     case 'tailLoss': {
@@ -458,7 +497,7 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
         trait = link.trait;
         removeLink(s, link.id);
       }
-      s.log.push({ e: 'tailLost', animal: target.id, trait });
+      emit(s, { e: 'tailLost', animal: target.id, trait });
       gainFood(s, s.animals[atk.predator], 'blue', false);
       return;
     }
@@ -472,7 +511,7 @@ function eat(s: GameState, atk: Attack) {
   const victim = s.animals[atk.target];
   if (has(victim, 'poisonous')) pred.poisoned = true;
   killAnimal(s, victim);
-  s.log.push({ e: 'eaten', predator: pred.id, victim: victim.id });
+  emit(s, { e: 'eaten', predator: pred.id, victim: victim.id });
   gainFood(s, pred, 'blue', false);
   gainFood(s, pred, 'blue', false);
   // one scavenger in the whole game gets a blue token, starting from the predator's owner clockwise
@@ -507,7 +546,7 @@ function killAnimal(s: GameState, a: Animal) {
 // Extinction, dealing, scoring
 
 function extinction(s: GameState): void {
-  s.log.push({ e: 'phase', phase: 'extinction' });
+  emit(s, { e: 'phase', phase: 'extinction' });
   s.feeding.food = 0;
   const n = s.players.length;
   const dying: { a: Animal; reason: 'hunger' | 'poison' }[] = [];
@@ -518,8 +557,8 @@ function extinction(s: GameState): void {
       else if (a.poisoned) dying.push({ a, reason: 'poison' });
     }
   for (const { a, reason } of dying) {
-    s.log.push({ e: 'died', animal: a.id, owner: a.owner, reason });
     killAnimal(s, a);
+    emit(s, { e: 'died', animal: a.id, owner: a.owner, reason });
   }
   if (s.lastTurn) return finish(s);
 
@@ -530,20 +569,28 @@ function extinction(s: GameState): void {
     a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = false;
   }
   const want = s.players.map((p) => (p.animals.length === 0 && p.hand.length === 0 ? 6 : p.animals.length + 1));
-  const got = s.players.map(() => 0);
+  // cards go round-robin from the first player (as at the table); the draw is shown player by player
+  const got: Cid[][] = s.players.map(() => []);
+  let pos = 0;
   let dealing = true;
-  while (dealing && s.deck.length) {
+  while (dealing && pos < s.deck.length) {
     dealing = false;
-    for (let k = 0; k < n && s.deck.length; k++) {
+    for (let k = 0; k < n && pos < s.deck.length; k++) {
       const idx = (s.first + k) % n;
-      if (got[idx] < want[idx]) {
-        s.players[idx].hand.push(s.deck.shift()!);
-        got[idx]++;
+      if (got[idx].length < want[idx]) {
+        got[idx].push(s.deck[pos++]);
         dealing = true;
       }
     }
   }
-  s.players.forEach((p, i) => got[i] && s.log.push({ e: 'dealt', to: p.id, count: got[i] }));
+  for (let k = 0; k < n; k++) {
+    const idx = (s.first + k) % n;
+    if (!got[idx].length) continue;
+    const taken = new Set(got[idx]);
+    s.deck = s.deck.filter((c) => !taken.has(c));
+    s.players[idx].hand.push(...got[idx]);
+    emit(s, { e: 'dealt', to: s.players[idx].id, count: got[idx].length });
+  }
   s.lastTurn = s.deck.length === 0;
   s.first = (s.first + 1) % n;
   s.turn++;
@@ -574,7 +621,7 @@ function finish(s: GameState) {
   top = top.filter((x) => x.discard === maxDiscard);
   const winners = top.map((x) => x.pid);
   s.result = { scores, winners };
-  s.log.push({ e: 'gameOver', winners });
+  emit(s, { e: 'gameOver', winners });
 }
 
 /** All cards accounted for: deck + hands + discards + table. Used by tests and the simulator. */

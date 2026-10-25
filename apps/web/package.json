@@ -3,13 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite --port 5200", "build": "vite build", "preview": "vite preview" },
+  "scripts": {
+    "dev": "vite --port 5200",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
   "dependencies": {
     "@evo/bots": "workspace:*",
     "@evo/engine": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zustand": "^5.0.0"
+    "zustand": "^5.0.0",
+    "@evo/protocol": "workspace:*",
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
