@@ -10,11 +10,12 @@
   Карты/свойства — `src/content.ts`, правила-запросы — `src/rules.ts`, фазы и интенты — `src/game.ts`.
   Тесты — `packages/engine/test` (хелперы стола — `harness.ts`).
 - `packages/bots` — random/heuristic боты, `pnpm sim`.
-- `apps/web` — React + Vite + zustand, партия против ботов (движок в браузере).
+- `apps/web` — React + Vite + zustand, партия против ботов (движок в браузере) или онлайн (`src/source/online.ts`, лобби — `src/online/`).
+- `apps/server` — Fastify + socket.io, комнаты по коду, авторитетная игра, боты и таймеры на сервере, комнаты в `data/runtime/rooms/*.json`. Протокол сокетов — `packages/protocol/src/net.ts`.
 - `data/source` — сканы правил и фанатское «+83 свойства»; `data/fan83/fan83.json` — оно же в JSON.
 
 ## Команды
-- `pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm build:web`, `pnpm dev` (клиент на :5200).
+- `pnpm install`, `pnpm test`, `pnpm typecheck`, `pnpm build:web`, `pnpm dev` (сервер :3200 + клиент :5200), `pnpm dev:server`, `docker compose up -d --build` (всё на :3200).
 - `pnpm sim -- --games 500 --players 2-8 --bots heuristic,random --check`.
 
 ## Правила работы

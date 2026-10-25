@@ -1,0 +1,15 @@
+# Evolution Online in Docker: the web client and the game server on one port.
+#   docker compose up -d --build        → http://localhost:3200
+# To open it from outside: Docker Desktop → ngrok extension → turn on the endpoint of the `evo-app-1` container
+# (port 3200) and give it your static domain. Rooms are saved in the `rooms` volume.
+name: evo
+services:
+  app:
+    build: .
+    ports:
+      - "3200:3200"
+    volumes:
+      - rooms:/app/data/runtime
+    restart: unless-stopped
+volumes:
+  rooms:

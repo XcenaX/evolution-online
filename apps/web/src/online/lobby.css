@@ -1,0 +1,58 @@
+/* Online lobby. Self-contained: every rule is scoped to .olb, colours fall back when the page has no theme variables. */
+.olb {
+  max-width: 460px;
+  margin: 6vh auto;
+  padding: 0 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--text, #eef3e8);
+}
+.olb h1 { margin: 0; font-size: 2rem; letter-spacing: .03em; }
+.olb-code-big { font-family: ui-monospace, Consolas, monospace; letter-spacing: .18em; color: var(--accent, #f0b429); }
+.olb-field { display: flex; flex-direction: column; gap: 6px; }
+.olb input {
+  font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #ffffff33;
+  background: #0f2a18aa; color: inherit; min-width: 0;
+}
+.olb input:focus { outline: 2px solid var(--accent, #f0b429); outline-offset: 0; }
+.olb-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px;
+  background: #0f2a1888; border: 1px solid #ffffff1f;
+}
+.olb-card p { margin: 0; }
+.olb-row { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.olb-row > input { flex: 1 1 140px; }
+.olb-code { text-transform: uppercase; font-family: ui-monospace, Consolas, monospace; letter-spacing: .25em; text-align: center; }
+.olb-link { font-size: .85rem; }
+.olb-or { text-align: center; opacity: .7; font-size: .9rem; }
+.olb button {
+  font: inherit; cursor: pointer; border: 0; border-radius: 8px; padding: 8px 14px;
+  background: #e9eedc; color: #1f2a1c; box-shadow: 0 2px 0 #0003;
+}
+.olb button:hover:not(:disabled) { filter: brightness(1.07); }
+.olb button:disabled { opacity: .45; cursor: default; }
+.olb button.olb-primary { background: var(--accent, #f0b429); font-size: 1.1rem; padding: 10px 18px; }
+.olb button.olb-back { align-self: flex-start; background: transparent; color: inherit; box-shadow: none; text-decoration: underline; padding-left: 0; }
+.olb-hint { font-size: .85rem; opacity: .75; margin: 0; }
+.olb-error { margin: 0; padding: 8px 10px; border-radius: 8px; background: #d8452bcc; }
+.olb-conn { font-size: .8rem; opacity: .8; }
+.olb-conn.online { color: #8fe08f; }
+.olb-conn.connecting { color: #f2d01c; }
+.olb-conn.offline { color: #ff9b86; }
+.olb-seats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.olb-seats li {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px;
+  background: #ffffff14; border: 1px solid transparent;
+}
+.olb-seats li.me { border-color: var(--accent, #f0b429); }
+.olb-seats li.empty { opacity: .5; font-style: italic; border: 1px dashed #ffffff44; background: transparent; }
+.olb-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.olb-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.olb-dot.on { background: #6fdc6f; }
+.olb-dot.off { background: #888; }
+.olb-tag { font-size: .72rem; padding: 1px 8px; border-radius: 99px; background: #ffffff22; white-space: nowrap; }
+.olb-tag.host { background: var(--accent, #f0b429); color: #1f2a1c; }
+.olb-tag.away { background: #d8452b88; }
+.olb button.olb-x { margin-left: auto; padding: 0 10px; font-size: 1.2rem; line-height: 1.6; background: #ffffff22; color: inherit; box-shadow: none; }
+.olb-notices { list-style: none; margin: 0; padding: 0; font-size: .85rem; opacity: .8; display: flex; flex-direction: column; gap: 2px; }

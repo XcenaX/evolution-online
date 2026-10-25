@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "evo-web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@evo/web", "exec", "vite", "--port", "5200", "--strictPort"], "port": 5200 }
+    { "name": "evo-web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@evo/web", "exec", "vite", "--port", "5200", "--strictPort"], "port": 5200 },
+    { "name": "evo-server", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@evo/server", "start"], "port": 3200 }
   ]
 }

@@ -6,11 +6,15 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
     "sim": "tsx packages/bots/src/cli.ts",
-    "dev": "pnpm --filter @evo/web dev",
+    "dev": "concurrently -n server,web -c blue,green \"pnpm dev:server\" \"pnpm dev:web\"",
+    "dev:web": "pnpm --filter @evo/web dev",
+    "dev:server": "pnpm --filter @evo/server dev",
+    "start": "pnpm --filter @evo/server start",
     "build:web": "pnpm --filter @evo/web build"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "concurrently": "^10.0.6",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
