@@ -178,7 +178,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                     mine
                     target={targetOf(a)}
                     selected={sel.kind === 'animal' && sel.id === id}
-                    actionable={acts && !targetMode}
+                    actionable={acts && !targetMode && !(sel.kind === 'animal' && sel.id === id)}
                     onClick={(e) => {
                       e.stopPropagation();
                       onAnimal(a);

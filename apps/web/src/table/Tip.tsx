@@ -22,6 +22,8 @@ export function Tip() {
       else setTip(null);
     };
     const down = (e: PointerEvent) => {
+      // a click changes what is under the pointer (selection, buttons): drop the tip
+      setTip(null);
       if (e.pointerType !== 'touch') return;
       const el = (e.target as Element | null)?.closest?.('[data-tip]');
       clearTimeout(press);

@@ -249,8 +249,10 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 22%, transparent), transparent 90%);
   border-left: 4px solid var(--tc);
 }
+.half-name.long { font-size: 10.5px; letter-spacing: -0.02em; }
+.bp-phone .half-name.long { font-size: 9px; }
 .card-face.two .half + .half { border-top: 1px dashed #0003; transform: none; }
-.half-name { font-weight: 600; font-size: 12px; line-height: 1.05; overflow-wrap: anywhere; hyphens: auto; max-width: 100%; }
+.half-name { font-weight: 600; font-size: 12px; line-height: 1.05; letter-spacing: -0.01em; overflow-wrap: break-word; hyphens: auto; max-width: 100%; }
 .half-food { position: absolute; right: 3px; top: 2px; font-size: 10px; font-weight: 700; color: #a3401c; }
 .half-pair { position: absolute; left: 3px; top: 1px; font-size: 11px; color: #8a3fb0; }
 
@@ -412,9 +414,10 @@
 /* ================================================================ tablet: opponents all along the top, chronicle as a drawer */
 .bp-tablet .chronicle, .bp-phone .chronicle, .table:not(.bp-desk) .chronicle {
   position: fixed; right: 0; top: 0; bottom: 0; margin: 0; width: min(330px, 88vw); border-radius: 0; z-index: 90;
+  background: rgba(6, 14, 8, 0.97); box-shadow: -10px 0 30px rgba(0, 0, 0, 0.6);
 }
 @media (max-width: 1279px) {
-  .bp-desk .chronicle { position: fixed; right: 0; top: 0; bottom: 0; margin: 0; width: 330px; border-radius: 0; z-index: 90; }
+  .bp-desk .chronicle { position: fixed; right: 0; top: 0; bottom: 0; margin: 0; width: 330px; border-radius: 0; z-index: 90; background: rgba(6, 14, 8, 0.97); box-shadow: -10px 0 30px rgba(0, 0, 0, 0.6); }
 }
 
 /* ================================================================ phone: one column, scrolling table, docked hand */

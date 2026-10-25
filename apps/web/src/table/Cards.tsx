@@ -8,7 +8,7 @@ export function TraitHalf({ trait, compact = false }: { trait: TraitId; compact?
   return (
     <div className="half" style={{ ['--tc' as string]: TRAIT_COLOR[trait] }}>
       <TraitIcon trait={trait} size={compact ? 18 : 24} />
-      <span className="half-name">{d.name}</span>
+      <span className={`half-name ${d.name.length >= 12 && !d.name.includes(' ') ? 'long' : ''}`}>{d.name}</span>
       {d.food > 0 && <span className="half-food">+{d.food}</span>}
       {d.pair && <span className="half-pair" title="Парное свойство">⇄</span>}
     </div>
