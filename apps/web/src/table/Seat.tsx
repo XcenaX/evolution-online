@@ -13,6 +13,8 @@ export function Seat(props: {
   targetOf: (a: Animal) => TargetState;
   onAnimal: (a: Animal) => void;
   side?: boolean;
+  /** Few opponents: show their animals full size. */
+  roomy?: boolean;
 }) {
   const { view, pid } = props;
   const p = view.players.find((x) => x.id === pid)!;
@@ -52,7 +54,7 @@ export function Seat(props: {
         {p.animals.map((id: Cid) => {
           const a = view.animals[id];
           if (!a) return null;
-          return <AnimalCard key={id} a={a} view={view} label={labels[id] ?? ''} compact target={props.targetOf(a)} onClick={() => props.onAnimal(a)} />;
+          return <AnimalCard key={id} a={a} view={view} label={labels[id] ?? ''} compact={!props.roomy} target={props.targetOf(a)} onClick={() => props.onAnimal(a)} />;
         })}
         {p.animals.length === 0 && <span className="seat-empty">нет животных</span>}
       </div>

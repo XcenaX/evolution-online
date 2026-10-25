@@ -106,7 +106,8 @@ export function AnimalCard(props: {
               key={t.cid}
               cid={t.cid}
               trait={t.trait}
-              compact={compact}
+              compact={compact || !mine}
+              big={!compact && !mine}
               tip={`${d.name}${d.food ? ` (+${d.food} к еде)` : ''}\n${d.text}`}
               extra={t.trait === 'fatTissue' ? <span data-fat={filled ? 'full' : 'empty'}>{filled ? <Token color="yellow" size={compact ? 9 : 13} /> : <Token color="yellow" empty size={compact ? 9 : 13} />}</span> : null}
             />
@@ -121,7 +122,8 @@ export function AnimalCard(props: {
               key={`l${l.id}`}
               cid={l.cid}
               trait={l.trait}
-              compact={compact}
+              compact={compact || !mine}
+              big={!compact && !mine}
               pair={`${shortLabel(labels[partner] ?? '')}`}
               tip={`${d.name}${role} — в паре с ${labels[partner] ?? 'животным'}\n${d.text}`}
             />
@@ -132,7 +134,7 @@ export function AnimalCard(props: {
   );
 }
 
-function TraitChip(props: { cid: Cid; trait: keyof typeof TRAITS; compact: boolean; tip: string; extra?: ReactNode; pair?: string }) {
+function TraitChip(props: { big?: boolean; cid: Cid; trait: keyof typeof TRAITS; compact: boolean; tip: string; extra?: ReactNode; pair?: string }) {
   const mark = useDirector((s) => s.marks[`t${props.cid}`]);
   const d = TRAITS[props.trait];
   return (
@@ -142,7 +144,7 @@ function TraitChip(props: { cid: Cid; trait: keyof typeof TRAITS; compact: boole
       data-tip={props.tip}
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
-      <TraitIcon trait={props.trait} size={props.compact ? 13 : 16} />
+      <TraitIcon trait={props.trait} size={props.big ? 16 : props.compact ? 13 : 16} />
       {!props.compact && <span className="chip-name">{d.name}</span>}
       {d.food > 0 && <b className="chip-food">+{d.food}</b>}
       {props.pair !== undefined && <span className="chip-pair">⇄{props.pair}</span>}

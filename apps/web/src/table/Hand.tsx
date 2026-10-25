@@ -21,12 +21,14 @@ export function Hand(props: { view: PlayerView; me: string; playable: Set<Cid>; 
   const cards = me?.hand ?? [];
   const n = cards.length;
   const cardH = Math.round(cardW * 1.4);
-  const step = n > 1 ? Math.min(cardW * 1.06, (w - cardW - 8) / (n - 1)) : 0;
+  // keep the rotated corners of the outer cards on the screen
+  const room = w - cardW - Math.min(40, cardW * 0.35);
+  const step = n > 1 ? Math.min(cardW * 1.06, room / (n - 1)) : 0;
   const total = cardW + step * Math.max(0, n - 1);
   const x0 = (w - total) / 2;
   const tilt = Math.min(5, 26 / Math.max(1, n));
   return (
-    <div className="hand" ref={ref} style={{ height: cardH + 26 }} data-seat-hand={props.me}>
+    <div className="hand" ref={ref} style={{ height: n ? cardH + 26 : 34 }} data-seat-hand={props.me}>
       {n === 0 && <div className="hand-empty">В руке пусто</div>}
       {cards.map((cid, i) => {
         const off = i - (n - 1) / 2;

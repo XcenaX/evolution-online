@@ -166,46 +166,60 @@ function DefensePanel({ view, legal, label, act }: { view: PlayerView; legal: In
   const pred = view.animals[atk.predator];
   const target = view.animals[atk.target];
   const traitOf = (cid: Cid) => target?.traits.find((x) => x.cid === cid)?.trait ?? view.links.find((l) => l.cid === cid)?.trait;
+  const defs = legal.filter((i): i is Extract<Intent, { t: 'defend' }> => i.t === 'defend');
+  const tails = defs.filter((i): i is Extract<Intent, { t: 'defend'; choice: 'tailLoss' }> => i.choice === 'tailLoss');
+  const mimic = defs.some((i) => i.choice === 'mimicry');
   return (
     <div className="dp tone-must defense">
-      <div className="dp-defense-head">
-        <b>{label(atk.predator)}</b> нападает на <b>{label(atk.target)}</b>! Как защищаемся?
-      </div>
       <div className="dp-defense">
         <div className="dp-duel">
           {pred && <AnimalCard a={pred} view={view} label={label(pred.id)} compact />}
           <span className="dp-duel-arrow">➜</span>
           {target && <AnimalCard a={target} view={view} label={label(target.id)} compact />}
         </div>
-        <div className="dp-buttons wrap">
-          {legal.map((i, k) => {
-            if (i.t !== 'defend') return null;
-            if (i.choice === 'running')
-              return (
-                <button key={k} className="btn" onClick={() => act(i)}>
-                  <TraitIcon trait="running" size={18} color="currentColor" /> Бежать (4–6 — спасся)
-                </button>
-              );
-            if (i.choice === 'mimicry')
-              return (
-                <button key={k} className="btn" onClick={() => act(i)}>
-                  <TraitIcon trait="mimicry" size={18} color="currentColor" /> Мимикрия → {label(i.redirect)}
-                </button>
-              );
-            if (i.choice === 'tailLoss') {
-              const t = traitOf(i.card);
-              return (
-                <button key={k} className="btn" onClick={() => act(i)}>
-                  <TraitIcon trait="tailLoss" size={18} color="currentColor" /> Отбросить «{t ? TRAITS[t].name : '?'}»
-                </button>
-              );
-            }
-            return (
-              <button key={k} className="btn ghost" onClick={() => act(i)}>
-                Смириться
-              </button>
-            );
-          })}
+        <div className="dp-defense-main">
+          <div className="dp-defense-head">
+            <b>{label(atk.predator)}</b> нападает на <b>{label(atk.target)}</b>! Как защищаемся?
+            {mimic && <span className="dp-note"> Мимикрия: можно нажать на подсвеченное животное.</span>}
+          </div>
+          <div className="dp-buttons wrap">
+            {defs.map((i, k) => {
+              if (i.choice === 'running')
+                return (
+                  <button key={k} className="btn" onClick={() => act(i)}>
+                    <TraitIcon trait="running" size={18} color="currentColor" /> Бежать (4–6 — спасся)
+                  </button>
+                );
+              if (i.choice === 'mimicry')
+                return (
+                  <button key={k} className="btn" onClick={() => act(i)}>
+                    <TraitIcon trait="mimicry" size={18} color="currentColor" /> Мимикрия → {label(i.redirect)}
+                  </button>
+                );
+              if (i.choice === 'accept')
+                return (
+                  <button key={k} className="btn ghost" onClick={() => act(i)}>
+                    Смириться
+                  </button>
+                );
+              return null;
+            })}
+          </div>
+          {tails.length > 0 && (
+            <div className="dp-tails">
+              <span className="dp-tails-label">
+                <TraitIcon trait="tailLoss" size={16} /> Отбросить:
+              </span>
+              {tails.map((i) => {
+                const t = traitOf(i.card);
+                return (
+                  <button key={i.card} className="btn small tail" onClick={() => act(i)} data-tip={t ? TRAITS[t].text : undefined}>
+                    {t && <TraitIcon trait={t} size={14} color="currentColor" />} {t ? TRAITS[t].name : '?'}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>

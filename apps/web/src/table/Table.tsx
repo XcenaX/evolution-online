@@ -1,5 +1,5 @@
 // The game table: opponents around, the centre, my animals and hand, the decision panel. Takes any GameSource.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import type { Animal, Cid, Intent } from '@evo/engine';
 import type { GameSource } from '../source/types';
@@ -39,6 +39,18 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const logPref = useSel((s) => s.logOpen);
   const vp = useViewport();
   const [resultHidden, setResultHidden] = useState(false);
+  const boardRef = useRef<HTMLElement>(null);
+  // when the table does not fit, keep my animals in sight (opponents scroll away first)
+  useLayoutEffect(() => {
+    const el = boardRef.current;
+    if (!el || vp.bp === 'phone') return;
+    const ro = new ResizeObserver(() => {
+      if (el.scrollHeight > el.clientHeight + 2) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    return () => ro.disconnect();
+  }, [vp.bp, view === null]);
 
   // a new set of legal actions (or none) drops whatever was being chosen
   useEffect(() => cancel(), [legal]);
@@ -77,7 +89,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
 
   const targetOf = (a: Animal): TargetState => {
     if (!targetMode) return undefined;
+    // defence: the attacker and its target stay in full colour
+    if (view.pending && (a.id === view.pending.attack.predator || a.id === view.pending.attack.target)) return a.id === view.pending.attack.target ? 'first' : undefined;
     if (sel.kind === 'trait' && sel.first === a.id) return 'first';
+    if ((sel.kind === 'attack' && sel.predator === a.id) || (sel.kind === 'piracy' && sel.pirate === a.id)) return 'first';
     return targets.has(a.id) ? 'valid' : 'dim';
   };
   const onAnimal = (a: Animal) => {
@@ -106,10 +121,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     else select({ kind: 'card', cid });
   };
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
-  const cardW = phone ? 62 : vp.bp === 'tablet' ? 84 : Math.round(Math.min(118, Math.max(86, vp.h * 0.12)));
+  const cardW = phone ? 62 : Math.round(Math.min(118, Math.max(70, vp.h * 0.105)));
   const myActions: Intent[] = sel.kind === 'animal' ? actionsOf(sel.id, legal) : [];
   const seat = (pid: string, side = false) => (
-    <Seat key={pid} view={view} pid={pid} active={actor === pid} targetOf={targetOf} onAnimal={onAnimal} side={side} />
+    <Seat key={pid} view={view} pid={pid} active={actor === pid} targetOf={targetOf} onAnimal={onAnimal} side={side} roomy={!phone && opps.length <= 2} />
   );
   const many = (mine?.animals.length ?? 0) > 6;
 
@@ -125,9 +140,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     >
       <TopBar view={view} phase={phase} logOpen={logOpen} phone={phone} onLog={() => useSel.setState({ logOpen: !logOpen })} onExit={onExit} />
       <div className="table-body">
-        <main className={`board ${sides.left.length + sides.right.length ? 'has-sides' : ''}`} onClick={() => sel.kind === 'animal' && cancel()}>
+        <main ref={boardRef} className={`board ${sides.left.length + sides.right.length ? 'has-sides' : ''}`} onClick={() => sel.kind === 'animal' && cancel()}>
           {sides.left.length > 0 && <div className="side left">{sides.left.map((p) => seat(p, true))}</div>}
-          <div className={`top-row n${sides.top.length}`}>{sides.top.map((p) => seat(p))}</div>
+          <div className={`top-row n${sides.top.length}`} style={{ ['--n' as string]: Math.max(1, sides.top.length) }}>{sides.top.map((p) => seat(p))}</div>
           {sides.right.length > 0 && <div className="side right">{sides.right.map((p) => seat(p, true))}</div>}
           <Center view={view} phase={phase} actor={actor} me={me} idle={idle} compact={phone} />
           <section className={`my-area ${actor === me ? 'active' : ''}`} data-seat={me} style={{ ['--pc' as string]: colorOf(view, me) }}>

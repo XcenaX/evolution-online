@@ -92,7 +92,7 @@ const VARIANTS: Variant[] = [
   { bg: ['#c9a389', '#7a5640'], ink: '#33221a', body: MOLE },
 ];
 
-export const animalVariant = (cid: number) => VARIANTS[((cid * 7) >>> 0) % VARIANTS.length];
+export const animalVariant = (cid: number) => VARIANTS[(Math.imul(cid + 3, 2654435761) >>> 16) % VARIANTS.length];
 
 /** The face-down side of an animal card: a silhouette on a coloured back. */
 export function AnimalArt({ cid, className }: { cid: number; className?: string }) {

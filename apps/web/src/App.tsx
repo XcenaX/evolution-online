@@ -1,5 +1,5 @@
 // Screens: the start menu, the online lobby, the table (any GameSource).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { localSource } from './source/local';
 import type { GameSource } from './source/types';
 import { OnlineLobby } from './online/OnlineLobby';
@@ -20,6 +20,10 @@ type Screen = { kind: 'menu' } | { kind: 'online' } | { kind: 'table'; source: G
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
+  // dev only: browser checks can seat the table on a hand-made source (`__evoPlay(source)`)
+  useEffect(() => {
+    if (import.meta.env.DEV) Object.assign(window, { __evoPlay: (source: GameSource) => setScreen({ kind: 'table', source }) });
+  }, []);
   const leave = () => {
     if (screen.kind === 'table') screen.source.close();
     director.reset();
