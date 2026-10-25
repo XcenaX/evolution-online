@@ -1,0 +1,147 @@
+// Bots choose among engine.legalActions(); they never touch the state directly.
+import {
+  TRAITS,
+  canReceiveFood,
+  cardTraits,
+  has,
+  isFed,
+  legalActions,
+  need,
+  type Animal,
+  type GameState,
+  type Intent,
+  type Pid,
+} from '@evo/engine';
+
+export type BotKind = 'random' | 'heuristic';
+
+export interface Bot {
+  kind: BotKind;
+  choose(s: GameState, pid: Pid, rand: () => number): Intent;
+}
+
+export function actor(s: GameState): Pid | null {
+  if (s.phase === 'gameOver') return null;
+  return s.pending ? s.pending.who : s.players[s.current].id;
+}
+
+const pick = <T>(xs: T[], rand: () => number): T => xs[Math.floor(rand() * xs.length)];
+
+export const randomBot: Bot = {
+  kind: 'random',
+  choose(s, pid, rand) {
+    const acts = legalActions(s, pid);
+    // random play passes too eagerly otherwise; prefer doing something
+    const busy = acts.filter((a) => a.t !== 'pass' && a.t !== 'endTurn');
+    return busy.length && rand() < 0.85 ? pick(busy, rand) : pick(acts, rand);
+  },
+};
+
+const PROTECTION = ['camouflage', 'big', 'swimming', 'burrowing', 'running', 'tailLoss', 'mimicry', 'poisonous'] as const;
+const protectedScore = (a: Animal) => PROTECTION.filter((t) => has(a, t)).length;
+
+function expectedFood(s: GameState): number {
+  const n = s.players.length;
+  const table: Record<number, number> = { 2: 5.5, 3: 7, 4: 9, 5: 12.5, 6: 14.5, 7: 16, 8: 18 };
+  return (table[n] ?? 8) / n;
+}
+
+function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
+  const me = s.players.find((p) => p.id === pid)!;
+  const mine = me.animals.map((id) => s.animals[id]);
+  const myNeed = mine.reduce((x, an) => x + need(an), 0);
+  const share = expectedFood(s) + 1;
+  if (a.t === 'pass') return me.hand.length <= 1 ? 2.5 : 1;
+  if (a.t === 'playAnimal') {
+    if (s.lastTurn) return 0.5;
+    if (mine.length < 2) return 6;
+    return myNeed + 1 <= share + 1 ? 4 : 1.5;
+  }
+  if (a.t !== 'playTrait') return 0;
+  const trait = cardTraits(s, a.cid)[a.side]!;
+  const target = s.animals[a.target];
+  const extra = TRAITS[trait].food;
+  let v = 1.5 + (s.lastTurn ? 1.5 + extra : 0); // traits are points
+  if (trait === 'parasite') return 6 + target.traits.length * 0.3;
+  if (extra > 0 && myNeed + extra > share + 1) v -= 2;
+  if ((PROTECTION as readonly string[]).includes(trait)) v += protectedScore(target) === 0 ? 2.5 : 0.5;
+  if (trait === 'carnivorous') v += mine.some((x) => has(x, 'carnivorous')) ? 0 : 2;
+  if (trait === 'sharpVision') v += has(target, 'carnivorous') ? 1.5 : -1;
+  if (trait === 'fatTissue') v += 0.8;
+  if (trait === 'cooperation' || trait === 'communication') v += 0.7;
+  if (trait === 'scavenger' || trait === 'piracy') v += 0.6;
+  return v;
+}
+
+function hunger(s: GameState, a: Animal): number {
+  if (isFed(a)) return a.traits.some((t) => t.trait === 'fatTissue' && !t.fat) ? 0.3 : 0;
+  return need(a) - a.food + 1;
+}
+
+function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
+  switch (a.t) {
+    case 'defend':
+      if (a.choice === 'running') return 5;
+      if (a.choice === 'mimicry') {
+        const r = s.animals[a.redirect];
+        return 4 - r.traits.length * 0.3;
+      }
+      if (a.choice === 'tailLoss') {
+        const atk = s.pending!.attack;
+        const victim = s.animals[atk.target];
+        const t = victim.traits.find((x) => x.cid === a.card);
+        if (!t) return 2.5; // a pair trait
+        if (t.trait === 'parasite') return 4.5;
+        if (t.trait === 'fatTissue' && !t.fat) return 4;
+        return 3 - TRAITS[t.trait].food;
+      }
+      return 0;
+    case 'attack': {
+      const pred = s.animals[a.predator];
+      const t = s.animals[a.target];
+      if (isFed(pred) && s.feeding.food > 0) return 0.5;
+      let v = t.owner === pid ? -3 : 4 + t.traits.length * 0.4;
+      if (has(t, 'poisonous')) v -= 5;
+      if (has(t, 'running')) v -= 1.5;
+      if (has(t, 'tailLoss')) v -= 1;
+      if (s.feeding.food === 0) v += 2;
+      return v;
+    }
+    case 'takeFood':
+      return 3 + hunger(s, s.animals[a.animal]);
+    case 'useFat': {
+      const an = s.animals[a.animal];
+      return s.feeding.food === 0 || !canReceiveFood(s, an) ? 3 + a.count : 0.2;
+    }
+    case 'piracy':
+      return 3.5;
+    case 'graze': {
+      const mine = s.players.find((p) => p.id === pid)!.animals.map((id) => s.animals[id]);
+      const left = mine.reduce((x, an) => x + Math.max(0, need(an) - an.food), 0);
+      return s.feeding.food > left ? 2.5 : -1;
+    }
+    case 'hibernate':
+      return s.feeding.food === 0 ? 3 : 0.2;
+    case 'endTurn':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+export const heuristicBot: Bot = {
+  kind: 'heuristic',
+  choose(s, pid, rand) {
+    const acts = legalActions(s, pid);
+    const score = s.phase === 'development' && !s.pending ? scoreDevelopment : scoreFeeding;
+    let best = acts[0];
+    let bestV = -Infinity;
+    for (const a of acts) {
+      const v = score(s, pid, a) + rand() * 0.3;
+      if (v > bestV) (bestV = v), (best = a);
+    }
+    return best;
+  },
+};
+
+export const BOTS: Record<BotKind, Bot> = { random: randomBot, heuristic: heuristicBot };
