@@ -10,3 +10,6 @@ __pycache__/
 .claude/worktrees/
 # print-ready fan PDF is large and regenerable from the archive
 data/source/fan83/*.pdf
+
+# server runtime data (persisted rooms)
+data/runtime/

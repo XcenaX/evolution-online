@@ -58,3 +58,4 @@ export function eventBeatMs(e: GameEvent): number {
 }
 
 export const beatsMs = (events: GameEvent[]): number => events.reduce((t, e) => t + eventBeatMs(e), 0);
+export * from './net';
