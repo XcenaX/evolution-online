@@ -1,6 +1,8 @@
 // Bots choose among engine.legalActions(); they never touch the state directly.
 import {
   TRAITS,
+  apply,
+  filledFat,
   canReceiveFood,
   cardTraits,
   has,
@@ -129,15 +131,43 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
   }
 }
 
+/** How good the table looks for `pid`: fed animals with traits are worth a lot, hungry ones little. */
+export function evalState(s: GameState, pid: Pid): number {
+  let v = 0;
+  for (const p of s.players) {
+    let pv = 0;
+    for (const id of p.animals) {
+      const a = s.animals[id];
+      const n = need(a);
+      if (isFed(a)) pv += 6 + a.traits.length + a.traits.reduce((x, t) => x + TRAITS[t.trait].food, 0);
+      else pv += (3 * a.food) / n;
+      pv += filledFat(a) * 0.8;
+      if (a.poisoned) pv -= 9;
+    }
+    v += p.id === pid ? pv : -pv / Math.max(1, s.players.length - 1);
+  }
+  return v;
+}
+
 export const heuristicBot: Bot = {
   kind: 'heuristic',
   choose(s, pid, rand) {
     const acts = legalActions(s, pid);
-    const score = s.phase === 'development' && !s.pending ? scoreDevelopment : scoreFeeding;
+    if (s.phase === 'development' && !s.pending) {
+      let best = acts[0];
+      let bestV = -Infinity;
+      for (const a of acts) {
+        const v = scoreDevelopment(s, pid, a) + rand() * 0.3;
+        if (v > bestV) (bestV = v), (best = a);
+      }
+      return best;
+    }
+    // feeding and defence: one-step lookahead on the resulting table, the hand-tuned score breaks ties
     let best = acts[0];
     let bestV = -Infinity;
     for (const a of acts) {
-      const v = score(s, pid, a) + rand() * 0.3;
+      const next = apply(s, a);
+      const v = evalState(next, pid) + 0.25 * scoreFeeding(s, pid, a) + rand() * 0.05;
       if (v > bestV) (bestV = v), (best = a);
     }
     return best;
