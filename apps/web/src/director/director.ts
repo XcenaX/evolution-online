@@ -1,0 +1,403 @@
+// The Director plays game updates one event at a time so people can follow what happens.
+// While frames are queued the table shows the view of the frame being played (switched at the moment of
+// impact of its effect); when the queue is empty it shows the final view, the legal actions, and tells the
+// source it is idle (local bots move only then).
+import { create } from 'zustand';
+import type { Cid, GameEvent, Intent, Pid, PlayerView, TraitId } from '@evo/engine';
+import { eventBeatMs, type GameUpdate, type ViewFrame } from '@evo/protocol';
+import type { GameSource } from '../source/types';
+import { describe, type LineKind } from '../text';
+import { choreograph } from './choreo';
+import type { Pt, Target } from './dom';
+
+export type Speed = 1 | 2 | 4;
+export type PhaseShown = 'development' | 'food' | 'feeding' | 'extinction' | 'gameOver';
+
+export type FxSpec =
+  | { kind: 'banner'; text: string; sub?: string; tone: 'turn' | 'phase' | 'last' | 'end'; phase?: PhaseShown; ms: number }
+  | {
+      kind: 'fly';
+      body: 'back' | 'token' | 'trait';
+      color?: 'red' | 'blue' | 'yellow';
+      trait?: TraitId;
+      from: Target;
+      to: Target;
+      ms: number;
+      /** Size of the flying thing in px (width). */
+      size?: number;
+      endScale?: number;
+      arc?: number;
+    }
+  | { kind: 'floater'; at: Target; text: string; tone: 'info' | 'good' | 'bad' | 'hunt' | 'food' | 'trait'; trait?: TraitId; ms: number }
+  | { kind: 'dice'; values: number[]; total?: number; label: string; at: Target; big?: boolean; result?: 'good' | 'bad'; ms: number }
+  | { kind: 'arrow'; from: Target; to: Target; tone: 'attack' | 'mimicry' | 'steal'; ms: number }
+  | { kind: 'showcase'; trait: TraitId; from: Pt; to: Target; by: string; pair: boolean; ms: number }
+  | { kind: 'poof'; at: Target; ms: number }
+  | { kind: 'bite'; at: Target; ms: number }
+  | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number };
+
+export type Fx = FxSpec & { id: number };
+
+/** A temporary CSS state of an animal (`a<cid>`) or a trait chip (`t<cid>`). */
+export interface Mark {
+  cls: string;
+  id: number;
+  dx?: number;
+  dy?: number;
+}
+
+export interface LogLine {
+  id: number;
+  text: string;
+  kind: LineKind;
+}
+
+export interface DirectorState {
+  me: Pid;
+  mode: 'local' | 'online' | null;
+  /** What the table renders now. */
+  view: PlayerView | null;
+  /** Legal actions — non-empty only when idle and it is my move. */
+  legal: Intent[];
+  idle: boolean;
+  playing: boolean;
+  queued: number;
+  speed: Speed;
+  phase: PhaseShown;
+  /** The event being played right now (for the status line). */
+  current: GameEvent | null;
+  log: LogLine[];
+  labels: Record<Cid, string>;
+  fx: Fx[];
+  marks: Record<string, Mark>;
+  /** Things already in the view but not to be shown yet (`a<cid>` animal, `h<cid>` hand card). */
+  hidden: Record<string, true>;
+  /** Colours of the tokens on an animal as far as we saw them arrive (the engine keeps only the count). */
+  foodColors: Record<Cid, ('red' | 'blue')[]>;
+  error: string | null;
+}
+
+const SPEED_KEY = 'evo.speed';
+const readSpeed = (): Speed => {
+  try {
+    const n = Number(localStorage.getItem(SPEED_KEY));
+    return n === 2 || n === 4 ? n : 1;
+  } catch {
+    return 1;
+  }
+};
+
+const initial = (): Omit<DirectorState, 'speed'> => ({
+  me: '',
+  mode: null,
+  view: null,
+  legal: [],
+  idle: false,
+  playing: false,
+  queued: 0,
+  phase: 'development',
+  current: null,
+  log: [],
+  labels: {},
+  fx: [],
+  marks: {},
+  hidden: {},
+  foodColors: {},
+  error: null,
+});
+
+export const useDirector = create<DirectorState>(() => ({ ...initial(), speed: readSpeed() }));
+const set = useDirector.setState;
+const get = useDirector.getState;
+
+// ------------------------------------------------------------------------------------------ playback internals
+
+let source: GameSource | null = null;
+let unsub: (() => void) | null = null;
+let queue: ViewFrame[] = [];
+let final: GameUpdate | null = null;
+let lastSeq = -1;
+let epoch = 0;
+let timers: ReturnType<typeof setTimeout>[] = [];
+let uid = 1;
+let counters: Record<string, number> = {};
+/** Set after sending an intent until the next update arrives (no double clicks). */
+let sent = false;
+
+function later(ms: number, fn: () => void) {
+  const e = epoch;
+  const t = setTimeout(() => {
+    timers = timers.filter((x) => x !== t);
+    if (e === epoch) fn();
+  }, Math.max(0, ms));
+  timers.push(t);
+}
+
+function cancelAll() {
+  epoch++;
+  for (const t of timers) clearTimeout(t);
+  timers = [];
+}
+
+const nameOf = (v: PlayerView | null, pid: string) => v?.players.find((p) => p.id === pid)?.name ?? pid;
+
+/** Labels «Ламарк · 2» for animals, in the order they were played; animals seen without the event get the next number. */
+function ensureLabels(v: PlayerView) {
+  const labels = { ...get().labels };
+  let changed = false;
+  for (const p of v.players)
+    for (const id of p.animals)
+      if (!labels[id]) {
+        counters[p.id] = (counters[p.id] ?? 0) + 1;
+        labels[id] = `${p.name} · ${counters[p.id]}`;
+        changed = true;
+      }
+  if (changed) set({ labels });
+}
+
+function labelNew(by: string, animal: Cid, v: PlayerView) {
+  if (get().labels[animal]) return;
+  counters[by] = (counters[by] ?? 0) + 1;
+  set({ labels: { ...get().labels, [animal]: `${nameOf(v, by)} · ${counters[by]}` } });
+}
+
+function pushLog(e: GameEvent, v: PlayerView) {
+  const labels = get().labels;
+  const line = describe(e, { who: (pid) => nameOf(v, pid), an: (cid) => labels[cid] ?? 'животное' });
+  if (!line) return;
+  const log = [...get().log, { id: uid++, ...line }];
+  set({ log: log.length > 400 ? log.slice(-400) : log });
+}
+
+const phaseOfView = (v: PlayerView): PhaseShown => (v.phase === 'gameOver' ? 'gameOver' : v.phase);
+
+/** Track token colours on animals for the frame's event (applied when the view switches). */
+function trackFood(e: GameEvent, next: PlayerView) {
+  const fc = { ...get().foodColors };
+  switch (e.e) {
+    case 'turnStart':
+      set({ foodColors: {} });
+      return;
+    case 'food':
+      if (!e.fat) fc[e.animal] = [...(fc[e.animal] ?? []), e.color];
+      break;
+    case 'fatUsed':
+      fc[e.animal] = [...(fc[e.animal] ?? []), ...Array<'blue'>(e.count).fill('blue')];
+      break;
+    case 'stolen': {
+      const arr = [...(fc[e.from] ?? [])];
+      // a pirate takes a blue one first if it can (the colour does not matter for the rules)
+      const i = arr.lastIndexOf('blue');
+      if (i >= 0) arr.splice(i, 1);
+      else arr.pop();
+      fc[e.from] = arr;
+      break;
+    }
+    default:
+      break;
+  }
+  // keep the arrays in line with the real counts
+  for (const k of Object.keys(fc)) {
+    const a = next.animals[Number(k)];
+    if (!a) delete fc[Number(k)];
+    else if (fc[Number(k)].length > a.food) fc[Number(k)] = fc[Number(k)].slice(0, a.food);
+  }
+  set({ foodColors: fc });
+}
+
+// ------------------------------------------------------------------------------------------ frame builder (used by choreo)
+
+export interface Beat {
+  me: Pid;
+  prev: PlayerView;
+  next: PlayerView;
+  /** Name of a player as of the frame. */
+  who(pid: string): string;
+  label(cid: Cid): string;
+  /** Spawn an effect `at` ms (×1) into the beat; it lives `spec.ms` (×1). */
+  fx(spec: FxSpec, at?: number): void;
+  mark(key: string, cls: string, at: number, dur: number, extra?: Partial<Mark>): void;
+  hide(key: string): void;
+  reveal(key: string, at: number, arriveCls?: string): void;
+  /** Show the frame's view at this moment (×1 ms); before it the previous view stays. */
+  switchAt(ms: number): void;
+}
+
+function addFx(spec: FxSpec) {
+  const sp = get().speed;
+  const f = { ...spec, ms: spec.ms / sp, id: uid++ } as Fx;
+  set({ fx: [...get().fx, f] });
+  later(f.ms + 60, () => set({ fx: get().fx.filter((x) => x.id !== f.id) }));
+}
+
+function setMark(key: string, m: Mark | null) {
+  const marks = { ...get().marks };
+  if (m) marks[key] = m;
+  else delete marks[key];
+  set({ marks });
+}
+
+function playNext() {
+  const frame = queue.shift();
+  if (!frame) return finish();
+  const s = get();
+  const prev = s.view ?? frame.view;
+  const next = frame.view;
+  const sp = s.speed;
+  const beatMs = eventBeatMs(frame.e);
+  set({ playing: true, idle: false, legal: [], queued: queue.length, current: frame.e });
+  if (frame.e.e === 'animalPlayed') labelNew(frame.e.by, frame.e.animal, next);
+  pushLog(frame.e, next);
+
+  let switched = false;
+  const doSwitch = () => {
+    if (switched) return;
+    switched = true;
+    trackFood(frame.e, next);
+    const e = frame.e;
+    const phase: PhaseShown | null =
+      e.e === 'phase' ? e.phase : e.e === 'gameOver' ? 'gameOver' : null;
+    set({ view: next, ...(phase ? { phase } : {}) });
+    ensureLabels(next);
+  };
+  let switchMs = 0;
+  const beat: Beat = {
+    me: s.me,
+    prev,
+    next,
+    who: (pid) => (pid === s.me ? 'Вы' : nameOf(next, pid)),
+    label: (cid) => get().labels[cid] ?? 'животное',
+    fx: (spec, at = 0) => (at <= 0 ? addFx(spec) : later(at / sp, () => addFx(spec))),
+    mark: (key, cls, at, dur, extra) => {
+      const m: Mark = { cls, id: uid++, ...extra };
+      later(at / sp, () => setMark(key, m));
+      later((at + dur) / sp, () => {
+        if (get().marks[key]?.id === m.id) setMark(key, null);
+      });
+    },
+    hide: (key) => set({ hidden: { ...get().hidden, [key]: true } }),
+    reveal: (key, at, arriveCls) =>
+      later(at / sp, () => {
+        const hidden = { ...get().hidden };
+        delete hidden[key];
+        set({ hidden });
+        if (arriveCls) beat.mark(key, arriveCls, 0, 450);
+      }),
+    switchAt: (ms) => (switchMs = ms),
+  };
+  try {
+    choreograph(frame.e, beat);
+  } catch (err) {
+    console.error('choreography failed', err);
+  }
+  if (switchMs <= 0) doSwitch();
+  else later(switchMs / sp, doSwitch);
+  later(beatMs / sp, () => {
+    doSwitch();
+    playNext();
+  });
+}
+
+function finish() {
+  const u = final;
+  set({
+    playing: false,
+    queued: 0,
+    current: null,
+    marks: {},
+    hidden: {},
+    ...(u ? { view: u.view, legal: sent ? [] : u.legal, idle: true, phase: phaseOfView(u.view) } : {}),
+  });
+  if (u) ensureLabels(u.view);
+  source?.idle();
+}
+
+function onUpdate(u: GameUpdate) {
+  if (u.seq <= lastSeq) return;
+  lastSeq = u.seq;
+  sent = false;
+  final = u;
+  queue.push(...u.frames);
+  set({ queued: queue.length, error: null });
+  if (!get().playing) {
+    if (!get().view && !u.frames.length) {
+      // first sight of a game in progress (resync / rejoin): snap
+      set({ view: u.view, phase: phaseOfView(u.view) });
+    }
+    if (queue.length) playNext();
+    else finish();
+  }
+}
+
+// ------------------------------------------------------------------------------------------ public API
+
+export const director = {
+  /** Start showing a game source. The same source re-attached (React strict mode) keeps its progress. */
+  attach(src: GameSource) {
+    if (src !== source) {
+      cancelAll();
+      queue = [];
+      final = null;
+      lastSeq = -1;
+      counters = {};
+      sent = false;
+      source = src;
+      set({ ...initial(), me: src.me, mode: src.mode });
+    }
+    unsub?.();
+    unsub = src.onUpdate(onUpdate);
+  },
+  detach() {
+    unsub?.();
+    unsub = null;
+  },
+  /** Leave the table: forget the game. */
+  reset() {
+    director.detach();
+    cancelAll();
+    source = null;
+    queue = [];
+    final = null;
+    lastSeq = -1;
+    set({ ...initial() });
+  },
+  send(intent: Intent) {
+    const s = get();
+    if (!source || !s.idle || !s.legal.length) return;
+    sent = true;
+    set({ legal: [] });
+    try {
+      source.send(intent);
+    } catch (err) {
+      sent = false;
+      set({ legal: final?.legal ?? [], error: 'Так нельзя' });
+      console.warn(err);
+    }
+  },
+  setSpeed(speed: Speed) {
+    try {
+      localStorage.setItem(SPEED_KEY, String(speed));
+    } catch {
+      /* private mode */
+    }
+    set({ speed });
+  },
+  /** Catch up at once: log everything left and show the final view. */
+  skip() {
+    if (!get().playing) return;
+    cancelAll();
+    const v = final?.view ?? get().view;
+    for (const f of queue) {
+      if (f.e.e === 'animalPlayed') labelNew(f.e.by, f.e.animal, f.view);
+      pushLog(f.e, f.view);
+      trackFood(f.e, f.view);
+    }
+    queue = [];
+    set({ fx: [] });
+    if (v) set({ view: v });
+    finish();
+  },
+  clearError() {
+    set({ error: null });
+  },
+};
