@@ -1,7 +1,7 @@
 // Per-player view: hides other hands, the deck and the face-down side of other players' animals.
 import type { Cid, GameState, Pid } from './types';
 
-export interface PlayerView extends Omit<GameState, 'cards' | 'deck' | 'rng' | 'players'> {
+export interface PlayerView extends Omit<GameState, 'cards' | 'deck' | 'rng' | 'seed' | 'players'> {
   me: Pid | null;
   deckCount: number;
   /** Only cards this viewer may see. */
@@ -26,6 +26,7 @@ export function viewFor(s: GameState, me: Pid | null, opts: { log?: boolean } = 
     }
     return { ...p, hand: mine ? [...p.hand] : null, handCount: p.hand.length, discard: mine ? [...p.discard] : null, discardCount: p.discard.length };
   });
-  const { cards: _c, deck, rng: _r, players: _p, log, ...rest } = s;
+  // no seed or RNG state: with the engine in hand they would reveal every hidden card
+  const { cards: _c, deck, rng: _r, seed: _s, players: _p, log, ...rest } = s;
   return { ...structuredClone(rest), log: opts.log === false ? [] : [...log], me, deckCount: deck.length, cards: visible, players };
 }

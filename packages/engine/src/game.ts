@@ -81,9 +81,8 @@ export function createGame(opts: NewGameOptions): GameState {
   const n = opts.players.length;
   if (n < 2 || n > 8) throw new Error('2–8 players');
   const seed = seedFrom(opts.seed);
-  const defs = opts.deck ?? buildDeck();
+  const defs = [...(opts.deck ?? buildDeck())];
   const cards: Record<Cid, string> = {};
-  defs.forEach((d, i) => (cards[i + 1] = d));
   const s: GameState = {
     seed,
     rng: seed,
@@ -103,6 +102,8 @@ export function createGame(opts: NewGameOptions): GameState {
     log: [],
     result: null,
   };
+  // shuffle the definitions before numbering, so a card id never tells which card it is
+  shuffle(s, defs).forEach((d, i) => (cards[i + 1] = d));
   s.deck = shuffle(s, Object.keys(cards).map(Number));
   const hand = opts.handSize ?? 6;
   for (let k = 0; k < hand; k++) for (const p of s.players) if (s.deck.length) p.hand.push(s.deck.shift()!);

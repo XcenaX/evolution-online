@@ -252,6 +252,15 @@ describe('scoring', () => {
 });
 
 describe('view', () => {
+  it('does not carry the seed, and card ids do not reveal the card', () => {
+    const mk = (seed: number) => createGame({ seed, players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
+    const v = viewFor(mk(5), 'A') as unknown as Record<string, unknown>;
+    expect(v.seed).toBeUndefined();
+    expect(v.rng).toBeUndefined();
+    // the same cid must hold different cards in different games
+    expect(mk(5).cards).not.toEqual(mk(6).cards);
+  });
+
   it('hides other hands and the trait side of their animals', () => {
     const s = createGame({ seed: 3, players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
     const v = viewFor(s, 'A');

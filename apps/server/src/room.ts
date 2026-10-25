@@ -4,7 +4,6 @@ import { createHash, randomInt } from 'node:crypto';
 import {
   IllegalIntent,
   applyWithFrames,
-  buildDeck,
   createGame,
   createGameWithFrames,
   intentKey,
@@ -116,24 +115,6 @@ export interface RoomSnapshot {
 
 export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
 
-/** The deck in a random order *before* cards get their ids: otherwise a card id would give away its face. */
-export function shuffledDeck(seed: number): string[] {
-  const rand = botRand(seed ^ 0x9e3779b9);
-  const deck = buildDeck();
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-/** The update goes to a client that could replay the engine: never let the seed travel with it. */
-function hideSeed(u: GameUpdate): GameUpdate {
-  u.view.seed = 0;
-  for (const f of u.frames) f.view.seed = 0;
-  return u;
-}
-
 export class Room {
   readonly code: string;
   readonly createdAt: number;
@@ -209,7 +190,6 @@ export class Room {
     return {
       seed: this.seed,
       players: this.seats.map((s) => ({ id: s.pid, name: s.name, isBot: s.bot !== null })),
-      deck: shuffledDeck(this.seed),
     };
   }
 
@@ -529,7 +509,7 @@ export class Room {
   /** The update for one viewer; `frames` are the full-state frames of what just happened ([] = a plain resync). */
   updateFor(viewer: Pid | null, frames: Frame[] = []): GameUpdate | null {
     if (!this.state) return null;
-    return hideSeed(updateFor(this.seq, this.state, frames, this.seat(viewer) ? viewer : null));
+    return updateFor(this.seq, this.state, frames, this.seat(viewer) ? viewer : null);
   }
 
   dispose() {

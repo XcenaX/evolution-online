@@ -137,7 +137,7 @@ describe('game', () => {
         expect(theirs.hand).toBeNull();
         expect(theirs.handCount).toBe(otherSeat.hand.length);
         for (const cid of otherSeat.hand) expect(view.cards[cid]).toBeUndefined();
-        expect(view.seed).toBe(0);
+        expect((view as unknown as { seed?: number }).seed).toBeUndefined();
         expect(view.deckCount).toBe(state.deck.length);
         expect(Object.keys(view.cards).length).toBeLessThan(10);
       }
@@ -147,6 +147,7 @@ describe('game', () => {
       const wire = JSON.stringify(u);
       expect(wire).not.toContain('"deck"');
       expect(wire).not.toContain('"rng"');
+      expect(wire).not.toContain('"seed"');
       // only the mover has actions
       expect(u.legal.length > 0).toBe(u.view.players[u.view.current].id === me.pid);
     }
