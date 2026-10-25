@@ -14,7 +14,6 @@ import {
   other,
   player,
   seatOf,
-  traitCount,
 } from './rules';
 import type { Animal, Attack, Cid, DefenseOption, GameState, Intent, Pid, ScoreLine } from './types';
 
@@ -555,11 +554,13 @@ export function scoreOf(s: GameState, pid: Pid): ScoreLine {
   const p = player(s, pid);
   let traits = 0;
   let bonus = 0;
+  // one point per trait card; a pair card counts once (both animals are alive, or it would be gone)
   for (const id of p.animals) {
     const a = s.animals[id];
-    traits += traitCount(s, a);
+    traits += a.traits.length;
     for (const t of a.traits) bonus += TRAITS[t.trait].food;
   }
+  traits += s.links.filter((l) => s.animals[l.a]?.owner === pid).length;
   const animals = p.animals.length;
   return { pid, animals, traits, bonus, total: animals * 2 + traits + bonus, discard: p.discard.length };
 }

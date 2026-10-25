@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, cardCount, createGame, legalActions, need, viewFor, type GameState } from '../src';
+import { apply, cardCount, createGame, legalActions, need, scoreOf, viewFor, type GameState } from '../src';
 import { animal, feeding, hand, link, run, table } from './harness';
 
 const eaten = (s: GameState, id: number) => !s.animals[id];
@@ -236,6 +236,18 @@ describe('other traits', () => {
     link(s, 'symbiosis', host, prot);
     const takes = legalActions(s, 'A').filter((x) => x.t === 'takeFood').map((x) => (x as { animal: number }).animal);
     expect(takes).toEqual([host]);
+  });
+});
+
+describe('scoring', () => {
+  it('one point per card, plus its extra food need; a pair card counts once', () => {
+    const s = table(2);
+    const c = animal(s, 'A', ['carnivorous', 'big']); // 2 + (1+1) + (1+1) = 6
+    const d = animal(s, 'A', ['fatTissue']); // 2 + 1 = 3
+    link(s, 'cooperation', c, d); // +1 for the pair card
+    animal(s, 'B', ['parasite']); // 2 + 1 + 2 = 5 — the parasite scores for the animal's owner
+    expect(scoreOf(s, 'A')).toMatchObject({ animals: 2, traits: 4, bonus: 2, total: 10 });
+    expect(scoreOf(s, 'B')).toMatchObject({ animals: 1, traits: 1, bonus: 2, total: 5 });
   });
 });
 
