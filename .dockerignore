@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/data/runtime
+.git
+.claude
+.env
+.env.*
+# scans and sources of the rules are not needed to run the game
+data/source
+**/*.log
