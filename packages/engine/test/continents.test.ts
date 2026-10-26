@@ -521,6 +521,7 @@ describe('Expansions together', () => {
     let s = continents(feedingAt(table(2), { gondwana: 1 }), 'gift', 'fly');
     const v = animal(s, 'A', ['viviparous'], 'gondwana');
     animal(s, 'B', [], 'laurasia');
+    s.animals[v].food = 1; // Viviparous needs 2: one more token feeds it
     s = run(s, { t: 'takeFood', by: 'A', animal: v });
     const baby = events(s, 'born')[0].animal;
     expect(s.animals[baby].loc).toBe('gondwana');
