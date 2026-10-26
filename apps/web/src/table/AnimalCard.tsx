@@ -1,36 +1,60 @@
-// One animal on the table: art (the face-down card), food / need, fat, traits and links, temporary marks.
-import { useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import { CARD_DEFS, TRAITS, isFed, need, type Animal, type Cid, type PlayerView } from '@evo/engine';
+// One animal on the table, as on a real one: the animal card (owner-colour frame, creature, number, food slots,
+// states) and its trait cards tucked under it, fanned downwards — one strip with the trait name per card.
+// Pair traits show a strip on both animals (joined by a connector, LinksLayer). Hover opens the loupe.
+import { useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { CARD_DEFS, TRAITS, isFed, need, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
 import { AnimalArt } from '../art/animals';
 import { Token } from '../art/bits';
 import { TRAIT_COLOR, TraitIcon } from '../art/traits';
 import { useDirector } from '../director/director';
 import { CardFace } from './Cards';
+import { colorOf } from './layout';
+import { loupe } from './loupeStore';
+import { traitShort } from '../text';
 
 export type TargetState = 'valid' | 'dim' | 'first' | undefined;
 
-const shortLabel = (label: string) => label.split(' · ').pop() ?? '';
+const shortNo = (label: string) => label.split(' · ').pop() ?? '';
 
 export function AnimalCard(props: {
   a: Animal;
   view: PlayerView;
   label: string;
-  compact?: boolean;
+  /** lg — my animals, md — opponents, sm — crowded seats / phones. */
+  size?: 'lg' | 'md' | 'sm';
   mine?: boolean;
   target?: TargetState;
   selected?: boolean;
   actionable?: boolean;
+  /** No loupe / no clicks (copies in panels). */
+  still?: boolean;
+  /** Label of the target frame («выбрать», «под прицелом»). */
+  pickLabel?: string;
+  /** Short trait names on the strips (narrow cards). */
+  short?: boolean;
   onClick?: (e: MouseEvent) => void;
 }) {
-  const { a, view, compact = false, mine = false } = props;
-  const mark = useDirector((s) => s.marks[`a${a.id}`]);
-  const hidden = useDirector((s) => !!s.hidden[`a${a.id}`]);
-  const lessFood = useDirector((s) => !!s.hidden[`f${a.id}`]);
-  const lessFat = useDirector((s) => !!s.hidden[`y${a.id}`]);
+  const { a, view, size = 'md', mine = false } = props;
+  // copies in panels (`still`) show the animal as given: no marks, nothing held back
+  const live = !props.still;
+  const mark = useDirector((s) => (live ? s.marks[`a${a.id}`] : undefined));
+  const hidden = useDirector((s) => live && !!s.hidden[`a${a.id}`]);
+  const lessFood = useDirector((s) => live && !!s.hidden[`f${a.id}`]);
+  const lessFat = useDirector((s) => live && !!s.hidden[`y${a.id}`]);
   // a blue token still in flight (`fb`) is not shown yet either
-  const lessBlue = useDirector((s) => !!s.hidden[`fb${a.id}`]);
+  const lessBlue = useDirector((s) => live && !!s.hidden[`fb${a.id}`]);
+  // the attack being shown right now: its target wears the crosshair
+  const aimed = useDirector((s) => {
+    const e = s.current;
+    if (!e) return false;
+    if (e.e === 'attack') return e.target === a.id;
+    if (e.e === 'redirected') return e.to === a.id;
+    return false;
+  });
   const labels = useDirector((s) => s.labels);
   const [peek, setPeek] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const press = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const n = need(a);
   const food = Math.max(0, a.food - (lessFood ? 1 : 0));
@@ -41,29 +65,55 @@ export function AnimalCard(props: {
   const links = view.links.filter((l) => l.a === a.id || l.b === a.id);
   const back = mine ? CARD_DEFS[view.cards[a.id]] : undefined;
   const lastFilledFat = lessFat ? a.traits.map((t) => (t.trait === 'fatTissue' && t.fat ? t.cid : -1)).filter((c) => c >= 0).pop() : undefined;
+  const attacked = !props.still && (aimed || (!!view.pending && view.pending.attack.target === a.id));
 
-  const style: CSSProperties = {};
+  const style: CSSProperties = { ['--pc' as string]: colorOf(view, a.owner) };
   if (mark?.dx !== undefined) (style as Record<string, string>)['--dx'] = `${mark.dx}px`;
   if (mark?.dy !== undefined) (style as Record<string, string>)['--dy'] = `${mark.dy}px`;
   if (hidden) style.visibility = 'hidden';
 
   const cls = [
     'animal',
-    compact ? 'compact' : 'large',
+    `sz-${size}`,
     mine ? 'mine' : 'theirs',
-    fed ? 'fed' : '',
+    fed ? 'fed' : 'hungry',
     a.hibernating ? 'sleeping' : '',
     props.target ? `t-${props.target}` : '',
+    attacked ? 't-aimed' : '',
     props.selected ? 'selected' : '',
     props.actionable ? 'actionable' : '',
     mark ? `m-${mark.cls}` : '',
   ].join(' ');
 
-  const tip = `${props.label}\nЕда: ${a.food} из ${n}${a.hibernating ? ' (спячка)' : ''}${fed ? ' — сыто' : ''}${a.poisoned ? '\nОтравлено: погибнет в вымирание' : ''}`;
+  const slots = Math.max(n, food);
+  const tok = size === 'lg' ? 20 : size === 'md' ? 17 : 15;
+  const icon = size === 'sm' ? 13 : 16;
 
   return (
-    <div className={cls} data-animal={a.id} style={style} onClick={props.onClick}>
-      <div className="a-art" data-tip={tip}>
+    <div
+      ref={ref}
+      className={cls}
+      data-animal={props.still ? undefined : a.id}
+      style={style}
+      onClick={props.onClick}
+      onPointerEnter={(e) => {
+        if (!props.still && e.pointerType !== 'touch' && ref.current) loupe.enter(a.id, ref.current);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'touch') loupe.leave(ref.current ?? undefined);
+      }}
+      onPointerDown={(e) => {
+        // touch: a long press opens the loupe (a tap is a click)
+        if (props.still || e.pointerType !== 'touch') return;
+        clearTimeout(press.current);
+        const el = ref.current;
+        press.current = setTimeout(() => el && loupe.enter(a.id, el, true), 450);
+      }}
+      onPointerUp={() => clearTimeout(press.current)}
+      onPointerCancel={() => clearTimeout(press.current)}
+    >
+      <div className="a-art">
+        <div className="a-pic">
         {peek && back ? (
           <div className="a-peek">
             <CardFace def={view.cards[a.id]} compact />
@@ -71,22 +121,24 @@ export function AnimalCard(props: {
         ) : (
           <AnimalArt cid={a.id} className="a-svg" />
         )}
-        <span className="a-num">{shortLabel(props.label)}</span>
-        {fed && !a.hibernating && <span className="a-fed" title="Накормлено">✓</span>}
-        {a.hibernating && (
-          <span className="a-sleep">
-            <TraitIcon trait="hibernation" size={compact ? 18 : 26} color="#cfe0ff" />
-          </span>
-        )}
-        {a.poisoned && (
-          <span className="a-poison" title="Отравлено">
-            <TraitIcon trait="poisonous" size={compact ? 14 : 18} color="#b6ff5c" />
-          </span>
-        )}
-        {back && !compact && (
+        <span className="a-num">{shortNo(props.label)}</span>
+        <span className="a-badges">
+          {fed && !a.hibernating && <span className="a-badge fed">✓</span>}
+          {a.hibernating && (
+            <span className="a-badge sleep">
+              <TraitIcon trait="hibernation" size={size === 'sm' ? 12 : 15} color="#dfe8ff" />
+            </span>
+          )}
+          {a.poisoned && (
+            <span className="a-badge poison">
+              <TraitIcon trait="poisonous" size={size === 'sm' ? 12 : 15} color="#c6ff6a" />
+            </span>
+          )}
+        </span>
+        {back && size === 'lg' && !props.still && (
           <button
             className="a-eye"
-            data-tip={`Оборот карты: ${back.traits.map((t) => TRAITS[t].name).join(' / ')}`}
+            data-tip={`Карта этого животного: ${back.traits.map((t) => TRAITS[t].name).join(' / ')}`}
             onClick={(e) => {
               e.stopPropagation();
               setPeek((p) => !p);
@@ -95,62 +147,83 @@ export function AnimalCard(props: {
             ⟲
           </button>
         )}
+        </div>
+        <div className={`a-food ${food >= n ? 'full' : ''}`}>
+          <span className="a-food-slots">
+            {Array.from({ length: slots }, (_, i) =>
+              i < food ? <Token key={i} color={colorAt(i)} size={tok} /> : <Token key={i} color="red" empty size={tok} />,
+            )}
+          </span>
+          <b className="a-food-n">
+            {Math.min(food, n)}/{n}
+          </b>
+        </div>
       </div>
-      <div className="a-food" data-tip={`Еда ${food} из ${n}`}>
-        {Array.from({ length: Math.max(n, food) }, (_, i) =>
-          i < food ? <Token key={i} color={colorAt(i)} size={compact ? 10 : 15} /> : <Token key={i} color="red" empty size={compact ? 10 : 15} />,
-        )}
-      </div>
-      <div className="a-traits">
-        {a.traits.map((t) => {
-          const d = TRAITS[t.trait];
-          const filled = t.trait === 'fatTissue' && t.fat && t.cid !== lastFilledFat;
-          return (
-            <TraitChip
-              key={t.cid}
-              cid={t.cid}
-              trait={t.trait}
-              compact={compact}
-              tip={`${d.name}${d.food ? ` (+${d.food} к еде)` : ''}\n${d.text}`}
-              extra={t.trait === 'fatTissue' ? <span data-fat={filled ? 'full' : 'empty'}>{filled ? <Token color="yellow" size={compact ? 9 : 13} /> : <Token color="yellow" empty size={compact ? 9 : 13} />}</span> : null}
-            />
-          );
-        })}
-        {links.map((l) => {
-          const d = TRAITS[l.trait];
-          const partner = l.a === a.id ? l.b : l.a;
-          const role = l.trait === 'symbiosis' ? (l.a === a.id ? ' (симбионт)' : ' (под защитой)') : '';
-          return (
-            <TraitChip
-              key={`l${l.id}`}
-              cid={l.cid}
-              trait={l.trait}
-              compact={compact}
-              pair={`${shortLabel(labels[partner] ?? '')}`}
-              tip={`${d.name}${role} — в паре с ${labels[partner] ?? 'животным'}\n${d.text}`}
-            />
-          );
-        })}
-      </div>
+      {attacked && <AimMark />}
+      {props.target === 'valid' && !attacked && !props.still && <span className="a-pick">{props.pickLabel ?? 'выбрать'}</span>}
+      {(a.traits.length > 0 || links.length > 0) && (
+        <div className="a-traits">
+          {links.map((l) => {
+            const partner = l.a === a.id ? l.b : l.a;
+            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} short={size === 'sm' || props.short} />;
+          })}
+          {a.traits.map((t) => {
+            const filled = t.trait === 'fatTissue' && t.fat && t.cid !== lastFilledFat;
+            return (
+              <TraitStrip
+                key={t.cid}
+                cid={t.cid}
+                trait={t.trait}
+                icon={icon}
+                fat={t.trait === 'fatTissue' ? (filled ? 'full' : 'empty') : undefined}
+                tok={tok - 3}
+                bare={props.still}
+                short={size === 'sm' || props.short}
+              />
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
-function TraitChip(props: { cid: Cid; trait: keyof typeof TRAITS; compact: boolean; tip: string; extra?: ReactNode; pair?: string }) {
-  const mark = useDirector((s) => s.marks[`t${props.cid}`]);
+/** One tucked trait card: the strip that sticks out under the animal. */
+function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean; short?: boolean }) {
+  const mark = useDirector((s) => (props.bare ? undefined : s.marks[`t${props.cid}`]));
   const d = TRAITS[props.trait];
   return (
-    <span
-      className={`chip ${props.pair !== undefined ? 'pair' : ''} ${mark ? `m-${mark.cls}` : ''}`}
-      data-trait={props.cid}
-      data-tip={props.tip}
+    <div
+      className={`chip ${props.pair ? 'pair' : ''} ${mark ? `m-${mark.cls}` : ''}`}
+      data-trait={props.bare ? undefined : props.cid}
+      data-link={props.bare ? undefined : props.link}
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
-      <TraitIcon trait={props.trait} size={props.compact ? 13 : 16} />
-      {!props.compact && <span className="chip-name">{d.name}</span>}
+      <TraitIcon trait={props.trait} size={props.icon} />
+      <span className="chip-name" title={d.name}>
+        {props.short ? traitShort(props.trait) : d.name}
+      </span>
+      {props.pair && <span className="chip-pair" title={`В паре с ${props.pair}`}>{props.pair}</span>}
+      {props.fat && (
+        <span className="chip-fat" data-fat={props.bare ? undefined : props.fat}>
+          {props.fat === 'full' ? <Token color="yellow" size={props.tok ?? 13} /> : <Token color="yellow" empty size={props.tok ?? 13} />}
+        </span>
+      )}
       {d.food > 0 && <b className="chip-food">+{d.food}</b>}
-      {props.pair !== undefined && <span className="chip-pair">⇄{props.pair}</span>}
-      {props.extra}
+    </div>
+  );
+}
+
+/** The red crosshair of an attacked animal (ЭСБМ TargetMark). */
+export function AimMark() {
+  return (
+    <span className="aim-mark" aria-label="Цель атаки">
+      <svg viewBox="0 0 48 48" aria-hidden>
+        <circle cx="24" cy="24" r="15" />
+        <circle cx="24" cy="24" r="5" />
+        <path d="M24 2v11M24 35v11M2 24h11M35 24h11" />
+      </svg>
+      <b>Цель</b>
     </span>
   );
 }

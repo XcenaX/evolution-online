@@ -1,28 +1,42 @@
-// Card faces: a hand card (one or two trait halves), a big trait card for showcases and previews.
+// Card faces: a hand card (one or two trait halves with name, food and text), a big trait card for showcases.
+// Sizes scale with `--cw` (the card width), so the same face reads in the hand, enlarged and in the zoom.
 import { CARD_DEFS, TRAITS, type TraitId } from '@evo/engine';
 import { CardBack } from '../art/animals';
 import { TRAIT_COLOR, TraitIcon } from '../art/traits';
+import { traitLabel } from '../text';
 
-export function TraitHalf({ trait, compact = false }: { trait: TraitId; compact?: boolean }) {
+export function TraitHalf({ trait, text = true }: { trait: TraitId; text?: boolean }) {
   const d = TRAITS[trait];
   return (
     <div className="half" style={{ ['--tc' as string]: TRAIT_COLOR[trait] }}>
-      <TraitIcon trait={trait} size={compact ? 18 : 24} />
-      <span className={`half-name ${d.name.length >= 12 && !d.name.includes(' ') ? 'long' : ''}`}>{d.name}</span>
-      {d.food > 0 && <span className="half-food">+{d.food}</span>}
-      {d.pair && <span className="half-pair" title="Парное свойство">⇄</span>}
+      <div className="half-head">
+        <span className="half-icon">
+          <TraitIcon trait={trait} size={24} />
+        </span>
+        <span className={`half-name ${d.name.length >= 13 ? 'long' : ''}`}>{traitLabel(trait)}</span>
+        {d.food > 0 && <span className="half-food">+{d.food}</span>}
+      </div>
+      {text && (
+        <div className="half-text">
+          {d.pair && <b className="half-tag">⇄ пара · </b>}
+          {d.hostile && <b className="half-tag">на чужое · </b>}
+          {d.text}
+        </div>
+      )}
     </div>
   );
 }
 
-/** A card from the hand, face up. `def` = card def id. */
-export function CardFace({ def, compact = false }: { def: string; compact?: boolean }) {
+/** A card from the hand, face up. `def` = card def id; `w` — width in px (sets the scale). */
+export function CardFace({ def, compact = false, w }: { def: string; compact?: boolean; w?: number }) {
   const d = CARD_DEFS[def];
   if (!d) return <CardBack className="card-back-svg" />;
+  // small cards (a shrunk hand) show the names only
+  const text = !compact && (!w || w >= 90);
   return (
-    <div className={`card-face ${d.traits.length > 1 ? 'two' : 'one'}`}>
-      <TraitHalf trait={d.traits[0]} compact={compact} />
-      {d.traits[1] && <TraitHalf trait={d.traits[1]} compact={compact} />}
+    <div className={`card-face ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''} ${w && w >= 180 ? 'big' : w && w >= 124 ? 'md' : ''}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
+      <TraitHalf trait={d.traits[0]} text={text} />
+      {d.traits[1] && <TraitHalf trait={d.traits[1]} text={text} />}
     </div>
   );
 }

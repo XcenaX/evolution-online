@@ -1,4 +1,6 @@
-// The middle of the table: deck, food bank, dice, phase plate and whose move it is.
+// The middle of the table: a big phase title, the deck and my discard, the food bank tray, the main action button
+// and the turn queue (ЭСБМ Center + QueueBar).
+import { Fragment, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PlayerView } from '@evo/engine';
 import { CardBack } from '../art/animals';
@@ -6,8 +8,17 @@ import { DieFace, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
 import type { PhaseShown } from '../director/director';
 import { colorOf } from './layout';
+import { Avatar, turnQueue, whoName } from './players';
 
-const PHASE_NAME: Record<PhaseShown, string> = {
+export const PHASE_TITLE: Record<PhaseShown, string> = {
+  development: 'Фаза развития',
+  food: 'Кормовая база',
+  feeding: 'Фаза питания',
+  extinction: 'Вымирание',
+  gameOver: 'Конец игры',
+};
+
+export const PHASE_SHORT: Record<PhaseShown, string> = {
   development: 'Развитие',
   food: 'Кормовая база',
   feeding: 'Питание',
@@ -19,91 +30,132 @@ export function PhaseIcon({ phase, size = 20 }: { phase: PhaseShown; size?: numb
   if (phase === 'development')
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-        <path d="M12 21V11M12 11c0-4 3-7 8-7 0 5-3 7-8 7zM12 14c0-3-2-5-7-5 0 4 2 5 7 5z" fill="#7fd66b" stroke="#2c5a22" strokeWidth="1.2" />
+        <path d="M12 21V11M12 11c0-4 3-7 8-7 0 5-3 7-8 7zM12 14c0-3-2-5-7-5 0 4 2 5 7 5z" fill="#8fe05a" stroke="#2c5a22" strokeWidth="1.2" />
       </svg>
     );
   if (phase === 'feeding' || phase === 'food') return <Token color="red" size={size} />;
   if (phase === 'extinction') return <TraitIcon trait="poisonous" size={size} color="#d9d2c0" />;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M6 3h12v4a6 6 0 0 1-12 0zM9 14h6l1 4H8zM6 20h12v2H6z" fill="#f0b429" />
+      <path d="M6 3h12v4a6 6 0 0 1-12 0zM9 14h6l1 4H8zM6 20h12v2H6z" fill="#ffd23a" />
     </svg>
   );
 }
 
-export function Center(props: { view: PlayerView; phase: PhaseShown; actor: string | null; me: string; idle: boolean; compact?: boolean }) {
+export function QueueBar({ view, me }: { view: PlayerView; me: string }) {
+  const items = turnQueue(view);
+  if (!items.length) return null;
+  const many = items.length > 5;
+  return (
+    <div className="queue-bar" aria-label="Очередь хода">
+      <span className="queue-title">Очередь</span>
+      {items.map((it, i) => (
+        <Fragment key={it.pid}>
+          {i > 0 && <span className="queue-sep">›</span>}
+          <span className={`queue-item ${it.state} ${it.pid === me ? 'me' : ''}`} style={{ ['--pc' as string]: colorOf(view, it.pid) }} data-tip={`${whoName(view, it.pid, me)}: ${it.state === 'active' ? 'ходит сейчас' : it.state === 'done' ? 'пас' : `${it.rank}-й в очереди`}`}>
+            <Avatar v={view} pid={it.pid} size={24} me={me} />
+            <span className="queue-rank">{it.rank}</span>
+            {(!many || it.pid === me || it.state === 'active') && <span className="queue-name">{it.pid === me ? 'ты' : whoName(view, it.pid, me)}</span>}
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; action?: ReactNode }) {
   const { view, phase } = props;
   const food = view.feeding.food;
   const feedingLike = phase === 'feeding' || phase === 'food' || phase === 'extinction';
-  const shown = Math.min(food, 30);
-  const actorName = props.actor ? (props.actor === props.me ? 'Ваш ход!' : `Ходит ${view.players.find((p) => p.id === props.actor)?.name ?? ''}`) : '';
+  const shown = Math.min(food, 24);
+  const mine = view.players.find((p) => p.id === props.me);
   return (
     <div className={`center ${props.compact ? 'compact' : ''}`} data-center>
-      <div className="deck" data-deck data-tip={`В колоде ${view.deckCount}`}>
-        <div className="deck-pile">
-          {view.deckCount > 0 ? (
-            [0, 1, 2].slice(0, Math.min(3, Math.ceil(view.deckCount / 10))).map((i) => (
-              <span key={i} className="deck-card" style={{ ['--i' as string]: i }}>
-                <CardBack className="card-back-svg" />
-              </span>
-            ))
-          ) : (
-            <span className="deck-empty">пусто</span>
-          )}
-        </div>
-        <div className="deck-count">
-          <b>{view.deckCount}</b>
-          <small>колода</small>
-        </div>
-      </div>
-
-      <div className={`bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
-        <div className="bank-title">Кормовая база</div>
-        <div className="bank-tokens">
-          <AnimatePresence>
-            {Array.from({ length: shown }, (_, i) => (
-              <motion.span
-                key={i}
-                className="bank-token"
-                initial={{ scale: 0, y: -14, opacity: 0 }}
-                animate={{ scale: 1, y: 0, opacity: 1 }}
-                exit={{ scale: 0, opacity: 0 }}
-                transition={{ delay: Math.min(0.6, (i % 30) * 0.03), type: 'spring', stiffness: 420, damping: 20 }}
-              >
-                <Token color="red" size={props.compact ? 14 : 18} />
-              </motion.span>
-            ))}
-          </AnimatePresence>
-          {food === 0 && <span className="bank-empty">{feedingLike ? 'пусто' : '—'}</span>}
-        </div>
-        <div className="bank-foot">
-          {food > shown && <span className="bank-more">+{food - shown}</span>}
-          {feedingLike && view.feeding.dice.length > 0 && (
-            <span className="bank-dice" data-tip={`Кубики: ${view.feeding.dice.join(' + ')}`}>
-              {view.feeding.dice.map((d, i) => (
-                <DieFace key={i} value={d} size={props.compact ? 14 : 18} />
-              ))}
-            </span>
-          )}
-          <b className="bank-count">{food}</b>
-        </div>
-      </div>
-
-      <div className="phase-plate">
-        <div className="phase-row">
-          <PhaseIcon phase={phase} />
-          <span className="phase-name">{PHASE_NAME[phase]}</span>
-        </div>
-        <div className="phase-turn">
-          Ход {view.turn}
-          {view.lastTurn && view.phase !== 'gameOver' && <span className="phase-last"> · последний</span>}
-        </div>
-        {actorName && (
-          <div className={`phase-actor ${props.actor === props.me ? 'me' : ''}`} style={{ ['--pc' as string]: colorOf(view, props.actor!) }}>
-            {actorName}
+      <div className="center-row">
+        <div className="center-head">
+          <div className="center-title">{PHASE_TITLE[phase]}</div>
+          <div className="center-sub">
+            Ход {view.turn}
+            {view.lastTurn && view.phase !== 'gameOver' && <em> · последний!</em>}
           </div>
-        )}
+        </div>
+        <div className="piles">
+          <div className="pile" data-deck data-tip={`В колоде ${view.deckCount} карт`}>
+            <div className="pile-card">
+              {view.deckCount > 0 ? (
+                <>
+                  {view.deckCount > 12 && (
+                    <span className="pile-under">
+                      <CardBack className="card-back-svg" />
+                    </span>
+                  )}
+                  <span className="pile-top">
+                    <CardBack className="card-back-svg" />
+                  </span>
+                </>
+              ) : (
+                <span className="pile-hole" />
+              )}
+            </div>
+            <div className="pile-text">
+              <span className="pile-name">Колода</span>
+              <span className="pile-count">{view.deckCount}</span>
+            </div>
+          </div>
+          {mine && (
+            <div className="pile" data-discard={props.me} data-tip="Твой сброс: при равных очках побеждает тот, у кого он больше">
+              <div className="pile-card">
+                {mine.discardCount > 0 ? (
+                  <span className="pile-top">
+                    <CardBack className="card-back-svg" />
+                  </span>
+                ) : (
+                  <span className="pile-hole" />
+                )}
+              </div>
+              <div className="pile-text">
+                <span className="pile-name">Сброс</span>
+                <span className="pile-count">{mine.discardCount}</span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className={`bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
+          <div className="bank-title">Кормовая база</div>
+          <div className="bank-body">
+            <div className="bank-tokens">
+              <AnimatePresence>
+                {Array.from({ length: shown }, (_, i) => (
+                  <motion.span
+                    key={i}
+                    className="bank-token"
+                    initial={{ scale: 0, y: -14, opacity: 0 }}
+                    animate={{ scale: 1, y: 0, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ delay: Math.min(0.6, i * 0.03), type: 'spring', stiffness: 420, damping: 20 }}
+                  >
+                    <Token color="red" size={props.compact ? 14 : 19} />
+                  </motion.span>
+                ))}
+              </AnimatePresence>
+              {food === 0 && <span className="bank-empty">{feedingLike ? 'пусто' : 'наполнится в питание'}</span>}
+            </div>
+            <div className="bank-side">
+              <b className="bank-count">{food}</b>
+              {feedingLike && view.feeding.dice.length > 0 && (
+                <span className="bank-dice" data-tip={`Кубики: ${view.feeding.dice.join(' + ')}`}>
+                  {view.feeding.dice.map((d, i) => (
+                    <DieFace key={i} value={d} size={props.compact ? 14 : 18} />
+                  ))}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        {props.action && <div className="center-act">{props.action}</div>}
       </div>
+      <QueueBar view={view} me={props.me} />
     </div>
   );
 }

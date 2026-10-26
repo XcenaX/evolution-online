@@ -3,6 +3,41 @@ import { TRAITS, type Cid, type GameEvent, type TraitId } from '@evo/engine';
 
 export const traitName = (t: string) => TRAITS[t as TraitId]?.name ?? t;
 
+// Soft hyphens where long names may break on narrow cards (never in the middle of a syllable).
+const SHY: Partial<Record<TraitId, string>> = {
+  swimming: 'Водо­плавающее',
+  communication: 'Взаимо­действие',
+  cooperation: 'Сотруд­ничество',
+  tailLoss: 'Отбрасы­вание хвоста',
+  homeothermy: 'Тепло­кровность',
+  scavenger: 'Падаль­щик',
+  sharpVision: 'Острое зрение',
+  fatTissue: 'Жировой запас',
+  rStrategy: 'r-Стратегия',
+  hibernation: 'Спячка',
+  camouflage: 'Камуф­ляж',
+  mimicry: 'Мими­крия',
+  burrowing: 'Норное',
+  piracy: 'Пират­ство',
+  poisonous: 'Ядовитое',
+};
+
+// Short names for the strips of narrow cards (the loupe shows the full ones).
+const SHORT: Partial<Record<TraitId, string>> = {
+  swimming: 'Водоплав.',
+  communication: 'Взаимод.',
+  cooperation: 'Сотрудн.',
+  tailLoss: 'Отбр. хвоста',
+  fatTissue: 'Жир. запас',
+  sharpVision: 'Остр. зрение',
+  homeothermy: 'Теплокров.',
+};
+
+export const traitShort = (t: TraitId) => SHORT[t] ?? TRAITS[t].name;
+
+/** A trait name for narrow places: breaks only at the soft hyphens. */
+export const traitLabel = (t: TraitId) => SHY[t] ?? TRAITS[t].name;
+
 export interface Namer {
   who(pid: string): string;
   an(cid: Cid): string;

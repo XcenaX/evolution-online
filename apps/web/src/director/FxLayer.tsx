@@ -6,6 +6,7 @@ import { DieFace, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
 import { BigTrait } from '../table/Cards';
 import { useDirector, type Fx } from './director';
+import { CenterPanel } from './Panels';
 import { rectOf, resolve, screenCenter, type Pt, type Target } from './dom';
 import './director.css';
 
@@ -317,6 +318,7 @@ export function FxLayer() {
           case 'pulse':
             return <Pulse key={f.id} f={f} />;
           case 'banner':
+          case 'panel':
             return null;
         }
       })}
@@ -326,6 +328,14 @@ export function FxLayer() {
           .slice(-1)
           .map((f) => (
             <Banner key={f.id} f={f} />
+          ))}
+      </AnimatePresence>
+      <AnimatePresence>
+        {fx
+          .filter((f): f is FxOf<'panel'> => f.kind === 'panel')
+          .slice(-1)
+          .map((f) => (
+            <CenterPanel key={f.id} f={f} />
           ))}
       </AnimatePresence>
     </div>

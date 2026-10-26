@@ -3,7 +3,7 @@
 // impact of its effect); when the queue is empty it shows the final view, the legal actions, and tells the
 // source it is idle (local bots move only then).
 import { create } from 'zustand';
-import type { Cid, GameEvent, Intent, Pid, PlayerView, TraitId } from '@evo/engine';
+import type { Animal, Cid, GameEvent, Intent, Pid, PlayerView, TraitId } from '@evo/engine';
 import { eventBeatMs, type GameUpdate, type ViewFrame } from '@evo/protocol';
 import type { GameSource } from '../source/types';
 import { describe, type LineKind } from '../text';
@@ -36,7 +36,19 @@ export type FxSpec =
   /** A food token rising off an animal and fading (food is cleared at the end of a turn). */
   | { kind: 'vanish'; at: Pt; color: 'red' | 'blue'; ms: number }
   | { kind: 'bite'; at: Target; ms: number }
-  | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number };
+  | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number }
+  /** A big explaining panel in the middle of the table (ЭСБМ «КТО ХОДИТ ПЕРВЫМ»). */
+  | { kind: 'panel'; panel: Panel; ms: number };
+
+/** What a centre panel shows. `view` is the table as of the moment (for colours and the animals' looks). */
+export type Panel = { view: PlayerView; me: Pid } & (
+  | { t: 'turn'; turn: number; last: boolean; first: Pid }
+  | { t: 'food'; dice: number[]; food: number }
+  | { t: 'attack'; predator: Animal; target: Animal; labels: Record<Cid, string> }
+  | { t: 'outcome'; result: 'eaten' | 'escaped' | 'caught' | 'tail' | 'mimicry'; predator?: Animal; target: Animal; to?: Animal; roll?: number; trait?: TraitId; labels: Record<Cid, string> }
+  | { t: 'extinction'; dead: { animal: Animal; reason: 'hunger' | 'poison' }[]; labels: Record<Cid, string> }
+  | { t: 'end'; winners: Pid[] }
+);
 
 export type Fx = FxSpec & { id: number };
 
@@ -229,7 +241,7 @@ function playNext() {
     me: s.me,
     prev,
     next,
-    who: (pid) => (pid === s.me ? 'Вы' : nameOf(next, pid)),
+    who: (pid) => (pid === s.me ? 'Ты' : nameOf(next, pid)),
     label: (cid) => get().labels[cid] ?? 'животное',
     fx: (spec, at = 0) => (at <= 0 ? addFx(spec) : later(at / sp, () => addFx(spec))),
     mark: (key, cls, at, dur, extra) => {

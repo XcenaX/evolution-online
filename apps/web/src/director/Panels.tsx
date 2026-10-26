@@ -1,0 +1,214 @@
+// Big explaining panels in the middle of the table (ЭСБМ «КТО ХОДИТ ПЕРВЫМ», director/OrderShow.tsx): the start of
+// a turn, the food bank roll, an attack and its outcome, the extinction, the end of the game. They live for the
+// event's beat (protocol eventBeatMs) and can be skipped.
+import type { ReactNode } from 'react';
+import { motion } from 'motion/react';
+import { FOOD_TABLE, TRAITS, type Animal } from '@evo/engine';
+import { DieFace } from '../art/bits';
+import { TraitIcon } from '../art/traits';
+import { AnimalCard } from '../table/AnimalCard';
+import { defenceLine } from '../table/animalInfo';
+import { colorOf } from '../table/layout';
+import { Avatar, whoName } from '../table/players';
+import { plural } from '../text';
+import { director, type Fx, type Panel } from './director';
+import { screenCenter } from './dom';
+
+type FxPanel = Extract<Fx, { kind: 'panel' }>;
+
+function Mini({ a, p, caption }: { a: Animal; p: Panel & { labels: Record<number, string> }; caption?: string }) {
+  return (
+    <div className="cp-animal">
+      {caption && <div className="cp-cap">{caption}</div>}
+      <AnimalCard a={a} view={p.view} label={p.labels[a.id] ?? ''} size="md" mine={a.owner === p.me} still />
+      <div className="cp-name" style={{ ['--pc' as string]: colorOf(p.view, a.owner) }}>
+        {p.labels[a.id] ?? 'животное'}
+      </div>
+    </div>
+  );
+}
+
+function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNode; body?: ReactNode; foot?: ReactNode } {
+  const who = (pid: string) => whoName(p.view, pid, p.me);
+  switch (p.t) {
+    case 'turn': {
+      const n = p.view.players.length;
+      const start = p.view.players.findIndex((x) => x.id === p.first);
+      const order = Array.from({ length: n }, (_, k) => p.view.players[(start + k) % n]);
+      return {
+        title: p.last ? `Ход ${p.turn} — последний!` : `Ход ${p.turn}`,
+        tone: p.last ? 'warn' : 'turn',
+        sub: p.last ? 'Колода пуста: после этого хода — подсчёт очков' : 'Кто ходит первым — по кругу, каждый ход следующий',
+        body: (
+          <div className="cp-rows">
+            {order.map((pl, k) => (
+              <div key={pl.id} className={`cp-row ${k === 0 ? 'first' : ''} ${pl.id === p.me ? 'me' : ''}`} style={{ ['--pc' as string]: colorOf(p.view, pl.id) }}>
+                <span className="cp-rank">{k + 1}</span>
+                <Avatar v={p.view} pid={pl.id} size={30} me={p.me} />
+                <b>{who(pl.id)}</b>
+                <span className="cp-note">{k === 0 ? 'ходит первым' : `${k + 1}-й`}</span>
+              </div>
+            ))}
+          </div>
+        ),
+        foot: !p.last && <span>В колоде {p.view.deckCount} {plural(p.view.deckCount, 'карта', 'карты', 'карт')}</span>,
+      };
+    }
+    case 'food': {
+      const n = p.view.players.length;
+      const [k, bonus] = FOOD_TABLE[n] ?? [p.dice.length, p.food - p.dice.reduce((s, d) => s + d, 0)];
+      return {
+        title: 'Кормовая база',
+        tone: 'food',
+        sub: 'Бросок кубиков: столько красных фишек еды на всех',
+        body: (
+          <div className="cp-dice">
+            {p.dice.map((d, i) => (
+              <motion.span key={i} initial={{ rotate: -540, y: -40, scale: 0.3 }} animate={{ rotate: 0, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: i * 0.1, ease: 'easeOut' }}>
+                <DieFace value={d} size={64} />
+              </motion.span>
+            ))}
+            {bonus > 0 && <span className="cp-plus">+ {bonus}</span>}
+            <motion.b className="cp-total" initial={{ opacity: 0, scale: 2 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.8 }}>
+              = {p.food}
+            </motion.b>
+          </div>
+        ),
+        foot: (
+          <span className="cp-formula">
+            {n} {plural(n, 'игрок', 'игрока', 'игроков')}: {k} {plural(k, 'кубик', 'кубика', 'кубиков')}
+            {bonus > 0 ? ` + ${bonus}` : ''} = {p.food}
+          </span>
+        ),
+      };
+    }
+    case 'attack': {
+      const def = defenceLine(p.target);
+      return {
+        title: 'Атака!',
+        tone: 'hunt',
+        sub: `${p.labels[p.predator.id] ?? 'Хищник'} нападает на ${p.labels[p.target.id] ?? 'животное'}`,
+        body: (
+          <div className="cp-duel">
+            <Mini a={p.predator} p={p} caption="Хищник" />
+            <span className="cp-vs">
+              <TraitIcon trait="carnivorous" size={40} color="#ff5a4a" />
+            </span>
+            <Mini a={p.target} p={p} caption="Жертва" />
+          </div>
+        ),
+        foot: <span className={def ? 'cp-def' : ''}>{def ?? 'Защиты нет — спастись нечем'}</span>,
+      };
+    }
+    case 'outcome': {
+      const t = p.labels[p.target.id] ?? 'животное';
+      const res = {
+        eaten: { title: 'Съедено!', tone: 'hunt', sub: `${p.predator ? p.labels[p.predator.id] : 'Хищник'} съедает ${t} и получает 2 синие фишки` },
+        escaped: { title: 'Убежало!', tone: 'good', sub: `Выпало ${p.roll}: ${t} спасается бегством` },
+        caught: { title: 'Не убежало', tone: 'hunt', sub: `Выпало ${p.roll}, а нужно 4–6` },
+        tail: { title: 'Хвост отброшен!', tone: 'good', sub: `${t} сбрасывает «${p.trait ? TRAITS[p.trait].name : 'свойство'}» и выживает. Хищнику — 1 синяя` },
+        mimicry: { title: 'Мимикрия!', tone: 'trait', sub: `Атака переходит с ${t} на ${p.to ? p.labels[p.to.id] : 'другое животное'}` },
+      }[p.result];
+      return {
+        ...res,
+        body: (
+          <div className="cp-duel small">
+            {p.result === 'eaten' && p.predator && <Mini a={p.predator} p={p} />}
+            {p.result === 'eaten' && <span className="cp-vs">➜</span>}
+            <div className={p.result === 'eaten' ? 'cp-gone' : ''}>
+              <Mini a={p.target} p={p} />
+            </div>
+            {p.result === 'mimicry' && p.to && (
+              <>
+                <span className="cp-vs">➜</span>
+                <Mini a={p.to} p={p} />
+              </>
+            )}
+          </div>
+        ),
+      };
+    }
+    case 'extinction': {
+      const shown = p.dead.slice(0, 8);
+      return {
+        title: 'Вымирание',
+        tone: 'warn',
+        sub: p.dead.length ? `Не доживут до утра: ${p.dead.length}` : 'Все сыты — никто не вымирает',
+        body: p.dead.length ? (
+          <div className="cp-rows two">
+            {shown.map((d) => (
+              <div key={d.animal.id} className="cp-row" style={{ ['--pc' as string]: colorOf(p.view, d.animal.owner) }}>
+                <span className="cp-dot" />
+                <b>{p.labels[d.animal.id] ?? 'животное'}</b>
+                <span className={`cp-reason ${d.reason}`}>
+                  {d.reason === 'poison' ? (
+                    <>
+                      <TraitIcon trait="poisonous" size={14} color="currentColor" /> яд
+                    </>
+                  ) : (
+                    'голод'
+                  )}
+                </span>
+              </div>
+            ))}
+            {p.dead.length > shown.length && <div className="cp-more">и ещё {p.dead.length - shown.length}</div>}
+          </div>
+        ) : undefined,
+        foot: <span>Остатки корма пропадают. Голодные и отравленные погибают</span>,
+      };
+    }
+    case 'end': {
+      const r = p.view.result;
+      const rows = r ? [...r.scores].sort((a, b) => b.total - a.total || b.discard - a.discard) : [];
+      const won = p.winners.includes(p.me);
+      return {
+        title: won ? 'Твой вид победил!' : 'Игра окончена',
+        tone: 'end',
+        sub: won ? 'Естественный отбор на твоей стороне' : `Побеждает ${p.winners.map(who).join(', ')}`,
+        body: (
+          <div className="cp-rows">
+            {rows.map((x, k) => (
+              <div key={x.pid} className={`cp-row ${p.winners.includes(x.pid) ? 'first' : ''} ${x.pid === p.me ? 'me' : ''}`} style={{ ['--pc' as string]: colorOf(p.view, x.pid) }}>
+                <span className="cp-rank">{k + 1}</span>
+                <Avatar v={p.view} pid={x.pid} size={30} me={p.me} />
+                <b>{who(x.pid)}</b>
+                <span className="cp-note">
+                  {x.animals}×2 + {x.traits}
+                  {x.bonus ? ` + ${x.bonus}` : ''}
+                </span>
+                <span className="cp-score">★ {x.total}</span>
+              </div>
+            ))}
+          </div>
+        ),
+      };
+    }
+  }
+}
+
+export function CenterPanel({ f }: { f: FxPanel }) {
+  const c = screenCenter();
+  const w = Math.min(660, innerWidth - 20);
+  const x = Math.max(w / 2 + 10, Math.min(innerWidth - w / 2 - 10, c.x));
+  const y = Math.max(200, Math.min(innerHeight - 200, c.y));
+  const b = Body({ p: f.panel });
+  return (
+    <motion.div
+      className={`cpanel tone-${b.tone}`}
+      style={{ left: x, top: y, width: w }}
+      initial={{ opacity: 0, scale: 0.85, x: '-50%', y: '-50%' }}
+      animate={{ opacity: [0, 1, 1, 0], scale: [0.85, 1, 1, 0.97], x: '-50%', y: '-50%' }}
+      transition={{ duration: f.ms / 1000, times: [0, 0.1, 0.9, 1] }}
+    >
+      <div className="cp-title">{b.title}</div>
+      {b.sub && <div className="cp-sub">{b.sub}</div>}
+      {b.body}
+      <div className="cp-foot">
+        {b.foot}
+        <button className="cp-skip" onClick={() => director.skip()}>
+          Пропустить ›
+        </button>
+      </div>
+    </motion.div>
+  );
+}

@@ -13,7 +13,8 @@ export type Selection =
   | { kind: 'attack'; predator: Cid }
   | { kind: 'piracy'; pirate: Cid };
 
-export const useSel = create<{ sel: Selection; logOpen: boolean | null }>(() => ({ sel: { kind: 'none' }, logOpen: null }));
+/** `journal`: the journal drawer is open (closed by default, as in ЭСБМ). */
+export const useSel = create<{ sel: Selection; journal: boolean }>(() => ({ sel: { kind: 'none' }, journal: false }));
 export const select = (sel: Selection) => useSel.setState({ sel });
 export const cancel = () => useSel.setState({ sel: { kind: 'none' } });
 

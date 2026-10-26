@@ -25,4 +25,6 @@ export interface SourceStatus {
   turn: { pid: Pid; deadlineAt: number; serverNow: number } | null;
   /** The latest room notice («не успел — ход сделал бот»), if any. */
   notice: { text: string; at: number } | null;
+  /** The room code (for the «Стол CODE» chip and the invite link). */
+  code?: string;
 }
