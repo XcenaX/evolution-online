@@ -80,9 +80,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
 
   if (!view) return <div className="table-loading">Раскладываем карты…</div>;
 
-  const logOpen = logPref ?? vp.w >= 1280;
   const phone = vp.bp === 'phone';
   const opps = opponentsOf(view);
+  // a crowded table needs the width more than the chronicle does (it opens with the button)
+  const logOpen = logPref ?? (vp.w >= 1280 && (opps.length <= 3 || vp.w >= 1600 || (opps.length === 4 && vp.h >= 820)));
   const sides = seatSides(opps, vp.bp);
   const actor = view.phase === 'gameOver' ? null : view.pending ? view.pending.who : view.players[view.current]?.id ?? null;
   const mine = view.players.find((p) => p.id === me);
@@ -132,7 +133,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
 
   return (
     <div
-      className={`table bp-${vp.bp} ${targetMode ? 'target-mode' : ''}`}
+      className={`table bp-${vp.bp} ${opps.length <= 4 ? 'few-opps' : 'many-opps'} ${targetMode ? 'target-mode' : ''}`}
       onContextMenu={(e) => {
         if (sel.kind !== 'none') {
           e.preventDefault();
@@ -188,7 +189,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                   />
                 );
               })}
-              {(mine?.animals.length ?? 0) === 0 && <div className="my-empty">У вас пока нет животных — сыграйте карту рубашкой вверх</div>}
+              {(mine?.animals.length ?? 0) === 0 && (
+                <div className="my-empty">{view.phase === 'development' ? 'У вас пока нет животных — сыграйте карту рубашкой вверх' : 'Животных нет'}</div>
+              )}
             </div>
           </section>
         </main>
