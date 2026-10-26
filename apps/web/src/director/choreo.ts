@@ -55,24 +55,32 @@ function tokensOn(cid: Cid): { p: Pt; color: 'red' | 'blue' }[] {
   return out;
 }
 
+/** Labels of a few animals as of now (a panel keeps them even after the animals leave the table). */
+function labelsOf(b: Beat, ids: Cid[]): Record<Cid, string> {
+  const out: Record<Cid, string> = {};
+  for (const id of ids) out[id] = b.label(id);
+  return out;
+}
+
 export function choreograph(e: GameEvent, b: Beat): void {
   const { prev, next, me } = b;
   switch (e.e) {
     case 'turnStart': {
       ghosts.clear();
-      b.fx({
-        kind: 'banner',
-        text: `Ход ${e.turn}`,
-        sub: e.last ? 'Последний ход! Колода пуста' : `Первым ходит ${b.who(e.first)}`,
-        tone: e.last ? 'last' : 'turn',
-        ms: 1450,
-      });
+      b.fx({ kind: 'panel', panel: { view: next, me, t: 'turn', turn: e.turn, last: e.last, first: e.first }, ms: 2300 });
       return;
     }
     case 'phase': {
       if (e.phase === 'food') return;
       const long = e.phase === 'extinction';
-      b.fx({ kind: 'banner', text: phaseTitle[e.phase], sub: phaseSub[e.phase], tone: 'phase', phase: e.phase, ms: long ? 1350 : 950 });
+      if (!long) b.fx({ kind: 'banner', text: phaseTitle[e.phase], sub: phaseSub[e.phase], tone: 'phase', phase: e.phase, ms: 950 });
+      else {
+        // who dies and why, as a panel in the middle of the table
+        const dead = Object.values(next.animals)
+          .filter((a) => !isFed(a) || a.poisoned)
+          .map((a) => ({ animal: a, reason: (a.poisoned ? 'poison' : 'hunger') as 'hunger' | 'poison' }));
+        b.fx({ kind: 'panel', panel: { view: next, me, t: 'extinction', dead, labels: labelsOf(b, dead.map((d) => d.animal.id)) }, ms: 2500 });
+      }
       if (long) {
         // who is about to die and why, before they go one by one
         for (const a of Object.values(next.animals)) {
@@ -111,8 +119,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'foodRolled': {
-      b.fx({ kind: 'dice', values: e.dice, total: e.food, label: 'Кормовая база', at: at.center, big: true, ms: 1750 });
-      b.switchAt(1000);
+      b.fx({ kind: 'panel', panel: { view: next, me, t: 'food', dice: e.dice, food: e.food }, ms: 2500 });
+      b.switchAt(1300);
       return;
     }
     case 'food': {
@@ -185,6 +193,9 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'attack': {
       const v = lungeVec(e.predator, e.target);
+      const pa = prev.animals[e.predator] ?? next.animals[e.predator];
+      const ta = prev.animals[e.target] ?? next.animals[e.target];
+      if (pa && ta) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'attack', predator: pa, target: ta, labels: labelsOf(b, [pa.id, ta.id]) }, ms: 1900 });
       b.mark(`a${e.predator}`, 'lunge', 0, 650, v);
       b.fx({ kind: 'arrow', from: at.animal(e.predator), to: at.animal(e.target), tone: 'attack', ms: 1150 });
       b.mark(`a${e.target}`, 'shake', 450, 500);
@@ -193,6 +204,9 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'redirected': {
       b.fx({ kind: 'floater', at: at.animal(e.from), text: 'Мимикрия!', tone: 'trait', trait: 'mimicry', ms: 950 });
+      const fa = prev.animals[e.from];
+      const toa = prev.animals[e.to];
+      if (fa && toa) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'outcome', result: 'mimicry', target: fa, to: toa, labels: labelsOf(b, [fa.id, toa.id]) }, ms: 1600 });
       b.mark(`a${e.from}`, 'glow', 0, 700);
       b.fx({ kind: 'arrow', from: at.animal(e.from), to: at.animal(e.to), tone: 'mimicry', ms: 1000 }, 150);
       b.mark(`a${e.to}`, 'shake', 600, 450);
@@ -200,6 +214,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'ran': {
       b.fx({ kind: 'dice', values: [e.roll], label: 'Бегство: 4–6', at: at.animal(e.animal), result: e.escaped ? 'good' : 'bad', ms: 1400 });
+      const ra = prev.animals[e.animal] ?? next.animals[e.animal];
+      if (ra) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'outcome', result: e.escaped ? 'escaped' : 'caught', target: ra, roll: e.roll, labels: labelsOf(b, [ra.id]) }, ms: 1300 }, 650);
       if (e.escaped) {
         b.mark(`a${e.animal}`, 'jump', 750, 600);
         b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Убежало!', tone: 'good', trait: 'running', ms: 750 }, 700);
@@ -214,6 +230,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
       b.mark(`t${e.card}`, 'tearing', 0, 650);
       b.mark(`a${e.animal}`, 'shake', 0, 450);
       b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Хвост отброшен!', tone: 'trait', trait: 'tailLoss', ms: 1000 });
+      const la = prev.animals[e.animal];
+      if (la) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'outcome', result: 'tail', target: la, trait: e.trait, labels: labelsOf(b, [la.id]) }, ms: 1700 });
       // the chip of the dropped card (a pair card shows a chip on this animal too)
       const from = pin(`[data-animal="${e.animal}"] ${at.trait(e.card)}`, at.trait(e.card), at.animal(e.animal));
       b.fx({ kind: 'fly', body: 'trait', trait: e.trait, from, to: at.discard(owner), ms: 600, size: 70, endScale: 0.4, arc: 80 }, 600);
@@ -224,6 +242,9 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const victim = pin(at.animal(e.victim));
       ghosts.set(e.victim, victim);
       const owner = prev.animals[e.victim]?.owner ?? me;
+      const va = prev.animals[e.victim];
+      const pr = prev.animals[e.predator];
+      if (va) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'outcome', result: 'eaten', predator: pr, target: va, labels: labelsOf(b, [va.id, ...(pr ? [pr.id] : [])]) }, ms: 1900 });
       b.mark(`a${e.predator}`, 'chomp', 0, 700, lungeVec(e.predator, e.victim));
       b.fx({ kind: 'bite', at: victim, ms: 700 }, 150);
       b.mark(`a${e.victim}`, 'bitten', 150, 800);
@@ -268,8 +289,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
     case 'endTurn':
       return;
     case 'gameOver': {
-      const names = e.winners.map((w) => b.who(w)).join(', ');
-      b.fx({ kind: 'banner', text: 'Игра окончена', sub: e.winners.includes(me) ? 'Твой вид выжил лучше всех!' : `Побеждает ${names}`, tone: 'end', ms: 1450 });
+      b.fx({ kind: 'panel', panel: { view: next, me, t: 'end', winners: e.winners }, ms: 2900 });
       return;
     }
   }

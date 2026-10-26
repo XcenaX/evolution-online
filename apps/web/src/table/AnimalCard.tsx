@@ -33,12 +33,14 @@ export function AnimalCard(props: {
   onClick?: (e: MouseEvent) => void;
 }) {
   const { a, view, size = 'md', mine = false } = props;
-  const mark = useDirector((s) => s.marks[`a${a.id}`]);
-  const hidden = useDirector((s) => !!s.hidden[`a${a.id}`]);
-  const lessFood = useDirector((s) => !!s.hidden[`f${a.id}`]);
-  const lessFat = useDirector((s) => !!s.hidden[`y${a.id}`]);
+  // copies in panels (`still`) show the animal as given: no marks, nothing held back
+  const live = !props.still;
+  const mark = useDirector((s) => (live ? s.marks[`a${a.id}`] : undefined));
+  const hidden = useDirector((s) => live && !!s.hidden[`a${a.id}`]);
+  const lessFood = useDirector((s) => live && !!s.hidden[`f${a.id}`]);
+  const lessFat = useDirector((s) => live && !!s.hidden[`y${a.id}`]);
   // a blue token still in flight (`fb`) is not shown yet either
-  const lessBlue = useDirector((s) => !!s.hidden[`fb${a.id}`]);
+  const lessBlue = useDirector((s) => live && !!s.hidden[`fb${a.id}`]);
   // the attack being shown right now: its target wears the crosshair
   const aimed = useDirector((s) => {
     const e = s.current;
@@ -186,7 +188,7 @@ export function AnimalCard(props: {
 
 /** One tucked trait card: the strip that sticks out under the animal. */
 function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean; short?: boolean }) {
-  const mark = useDirector((s) => s.marks[`t${props.cid}`]);
+  const mark = useDirector((s) => (props.bare ? undefined : s.marks[`t${props.cid}`]));
   const d = TRAITS[props.trait];
   return (
     <div

@@ -25,8 +25,8 @@ const SHY: Partial<Record<TraitId, string>> = {
 // Short names for the strips of narrow cards (the loupe shows the full ones).
 const SHORT: Partial<Record<TraitId, string>> = {
   swimming: 'Водоплав.',
-  communication: 'Взаимодейст.',
-  cooperation: 'Сотруднич.',
+  communication: 'Взаимод.',
+  cooperation: 'Сотрудн.',
   tailLoss: 'Отбр. хвоста',
   fatTissue: 'Жир. запас',
   sharpVision: 'Остр. зрение',

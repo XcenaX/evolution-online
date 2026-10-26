@@ -34,27 +34,27 @@ export function step(state: GameState, intent: Intent): { state: GameState; fram
 /** How long the client shows an event at speed ×1. The server paces bots by the same numbers. */
 export function eventBeatMs(e: GameEvent): number {
   switch (e.e) {
-    case 'turnStart': return 1600;
-    // extinction: the hungry animals are pointed out before they die
-    case 'phase': return e.phase === 'food' ? 300 : e.phase === 'extinction' ? 1450 : 1000;
+    case 'turnStart': return 2400;
+    // extinction: a panel says who dies and why before they go
+    case 'phase': return e.phase === 'food' ? 300 : e.phase === 'extinction' ? 2600 : 1000;
     case 'animalPlayed': return 900;
     case 'traitPlayed': return 1100;
     case 'passed': return 450;
-    case 'foodRolled': return 1800;
+    case 'foodRolled': return 2600;
     case 'food': return 650;
     case 'fatUsed': return 900;
     case 'grazed': return 850;
     case 'hibernated': return 950;
     case 'stolen': return 1100;
-    case 'attack': return 1200;
-    case 'redirected': return 1100;
-    case 'ran': return 1500;
-    case 'tailLost': return 1300;
-    case 'eaten': return 1400;
+    case 'attack': return 2000;
+    case 'redirected': return 1700;
+    case 'ran': return 2000;
+    case 'tailLost': return 1800;
+    case 'eaten': return 2000;
     case 'died': return 1100;
     case 'dealt': return 700;
     case 'endTurn': return 200;
-    case 'gameOver': return 1500;
+    case 'gameOver': return 3000;
   }
 }
 

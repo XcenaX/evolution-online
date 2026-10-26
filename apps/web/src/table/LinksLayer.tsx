@@ -19,7 +19,7 @@ export function PairLinks({ view }: { view: PlayerView }) {
   const [arcs, setArcs] = useState<Arc[]>([]);
   useEffect(() => {
     let raf = 0;
-    let lastKey = '';
+    let lastKey: string | null = null;
     const tick = () => {
       const out: Arc[] = [];
       for (const l of view.links) {
