@@ -86,6 +86,13 @@
 }
 .cpanel.tone-hunt .cp-title { background: linear-gradient(180deg, #ffd0b8, #ff6a4a 55%, #c8140a); -webkit-background-clip: text; background-clip: text; }
 .cpanel.tone-good .cp-title { background: linear-gradient(180deg, #f2ffe0, #a8f07a 55%, #4f9a2e); -webkit-background-clip: text; background-clip: text; }
+/* «Время летать»: Ambush in grass green, the Anglerfish in deep sea blue */
+.cpanel.tone-ambush { border-color: #7fd85a; box-shadow: 0 0 0 1px #000, 0 0 0 7px rgba(14, 36, 8, 0.88), 0 0 0 9px rgba(120, 220, 80, 0.55), 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 50px rgba(110, 220, 70, 0.35); }
+.cpanel.tone-ambush .cp-title { background: linear-gradient(180deg, #f2ffd8, #9fe070 50%, #3f8a22); -webkit-background-clip: text; background-clip: text; }
+.cpanel.tone-angler { border-color: #5ab0ff; box-shadow: 0 0 0 1px #000, 0 0 0 7px rgba(6, 20, 36, 0.9), 0 0 0 9px rgba(90, 170, 255, 0.55), 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 50px rgba(60, 140, 255, 0.4); }
+.cpanel.tone-angler .cp-title { background: linear-gradient(180deg, #e8f6ff, #7cc4ff 50%, #1f5f9e); -webkit-background-clip: text; background-clip: text; }
+.fx-ink { position: fixed; width: 0; height: 0; z-index: 5; }
+.fx-ink-puff { position: absolute; left: 0; top: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #6a5cb0, #2a2156 55%, rgba(16, 12, 40, 0.85) 75%, rgba(16, 12, 40, 0) 100%); filter: blur(1.5px); }
 .cp-sub { font-size: 16px; color: #e9d6b4; margin-top: -4px; }
 .cp-rows { display: grid; gap: 5px; text-align: left; }
 .cp-rows.two { grid-template-columns: 1fr 1fr; }

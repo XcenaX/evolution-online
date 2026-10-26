@@ -56,9 +56,11 @@ export function eventBeatMs(e: GameEvent): number {
     case 'endTurn': return 200;
     case 'gameOver': return 3000;
     // «Время летать»
-    case 'ambush': return 1200;
+    // a centre panel «Засада!» while the predator leaps out of its row
+    case 'ambush': return 1700;
     case 'ignored': return 1300;
-    case 'anglerRevealed': return 2000;
+    // the card flips face up, then the panel «Удильщик!»
+    case 'anglerRevealed': return 2400;
     case 'shellHidden': return 1700;
     case 'ink': return 1700;
     case 'shellFreed': return 900;

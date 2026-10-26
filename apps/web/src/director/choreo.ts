@@ -1,5 +1,5 @@
 // What each event looks like on the table. Times are ms at speed ×1 and fit `eventBeatMs` (protocol).
-import { TRAITS, isFed, type Cid, type GameEvent, type PlayerView } from '@evo/engine';
+import { TRAITS, isFed, type Cid, type GameEvent, type PlayerView, type TraitId } from '@evo/engine';
 import { TRAIT_COLOR } from '../art/traits';
 import type { Beat } from './director';
 import { at, centerOf, elOf, pin, rectOf, screenCenter, type Pt } from './dom';
@@ -16,16 +16,21 @@ function above(sel: string, dy = 46): Pt {
   return { x: r.left + r.width / 2, y: r.top - dy };
 }
 
-/** Direction from one animal to another, as a short lunge vector. */
-function lungeVec(from: Cid, to: Cid): { dx: number; dy: number } {
+/** Direction from one animal to another, as a short lunge vector (`reach`: up to this many px, `share` of the way). */
+function lungeVec(from: Cid, to: Cid, reach = 60, share = 0.35): { dx: number; dy: number } {
   const a = centerOf(at.animal(from));
   const b = centerOf(at.animal(to));
   if (!a || !b) return { dx: 0, dy: -20 };
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
-  const k = Math.min(60, len * 0.35) / len;
+  const k = Math.min(reach, len * share) / len;
   return { dx: dx * k, dy: dy * k };
+}
+
+/** The card of a trait an animal carries (its own trait, else a pair card beside it), as of `v`. */
+function traitCard(v: PlayerView, animal: Cid, trait: TraitId): Cid | undefined {
+  return v.animals[animal]?.traits.find((t) => t.trait === trait)?.cid ?? v.links.find((l) => l.trait === trait && (l.a === animal || l.b === animal))?.cid;
 }
 
 const phaseTitle = { development: 'Фаза развития', feeding: 'Фаза питания', extinction: 'Вымирание' } as const;
@@ -144,7 +149,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
       // red tokens always come from the food bank; a blue one from the animal that gave it (partner, prey)
       const src = e.color === 'blue' && e.from !== undefined ? sourceOf(e.from) : null;
       const color = e.fat ? 'yellow' : e.color;
-      if (e.color === 'red') {
+      // (Specialization gives a red token that does not come from the bank)
+      if (e.color === 'red' && e.via !== 'specA' && e.via !== 'specB') {
         b.fx({ kind: 'fly', body: 'token', color, from: pin(at.bankToken, at.bank), to: target, ms: 480, size: 22, arc: 50 });
         land(470);
       } else if (src) {
@@ -195,7 +201,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const v = lungeVec(e.predator, e.target);
       const pa = prev.animals[e.predator] ?? next.animals[e.predator];
       const ta = prev.animals[e.target] ?? next.animals[e.target];
-      if (pa && ta) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'attack', predator: pa, target: ta, labels: labelsOf(b, [pa.id, ta.id]) }, ms: 1900 });
+      if (pa && ta) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'attack', predator: pa, target: ta, labels: labelsOf(b, [pa.id, ta.id]), via: e.via }, ms: 1900 });
       b.mark(`a${e.predator}`, 'lunge', 0, 650, v);
       b.fx({ kind: 'arrow', from: at.animal(e.predator), to: at.animal(e.target), tone: 'attack', ms: 1150 });
       b.mark(`a${e.target}`, 'shake', 450, 500);
@@ -255,6 +261,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'died': {
       const where = pin(at.animal(e.animal));
+      ghosts.set(e.animal, where);
       b.mark(`a${e.animal}`, 'dying', 0, 700);
       b.fx({ kind: 'floater', at: where, text: e.reason === 'poison' ? 'Яд сделал своё' : 'Голод', tone: 'bad', trait: e.reason === 'poison' ? 'poisonous' : undefined, ms: 900 });
       b.switchAt(620);
@@ -290,6 +297,94 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     case 'gameOver': {
       b.fx({ kind: 'panel', panel: { view: next, me, t: 'end', winners: e.winners }, ms: 2900 });
+      return;
+    }
+    // ------------------------------------------------------------------------------- «Время летать»
+    case 'ambush': {
+      // the predator leaps out of its row onto the animal taking food; the attack itself follows
+      const pa = prev.animals[e.predator];
+      const ta = prev.animals[e.target];
+      if (pa && ta) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'ambush', predator: pa, target: ta, labels: labelsOf(b, [pa.id, ta.id]) }, ms: 1650 });
+      b.mark(`a${e.predator}`, 'leap', 80, 1000, lungeVec(e.predator, e.target, 150, 0.6));
+      b.fx({ kind: 'arrow', from: at.animal(e.predator), to: at.animal(e.target), tone: 'attack', ms: 1100 }, 200);
+      b.fx({ kind: 'floater', at: at.animal(e.predator), text: 'Засада!', tone: 'hunt', trait: 'ambush', ms: 1000 });
+      b.mark(`a${e.target}`, 'shake', 650, 500);
+      return;
+    }
+    case 'ignored': {
+      // the ignored header flashes and stays grey with «игнор» while the attack lasts
+      const cid = traitCard(prev, e.target, e.trait) ?? traitCard(next, e.target, e.trait);
+      if (cid !== undefined) b.mark(`t${cid}`, 'ignored', 0, 4200);
+      const who = e.via === 'intellect' ? 'Интеллект' : 'Удильщик';
+      b.fx({ kind: 'floater', at: at.animal(e.target), text: `${who}: «${TRAITS[e.trait].name}» не в счёт`, tone: 'trait', trait: e.via === 'intellect' ? 'intellect' : 'anglerfish', ms: 1250 });
+      b.mark(`a${e.predator}`, 'glow', 0, 800);
+      return;
+    }
+    case 'anglerRevealed': {
+      // the face-down card flips: it is an Anglerfish (a Carnivore printed on the card); the attack on it is off
+      const an = next.animals[e.animal];
+      const pr = next.animals[e.predator] ?? prev.animals[e.predator];
+      b.mark(`a${e.animal}`, 'flip', 0, 700);
+      b.switchAt(350);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Удильщик!', tone: 'hunt', trait: 'anglerfish', ms: 1100 }, 300);
+      if (an && pr) b.fx({ kind: 'panel', panel: { view: next, me, t: 'angler', angler: an, predator: pr, labels: labelsOf(b, [an.id, pr.id]) }, ms: 2000 }, 380);
+      b.mark(`a${e.predator}`, 'shake', 900, 500);
+      return;
+    }
+    case 'shellHidden': {
+      b.mark(`a${e.animal}`, 'shell-in', 0, 700);
+      b.switchAt(250);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'В раковину!', tone: 'good', trait: 'shell', ms: 1000 });
+      const sa = next.animals[e.animal];
+      if (sa) b.fx({ kind: 'panel', panel: { view: next, me, t: 'outcome', result: 'shell', target: sa, labels: labelsOf(b, [sa.id, e.predator]) }, ms: 1550 }, 120);
+      return;
+    }
+    case 'ink': {
+      b.fx({ kind: 'ink', at: at.animal(e.animal), ms: 1300 });
+      b.mark(`a${e.animal}`, 'ink', 0, 900);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Чернила — и след простыл!', tone: 'good', trait: 'inkCloud', ms: 1100 }, 200);
+      const ia = next.animals[e.animal];
+      if (ia) b.fx({ kind: 'panel', panel: { view: next, me, t: 'outcome', result: 'ink', target: ia, labels: labelsOf(b, [ia.id, e.predator]) }, ms: 1450 }, 220);
+      b.switchAt(300);
+      return;
+    }
+    case 'shellFreed': {
+      // the dead animal's shell goes to the middle of the table and waits for a new tenant
+      const from = ghosts.get(e.from) ?? pin(at.animal(e.from));
+      b.fx({ kind: 'fly', body: 'trait', trait: 'shell', from, to: at.shells, ms: 650, size: 64, endScale: 0.5, arc: 70 }, 60);
+      b.fx({ kind: 'floater', at: at.shells, text: 'Раковина ждёт хозяина', tone: 'info', trait: 'shell', ms: 850 }, 50);
+      return;
+    }
+    case 'shellTaken': {
+      b.fx({ kind: 'fly', body: 'trait', trait: 'shell', from: pin(at.shells), to: at.animal(e.animal), ms: 650, size: 64, endScale: 0.6, arc: 70 });
+      b.switchAt(640);
+      b.mark(`a${e.animal}`, 'gain', 640, 400);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Новая раковина', tone: 'trait', trait: 'shell', ms: 800 }, 600);
+      return;
+    }
+    case 'metamorphosed': {
+      const owner = prev.animals[e.animal]?.owner ?? ownerOf(next, e.animal) ?? me;
+      b.mark(`t${e.card}`, 'tearing', 0, 650);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `Метаморфоза: прощай, «${TRAITS[e.trait].name}»`, tone: 'trait', trait: 'metamorphose', ms: 1100 });
+      const from = pin(`[data-animal="${e.animal}"] ${at.trait(e.card)}`, at.trait(e.card), at.animal(e.animal));
+      b.fx({ kind: 'fly', body: 'trait', trait: e.trait, from, to: at.discard(owner), ms: 560, size: 70, endScale: 0.4, arc: 80 }, 560);
+      b.switchAt(600);
+      return;
+    }
+    case 'specialized': {
+      b.mark(`a${e.animal}`, 'glow', 0, 700);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `Специализация ${e.trait === 'specA' ? 'A' : 'B'}`, tone: 'trait', trait: e.trait, ms: 850 });
+      return;
+    }
+    case 'born': {
+      // the top card of the deck becomes a new animal next to its parent, fed this turn
+      b.fx({ kind: 'floater', at: at.animal(e.parent), text: 'Живорождение!', tone: 'good', trait: 'viviparous', ms: 1000 });
+      b.mark(`a${e.parent}`, 'born', 0, 600);
+      b.hide(`a${e.animal}`);
+      b.fx({ kind: 'fly', body: 'back', from: pin(at.deck), to: at.animal(e.animal), ms: 620, size: e.by === me ? 80 : 56, endScale: 1, arc: 60 }, 150);
+      b.reveal(`a${e.animal}`, 760, 'arrive');
+      b.mark(`a${e.animal}`, 'born', 800, 600);
+      if (e.last) b.fx({ kind: 'banner', text: 'Колода кончилась!', sub: 'Этот ход — последний', tone: 'last', ms: 1300 }, 850);
       return;
     }
   }
