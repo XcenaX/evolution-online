@@ -1,7 +1,7 @@
 // Final table: places, points by animals / traits / food bonus, and every surviving animal's worth.
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { TRAITS, type PlayerView } from '@evo/engine';
+import { TRAITS, isOff, type PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
 import { AnimalCard } from './AnimalCard';
 import { colorOf } from './layout';
@@ -15,6 +15,8 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
   const name = (pid: string) => (pid === me ? 'Ты' : view.players.find((p) => p.id === pid)?.name ?? pid);
   const rows = [...r.scores].sort((a, b) => b.total - a.total || b.discard - a.discard);
   const won = r.winners.includes(me);
+  // Continents: a column for the Ocean (+1 per animal there)
+  const ocean = r.scores.some((x) => x.ocean !== undefined);
   return (
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <motion.div className="modal gameover panel-wood" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }}>
@@ -32,6 +34,7 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
                 <th data-tip="2 очка за каждое выжившее животное">Животные</th>
                 <th data-tip="1 очко за каждое свойство">Свойства</th>
                 <th data-tip="Доп. потребность в еде: свойства с «+1» / «+2» на шапке (Хищник, Большой, Интеллект, Трематода… Паразит +2)">Бонус</th>
+                {ocean && <th data-tip="Континенты: +1 за каждое животное в Океане">Океан</th>}
                 <th>Итого</th>
                 <th data-tip="При равенстве очков побеждает тот, у кого больше сброс">Сброс</th>
               </tr>
@@ -49,6 +52,7 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
                   </td>
                   <td>{x.traits}</td>
                   <td>{x.bonus}</td>
+                  {ocean && <td>{x.ocean ? `+${x.ocean}` : 0}</td>}
                   <td>
                     <b>{x.total}</b>
                   </td>
@@ -89,16 +93,18 @@ function Breakdown({ view, pid, labels, title }: { view: PlayerView; pid: string
           const a = view.animals[id];
           if (!a) return null;
           const links = view.links.filter((l) => l.a === id);
-          // (a Trematode adds +1 to each animal of its pair)
-          const bonus = a.traits.reduce((s, t) => s + TRAITS[t.trait].food, 0) + (a.pairNeed ?? 0);
-          const pts = 2 + a.traits.length + links.length + bonus;
+          // (a Trematode adds +1 to each animal of its pair; a trait under a Neoplasm brings no «+N»)
+          const bonus = a.traits.reduce((s, t) => s + (isOff(a, t.cid) ? 0 : TRAITS[t.trait].food), 0) + (a.pairNeed ?? 0);
+          const sea = a.loc === 'ocean' ? 1 : 0;
+          const pts = 2 + a.traits.length + links.length + bonus + sea;
           // the survivor as on the table: its card with every trait named, and what it brought
           return (
             <div key={id} className="go-animal">
               <AnimalCard a={a} view={view} label={labels[id] ?? ''} size="sm" still />
-              <b className="go-pts" data-tip={`2 за животное + ${a.traits.length + links.length} за свойства${bonus ? ` + ${bonus} за доп. потребность в еде` : ''}`}>
+              <b className="go-pts" data-tip={`2 за животное + ${a.traits.length + links.length} за свойства${bonus ? ` + ${bonus} за доп. потребность в еде` : ''}${sea ? ' + 1 за Океан' : ''}`}>
                 +{pts}
               </b>
+              {sea > 0 && <span className="go-ocean">+1 Океан</span>}
             </div>
           );
         })}

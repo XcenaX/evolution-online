@@ -318,7 +318,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 62 : 0) - LOC_BAND;
   const myFull = rowsOf(me) * stripMe;
   const myCard = phone
-    ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
+    ? { aw: Math.round(clamp(96, (vp.w - 36 - (cont ? 16 : 0)) / Math.max(1, Math.min(nMine, vp.w > vp.h ? 5 : 3)) - 8, 150)), r: 0.7 }
     : fitCard(byWMine(myPlateTop ? myRowW : myRowW - plateRoom), Math.max(myZoneH - 30 - 10 - myFull, myZoneH * 0.3), 100, 236, 0.92);
   const myStackRows = phone ? Math.max(4, (vp.h * 0.42) / 25) : rowsFit(myZoneH, myCard.aw, myCard.r, 30, stripMe);
   const awMe = myCard.aw;

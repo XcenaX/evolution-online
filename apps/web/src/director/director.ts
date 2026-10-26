@@ -39,6 +39,9 @@ export type FxSpec =
   | { kind: 'vanish'; at: Pt; color: 'red' | 'blue'; ms: number }
   | { kind: 'bite'; at: Target; ms: number }
   | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number }
+  /** An animal with all its cards sliding to another place on the table (Continents: to another location). `from` —
+   *  the bottom centre of its card where it lay; `w` and `r` — its width and art ratio there. */
+  | { kind: 'slide'; animal: Animal; view: PlayerView; label: string; mine: boolean; size: 'lg' | 'md' | 'sm'; w: number; r: number; from: Pt; to: Target; ms: number }
   /** A big explaining panel in the middle of the table (ЭСБМ «КТО ХОДИТ ПЕРВЫМ»). */
   | { kind: 'panel'; panel: Panel; ms: number };
 

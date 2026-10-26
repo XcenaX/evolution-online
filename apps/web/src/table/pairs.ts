@@ -30,6 +30,12 @@ export function rowPairs(view: PlayerView, pid: string, loc?: Loc): RowPairs {
   for (const l of [...view.links].sort((x, y) => x.id - y.id)) {
     const ia = ids.indexOf(l.a);
     const ib = ids.indexOf(l.b);
+    // Continents: the animals of a pair ended up in different locations (the card is about to go to the discard):
+    // a header on each, with the partner's number
+    if (loc && (ia < 0) !== (ib < 0) && view.animals[ia < 0 ? l.a : l.b]) {
+      loose.push(l);
+      continue;
+    }
     if (ia < 0 || ib < 0) continue;
     const g = Math.min(ia, ib);
     if (Math.abs(ia - ib) === 1 && !gaps[g]) gaps[g] = l;

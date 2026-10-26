@@ -134,6 +134,40 @@
 .remnant-food { justify-content: center; font-size: 11px; font-weight: 700; color: #3a5a2a; }
 .animal.remnant .chip { opacity: 0.92; }
 
+/* ================================================================ phones and the expanded seat */
+.bp-phone .loc-rows.my-animals { flex-direction: column; align-items: stretch; gap: 6px; }
+.bp-phone .loc-area { min-width: 0; }
+.bp-phone .loc-area.empty .loc-row { min-height: 20px; }
+.bp-phone .loc-band { height: 16px; }
+.bp-phone .loc-band span { font-size: 11px; }
+/* the opponent plate on a phone: a tiny tinted group per location */
+.mini-animals.by-loc { gap: 3px; }
+.mini-loc { display: inline-flex; flex-wrap: wrap; align-items: flex-start; gap: 3px; padding: 11px 3px 3px; position: relative; border-radius: 6px; background: rgba(var(--loc-rgb), 0.22); box-shadow: inset 0 0 0 1px rgba(var(--loc-rgb), 0.6); }
+.mini-loc > small { position: absolute; left: 4px; top: 0; font-size: 9px; font-weight: 700; line-height: 11px; text-transform: uppercase; color: var(--loc-ink); white-space: nowrap; }
+/* the expanded seat / the phone sheet: the animals under their location's name */
+.sx-loc {
+  display: flex; align-items: baseline; gap: 8px; padding: 3px 10px; border-radius: 8px; margin-top: 2px;
+  background: linear-gradient(90deg, var(--loc-band2), var(--loc-band1) 70%, transparent); color: var(--loc-deep);
+}
+.sx-loc span { font-family: var(--font-display); font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+.sx-loc small { font-size: 12px; font-weight: 600; }
+/* game over: the Ocean point of a survivor */
+.go-ocean { font-size: 11px; font-weight: 700; color: #cfe4ff; background: #2a5a8a; border-radius: 999px; padding: 0 6px; }
+
+/* ================================================================ effects */
+/* an animal sliding to another location: its copy, anchored at the bottom centre of its card */
+.fx-slide { position: fixed; z-index: 60; will-change: transform; pointer-events: none; }
+.fx-slide-in { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6)); }
+/* Cnidocytes strike: the predator flickers pink */
+.animal.m-zap .a-art { animation: zap 0.85s steps(2, jump-none) 1; }
+@keyframes zap {
+  0%, 30%, 60% { box-shadow: 0 0 0 3px #ff7ad8, 0 0 26px 8px #ff4ac0; filter: brightness(1.35) saturate(1.4); }
+  15%, 45%, 100% { box-shadow: none; filter: none; }
+}
+/* Neoplasm climbs over a trait: the header flashes violet before it greys */
+.chip.m-tumour-in { animation: tumour-in 1.1s ease-out; }
+@keyframes tumour-in { 0% { box-shadow: 0 0 0 0 #c86ae8; } 30% { box-shadow: 0 0 0 3px #c86ae8, 0 0 18px 6px #a040d0; filter: brightness(1.2); } 100% { box-shadow: none; } }
+
 /* the food roll panel: three columns, one per location */
 .cp-banks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 4px 0; }
 .cp-bank {

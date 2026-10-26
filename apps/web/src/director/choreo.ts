@@ -1,5 +1,6 @@
 // What each event looks like on the table. Times are ms at speed ×1 and fit `eventBeatMs` (protocol).
-import { TRAITS, isFed, type Cid, type GameEvent, type PlayerView, type TraitId } from '@evo/engine';
+import { LOC_NAMES, TRAITS, isFed, type Cid, type GameEvent, type PlayerView, type TraitId } from '@evo/engine';
+import { LOC_TO } from '../table/Banks';
 import { TRAIT_COLOR } from '../art/traits';
 import type { Beat } from './director';
 import { at, centerOf, elOf, pin, rectOf, screenCenter, type Pt } from './dom';
@@ -105,11 +106,12 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'animalPlayed': {
-      const from = e.by === me ? pin(at.hand(e.animal), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
+      // (Continents: a player left with nothing gets two animals straight from the deck)
+      const from = e.via === 'newStart' ? pin(at.deck) : e.by === me ? pin(at.hand(e.animal), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
       b.hide(`a${e.animal}`);
       b.fx({ kind: 'fly', body: 'back', from, to: at.animal(e.animal), ms: 620, size: e.by === me ? 90 : 56, endScale: 1, arc: 60 });
       b.reveal(`a${e.animal}`, 600, 'arrive');
-      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Новое животное', tone: 'good', ms: 800 }, 600);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: e.loc ? `Новое животное: ${LOC_NAMES[e.loc]}` : 'Новое животное', tone: 'good', ms: 800 }, 600);
       return;
     }
     case 'traitPlayed': {
@@ -266,13 +268,16 @@ export function choreograph(e: GameEvent, b: Beat): void {
       b.fx({ kind: 'floater', at: victim, text: 'Съеден!', tone: 'bad', trait: 'carnivorous', ms: 1100 }, 300);
       b.switchAt(850);
       b.fx({ kind: 'fly', body: 'back', from: victim, to: at.discard(owner), ms: 500, size: 50, endScale: 0.4, arc: 40 }, 850);
+      // Continents: Regeneration — the eaten animal's traits stay in its row
+      if (e.remnant) b.fx({ kind: 'floater', at: victim, text: 'Регенерация: свойства остаются', tone: 'trait', trait: 'regeneration', ms: 1000 }, 950);
       return;
     }
     case 'died': {
       const where = pin(at.animal(e.animal));
       ghosts.set(e.animal, where);
       b.mark(`a${e.animal}`, 'dying', 0, 700);
-      b.fx({ kind: 'floater', at: where, text: e.reason === 'poison' ? 'Яд сделал своё' : 'Голод', tone: 'bad', trait: e.reason === 'poison' ? 'poisonous' : undefined, ms: 900 });
+      const why = e.reason === 'poison' ? 'Яд сделал своё' : e.reason === 'neoplasm' ? 'Неоплазия: нечего выключать' : 'Голод';
+      b.fx({ kind: 'floater', at: where, text: why, tone: 'bad', trait: e.reason === 'poison' ? 'poisonous' : e.reason === 'neoplasm' ? 'neoplasm' : undefined, ms: 900 });
       b.switchAt(620);
       b.fx({ kind: 'fly', body: 'back', from: where, to: at.discard(e.owner), ms: 440, size: 50, endScale: 0.4, arc: 30 }, 620);
       return;
@@ -394,6 +399,103 @@ export function choreograph(e: GameEvent, b: Beat): void {
       b.reveal(`a${e.animal}`, 760, 'arrive');
       b.mark(`a${e.animal}`, 'born', 800, 600);
       if (e.last) b.fx({ kind: 'banner', text: 'Колода кончилась!', sub: 'Этот ход — последний', tone: 'last', ms: 1300 }, 850);
+      return;
+    }
+    // ------------------------------------------------------------------------------- «Континенты»
+    case 'aedificator': {
+      // two red cubes fly from the animal into the bank of its location
+      const loc = e.loc ?? next.animals[e.animal]?.loc;
+      const src = pin(at.animal(e.animal));
+      b.mark(`a${e.animal}`, 'glow', 0, 800);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `Эдификатор: +${e.count} в корм`, tone: 'food', trait: 'aedificator', ms: 950 });
+      for (let i = 0; i < e.count; i++) b.fx({ kind: 'fly', body: 'token', color: 'red', from: src, to: loc ? at.bankAt(loc) : at.bank, ms: 520, size: 20, arc: 60 }, 150 + i * 130);
+      b.switchAt(150 + e.count * 130 + 420);
+      return;
+    }
+    case 'migration': {
+      b.fx({ kind: 'floater', at: seatOf(e.by), text: 'Миграция!', tone: 'trait', trait: 'migration', ms: 900 });
+      return;
+    }
+    case 'moved': {
+      // the animal slides with all its cards from its place to the right end of the other location's row
+      const a = prev.animals[e.animal] ?? next.animals[e.animal];
+      const el = elOf(at.animal(e.animal));
+      const r = el?.getBoundingClientRect();
+      const owner = a?.owner ?? me;
+      const what = { swimming: 'Водоплавающее', migration: 'Миграция', flight: 'Полёт', suckerfish: 'Прилипала' }[e.via];
+      const trait: TraitId = e.via === 'swimming' ? 'swimming' : e.via;
+      b.fx({ kind: 'floater', at: r ? { x: r.left + r.width / 2, y: r.top + 20 } : at.animal(e.animal), text: `${what}: ${LOC_TO[e.to]}`, tone: 'trait', trait, ms: 1000 });
+      if (a && el && r && r.width > 0) {
+        const size = el.classList.contains('sz-lg') ? 'lg' : el.classList.contains('sz-sm') ? 'sm' : 'md';
+        const ratio = parseFloat(getComputedStyle(el).getPropertyValue('--art-r')) || 0.7;
+        b.hide(`a${e.animal}`);
+        b.fx({ kind: 'slide', animal: a, view: prev, label: b.label(e.animal), mine: a.owner === me, size, w: r.width, r: ratio, from: { x: r.left + r.width / 2, y: r.bottom }, to: at.animal(e.animal), ms: 900 }, 80);
+        b.reveal(`a${e.animal}`, 980, 'arrive');
+      }
+      // going to the Ocean the Swimming card goes to the discard; leaving it, one comes back from the discard
+      if (e.card !== undefined && e.swim === 'dropped')
+        b.fx({ kind: 'fly', body: 'trait', trait: 'swimming', from: pin(at.trait(e.card), at.animal(e.animal)), to: at.discard(owner), ms: 600, size: 60, endScale: 0.4, arc: 60 }, 200);
+      if (e.card !== undefined && e.swim === 'taken')
+        b.fx({ kind: 'fly', body: 'trait', trait: 'swimming', from: pin(at.discard(owner)), to: at.animal(e.animal), ms: 600, size: 60, endScale: 0.5, arc: 60 }, 700);
+      return;
+    }
+    case 'pairDropped': {
+      // the pair card lying between animals that went apart goes to its owner's discard
+      const owner = prev.links.find((l) => l.cid === e.card)?.owner ?? ownerOf(prev, e.a) ?? me;
+      const from = pin(at.trait(e.card), at.animal(e.a), at.animal(e.b));
+      b.mark(`t${e.card}`, 'tearing', 0, 600);
+      b.fx({ kind: 'floater', at: from, text: `«${TRAITS[e.trait].name}» — в снос: разошлись`, tone: 'info', trait: e.trait, ms: 1000 });
+      b.fx({ kind: 'fly', body: 'trait', trait: e.trait, from, to: at.discard(owner), ms: 600, size: 64, endScale: 0.4, arc: 70 }, 350);
+      b.switchAt(420);
+      return;
+    }
+    case 'neoplasm': {
+      // the Neoplasm climbs over one more trait: that one stops working
+      b.mark(`t${e.card}`, 'tumour-in', 0, 1100);
+      b.mark(`a${e.animal}`, 'shake', 350, 450);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `Неоплазия: «${TRAITS[e.trait].name}» не действует`, tone: 'bad', trait: 'neoplasm', ms: 1150 });
+      b.switchAt(450);
+      return;
+    }
+    case 'paralysed': {
+      // the stinging cells strike back at the predator
+      const src = sourceOf(e.by);
+      if (src) b.fx({ kind: 'pulse', from: src, to: at.animal(e.animal), color: TRAIT_COLOR.cnidocytes, ms: 420 });
+      b.mark(`a${e.animal}`, 'zap', 300, 850);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Паралич до следующего хода!', tone: 'bad', trait: 'cnidocytes', ms: 1000 }, 250);
+      b.switchAt(420);
+      return;
+    }
+    case 'recombined': {
+      // the two cards swap places crosswise; a duplicate one goes to the discard
+      const ca = prev.animals[e.a]?.traits.find((t) => t.trait === e.traitA)?.cid;
+      const cb = prev.animals[e.b]?.traits.find((t) => t.trait === e.traitB)?.cid;
+      b.fx({ kind: 'floater', at: at.animal(e.a), text: 'Рекомбинация!', tone: 'trait', trait: 'recombination', ms: 1000 });
+      b.mark(`a${e.a}`, 'glow', 0, 900);
+      b.mark(`a${e.b}`, 'glow', 0, 900);
+      if (ca !== undefined) b.mark(`t${ca}`, 'tearing', 100, 500);
+      if (cb !== undefined) b.mark(`t${cb}`, 'tearing', 100, 500);
+      b.fx({ kind: 'fly', body: 'trait', trait: e.traitA, from: pin(ca !== undefined ? at.trait(ca) : at.animal(e.a), at.animal(e.a)), to: at.animal(e.b), ms: 700, size: 58, arc: 80 }, 200);
+      b.fx({ kind: 'fly', body: 'trait', trait: e.traitB, from: pin(cb !== undefined ? at.trait(cb) : at.animal(e.b), at.animal(e.b)), to: at.animal(e.a), ms: 700, size: 58, arc: 30 }, 200);
+      b.switchAt(880);
+      b.mark(`a${e.a}`, 'gain', 880, 400);
+      b.mark(`a${e.b}`, 'gain', 880, 400);
+      for (const d of e.dropped ?? []) {
+        const owner = next.animals[d.animal]?.owner ?? me;
+        b.fx({ kind: 'floater', at: at.animal(d.animal), text: `«${TRAITS[d.trait].name}» — дубль, в снос`, tone: 'info', trait: d.trait, ms: 700 }, 900);
+        b.fx({ kind: 'fly', body: 'trait', trait: d.trait, from: at.animal(d.animal), to: at.discard(owner), ms: 500, size: 50, endScale: 0.4, arc: 50 }, 950);
+      }
+      return;
+    }
+    case 'regenerated': {
+      // a card from the hand (or the deck) slides under the eaten animal's traits: it lives again
+      const src = e.fromDeck ? pin(at.deck) : e.by === me ? pin(at.hand(e.animal), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
+      b.hide(`a${e.animal}`);
+      b.fx({ kind: 'fly', body: 'back', from: src, to: at.remnant(e.from), ms: 620, size: e.by === me ? 80 : 56, endScale: 1, arc: 60 });
+      b.fx({ kind: 'floater', at: at.remnant(e.from), text: 'Регенерация!', tone: 'good', trait: 'regeneration', ms: 1000 }, 100);
+      b.switchAt(640);
+      b.reveal(`a${e.animal}`, 660, 'arrive');
+      b.mark(`a${e.animal}`, 'born', 700, 600);
       return;
     }
   }

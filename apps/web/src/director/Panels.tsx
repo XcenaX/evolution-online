@@ -252,6 +252,7 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
                 <span className="cp-note">
                   {x.animals}×2 + {x.traits}
                   {x.bonus ? ` + ${x.bonus}` : ''}
+                  {x.ocean ? ` + ${x.ocean} океан` : ''}
                 </span>
                 <span className="cp-score">★ {x.total}</span>
               </div>

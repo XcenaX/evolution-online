@@ -70,10 +70,11 @@ export function eventBeatMs(e: GameEvent): number {
     case 'specialized': return 900;
     case 'born': return e.last ? 2200 : 1300;
     // «Континенты»
-    case 'aedificator': return 900;
+    // the two cubes fly from the animal into its location's bank
+    case 'aedificator': return 1100;
     case 'migration': return 1000;
     case 'moved': return 1300;
-    case 'pairDropped': return 900;
+    case 'pairDropped': return 1100;
     case 'neoplasm': return 1300;
     case 'paralysed': return 1200;
     case 'recombined': return 1500;
