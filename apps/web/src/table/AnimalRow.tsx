@@ -68,15 +68,20 @@ export function AnimalRow(p: RowProps & { loc?: Loc }) {
   const roomAt = p.ghost === 'left' ? edges.l - gap : edges.w - edges.r - gap;
   const gw = Math.round(Math.max(70, Math.min(edges.aw, roomAt)));
   const ghostAt = !p.ghost || !n ? undefined : { width: gw, left: p.ghost === 'left' ? edges.l - gap - gw : edges.r + gap };
+  // Continents: a location row is narrow — its ghost slot joins the row at that end instead (the row has room for it)
+  const inflow = !!loc && n > 0;
+  const ghostIn = p.ghost && inflow ? <div className="ghost-slot inflow" style={{ width: Math.round(Math.max(70, edges.aw * 0.6)) }} aria-hidden><span>{p.ghost === 'left' ? '← сюда' : 'сюда →'}</span></div> : null;
   return (
     <div ref={ref} className={p.className} data-animals={loc ? undefined : pid}>
+      {p.ghost === 'left' && ghostIn}
       {ids.map((id, i) => {
         const a = view.animals[id]!;
         // the left one of two neighbours lies over the right one: its pair cards cover the gap
         return p.card(a, pairsOf(view, id, wset), ids.length - i + 1);
       })}
       {p.remnant && remnants.map((r) => p.remnant!(r))}
-      {p.ghost && (
+      {p.ghost === 'right' && ghostIn}
+      {p.ghost && !inflow && (
         <div className={`ghost-slot ${n ? 'beyond' : ''}`} style={ghostAt} aria-hidden>
           <span>{n === 0 ? 'Новое животное' : p.ghost === 'left' ? '← сюда' : 'сюда →'}</span>
         </div>

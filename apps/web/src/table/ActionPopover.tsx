@@ -236,7 +236,7 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
   if (!pos) return null;
   // a tall picture keeps its number badge in sight
   const off = pos.h >= 100 ? 28 : 0;
-  const w = Math.max(pos.w, 170);
+  const w = Math.max(pos.w, 196);
   const left = Math.max(6, Math.min(innerWidth - w - 6, pos.l + pos.w / 2 - w / 2));
   return (
     <motion.div

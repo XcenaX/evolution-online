@@ -35,14 +35,27 @@ export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; leg
         <span className="loc-place-title">Животным:</span>
         {places.map((x) => (
           <div key={x.loc} className={`loc-place-row loc-${x.loc}`}>
-            <span className="lp-name">{LOC_NAMES[x.loc]}</span>
             {x.left && (
-              <button className={`${className} lp-btn as-animal left`} onPointerEnter={() => setGhost('left', x.loc)} onPointerLeave={() => setGhost(null)} onClick={() => play(x.left!)}>
-                ← слева
+              <button
+                className={`${className} lp-btn lp-side as-animal left`}
+                title={`${LOC_NAMES[x.loc]}: в начало ряда (слева)`}
+                aria-label={`${LOC_NAMES[x.loc]}, слева`}
+                onPointerEnter={() => setGhost('left', x.loc)}
+                onPointerLeave={() => setGhost(null)}
+                onClick={() => play(x.left!)}
+              >
+                ←
               </button>
             )}
-            <button className={`${className} lp-btn as-animal right`} onPointerEnter={() => setGhost('right', x.loc)} onPointerLeave={() => setGhost(null)} onClick={() => play(x.right!)}>
-              {x.left ? 'справа →' : 'сюда'}
+            <button
+              className={`${className} lp-btn lp-main as-animal right`}
+              title={x.left ? `${LOC_NAMES[x.loc]}: в конец ряда (справа)` : `Новое животное — ${LOC_NAMES[x.loc]}`}
+              onPointerEnter={() => setGhost('right', x.loc)}
+              onPointerLeave={() => setGhost(null)}
+              onClick={() => play(x.right!)}
+            >
+              {LOC_NAMES[x.loc]}
+              {x.left ? ' →' : ''}
             </button>
           </div>
         ))}
