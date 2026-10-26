@@ -1,8 +1,8 @@
 // What each event looks like on the table. Times are ms at speed ×1 and fit `eventBeatMs` (protocol).
-import { TRAITS, type Cid, type GameEvent, type PlayerView, type TraitId } from '@evo/engine';
+import { TRAITS, isFed, type Cid, type GameEvent, type PlayerView } from '@evo/engine';
 import { TRAIT_COLOR } from '../art/traits';
 import type { Beat } from './director';
-import { at, centerOf, pin, rectOf, screenCenter, type Pt } from './dom';
+import { at, centerOf, elOf, pin, rectOf, screenCenter, type Pt } from './dom';
 
 const ownerOf = (v: PlayerView, cid: Cid): string | null => v.animals[cid]?.owner ?? null;
 
@@ -35,15 +35,31 @@ const phaseSub = {
   extinction: 'Голодные не доживут до утра',
 } as const;
 
-function linkPartner(v: PlayerView, animal: Cid, trait: TraitId): Cid | null {
-  const l = v.links.find((x) => x.trait === trait && (x.a === animal || x.b === animal));
-  return l ? (l.a === animal ? l.b : l.a) : null;
+/** Where an animal that has just left the table (eaten) lay: its blue tokens still fly from there. */
+const ghosts = new Map<Cid, Pt>();
+
+/** The point a token given by an animal starts from: its food row, or where it lay before it was eaten. */
+function sourceOf(cid: Cid): Pt | null {
+  return centerOf(at.food(cid)) ?? centerOf(at.animal(cid)) ?? ghosts.get(cid) ?? null;
+}
+
+/** Red/blue tokens lying on an animal right now (screen points), for the end-of-turn clean-up. */
+function tokensOn(cid: Cid): { p: Pt; color: 'red' | 'blue' }[] {
+  const el = elOf(at.animal(cid));
+  if (!el) return [];
+  const out: { p: Pt; color: 'red' | 'blue' }[] = [];
+  el.querySelectorAll('.a-food .token:not(.empty)').forEach((t) => {
+    const r = t.getBoundingClientRect();
+    if (r.width > 0) out.push({ p: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, color: t.classList.contains('blue') ? 'blue' : 'red' });
+  });
+  return out;
 }
 
 export function choreograph(e: GameEvent, b: Beat): void {
   const { prev, next, me } = b;
   switch (e.e) {
     case 'turnStart': {
+      ghosts.clear();
       b.fx({
         kind: 'banner',
         text: `Ход ${e.turn}`,
@@ -55,7 +71,18 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'phase': {
       if (e.phase === 'food') return;
-      b.fx({ kind: 'banner', text: phaseTitle[e.phase], sub: phaseSub[e.phase], tone: 'phase', phase: e.phase, ms: 950 });
+      const long = e.phase === 'extinction';
+      b.fx({ kind: 'banner', text: phaseTitle[e.phase], sub: phaseSub[e.phase], tone: 'phase', phase: e.phase, ms: long ? 1350 : 950 });
+      if (long) {
+        // who is about to die and why, before they go one by one
+        for (const a of Object.values(next.animals)) {
+          const hungry = !isFed(a);
+          if (!hungry && !a.poisoned) continue;
+          b.mark(`a${a.id}`, 'hungry', 150, 1300);
+          b.fx({ kind: 'floater', at: at.animal(a.id), text: hungry ? 'Голодает' : 'Отравлено', tone: 'bad', trait: hungry ? undefined : 'poisonous', ms: 1150 }, 250);
+        }
+        if (next.feeding.food > 0) b.fx({ kind: 'floater', at: at.bank, text: 'Остатки корма пропадают', tone: 'info', ms: 1200 }, 300);
+      }
       return;
     }
     case 'animalPlayed': {
@@ -92,22 +119,40 @@ export function choreograph(e: GameEvent, b: Beat): void {
       // the view switches at once (the bank loses its token as it takes off); the token on the animal waits for it
       const target = e.fat ? at.fatEmpty(e.animal) : at.food(e.animal);
       const key = e.fat ? `y${e.animal}` : `f${e.animal}`;
+      const blueKey = !e.fat && e.color === 'blue' ? `fb${e.animal}` : null;
       b.hide(key);
+      if (blueKey) b.hide(blueKey);
+      const land = (ms: number) => {
+        b.reveal(key, ms);
+        if (blueKey) b.reveal(blueKey, ms);
+      };
+      if (e.via === 'piracy') {
+        // the token has just flown over from the victim in the `stolen` beat: it only lands now
+        land(120);
+        b.mark(`a${e.animal}`, e.fat ? 'fat' : 'eat', 100, 300);
+        if (e.fat) b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'В запас!', tone: 'food', trait: 'fatTissue', ms: 600 }, 100);
+        return;
+      }
+      // red tokens always come from the food bank; a blue one from the animal that gave it (partner, prey)
+      const src = e.color === 'blue' && e.from !== undefined ? sourceOf(e.from) : null;
+      const color = e.fat ? 'yellow' : e.color;
       if (e.color === 'red') {
-        b.fx({ kind: 'fly', body: 'token', color: e.fat ? 'yellow' : 'red', from: pin(at.bankToken, at.bank), to: target, ms: 480, size: 22, arc: 50 });
-        b.reveal(key, 470);
+        b.fx({ kind: 'fly', body: 'token', color, from: pin(at.bankToken, at.bank), to: target, ms: 480, size: 22, arc: 50 });
+        land(470);
+      } else if (src) {
+        b.fx({ kind: 'fly', body: 'token', color, from: src, to: target, ms: 480, size: 22, arc: 60 });
+        land(470);
       } else {
-        b.fx({ kind: 'fly', body: 'token', color: e.fat ? 'yellow' : 'blue', from: above(at.food(e.animal)), to: target, ms: 420, size: 22, arc: 0 });
-        b.reveal(key, 410);
+        b.fx({ kind: 'fly', body: 'token', color, from: above(at.food(e.animal)), to: target, ms: 420, size: 22, arc: 0 });
+        land(410);
       }
       b.mark(`a${e.animal}`, e.fat ? 'fat' : 'eat', 380, 300);
       if (e.fat) b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'В запас!', tone: 'food', trait: 'fatTissue', ms: 700 }, 300);
       if (e.via) {
         b.fx({ kind: 'floater', at: at.animal(e.animal), text: TRAITS[e.via].name, tone: 'trait', trait: e.via, ms: 750 });
-        if (e.via === 'communication' || e.via === 'cooperation') {
-          const partner = linkPartner(next, e.animal, e.via);
-          if (partner !== null) b.fx({ kind: 'pulse', from: at.animal(partner), to: at.animal(e.animal), color: TRAIT_COLOR[e.via], ms: 380 });
-        }
+        // the link fires from the partner that was fed
+        if ((e.via === 'communication' || e.via === 'cooperation') && e.from !== undefined && next.animals[e.from])
+          b.fx({ kind: 'pulse', from: at.animal(e.from), to: at.animal(e.animal), color: TRAIT_COLOR[e.via], ms: 380 });
       }
       return;
     }
@@ -132,7 +177,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'stolen': {
       b.fx({ kind: 'arrow', from: at.animal(e.pirate), to: at.animal(e.from), tone: 'steal', ms: 900 });
-      b.fx({ kind: 'fly', body: 'token', color: 'red', from: pin(at.food(e.from), at.animal(e.from)), to: at.food(e.pirate), ms: 650, size: 22, arc: 70 }, 250);
+      b.fx({ kind: 'fly', body: 'token', color: e.color, from: pin(at.food(e.from), at.animal(e.from)), to: at.food(e.pirate), ms: 650, size: 22, arc: 70 }, 250);
       b.fx({ kind: 'floater', at: at.animal(e.pirate), text: 'Пиратство!', tone: 'hunt', trait: 'piracy', ms: 900 });
       b.mark(`a${e.from}`, 'shake', 200, 450);
       b.switchAt(260);
@@ -165,19 +210,19 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'tailLost': {
-      const a = prev.animals[e.animal];
-      const card = a?.traits.find((t) => t.trait === e.trait)?.cid ?? prev.links.find((l) => l.trait === e.trait && (l.a === e.animal || l.b === e.animal))?.cid;
-      const owner = a?.owner ?? ownerOf(next, e.animal) ?? me;
-      if (card !== undefined) b.mark(`t${card}`, 'tearing', 0, 650);
+      const owner = prev.animals[e.animal]?.owner ?? ownerOf(next, e.animal) ?? me;
+      b.mark(`t${e.card}`, 'tearing', 0, 650);
       b.mark(`a${e.animal}`, 'shake', 0, 450);
       b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Хвост отброшен!', tone: 'trait', trait: 'tailLoss', ms: 1000 });
-      const from = card !== undefined ? pin(at.trait(card), at.animal(e.animal)) : pin(at.animal(e.animal));
+      // the chip of the dropped card (a pair card shows a chip on this animal too)
+      const from = pin(`[data-animal="${e.animal}"] ${at.trait(e.card)}`, at.trait(e.card), at.animal(e.animal));
       b.fx({ kind: 'fly', body: 'trait', trait: e.trait, from, to: at.discard(owner), ms: 600, size: 70, endScale: 0.4, arc: 80 }, 600);
       b.switchAt(620);
       return;
     }
     case 'eaten': {
       const victim = pin(at.animal(e.victim));
+      ghosts.set(e.victim, victim);
       const owner = prev.animals[e.victim]?.owner ?? me;
       b.mark(`a${e.predator}`, 'chomp', 0, 700, lungeVec(e.predator, e.victim));
       b.fx({ kind: 'bite', at: victim, ms: 700 }, 150);
@@ -197,6 +242,12 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'dealt': {
       const from = pin(at.deck);
+      // the first deal after extinction is where the eaten food leaves the animals: let it float away, not blink out
+      const leaving = Object.values(next.animals).filter((a) => (prev.animals[a.id]?.food ?? 0) > a.food);
+      const switchAt = e.to === me ? 0 : 600;
+      let k = 0;
+      for (const a of leaving)
+        for (const t of tokensOn(a.id)) b.fx({ kind: 'vanish', at: t.p, color: t.color, ms: 650 }, switchAt + Math.min(300, k++ * 20));
       if (e.to === me) {
         const had = new Set(prev.players.find((p) => p.id === me)?.hand ?? []);
         const fresh = (next.players.find((p) => p.id === me)?.hand ?? []).filter((c) => !had.has(c));
@@ -210,7 +261,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
         const n = Math.min(e.count, 6);
         const step = Math.min(90, 240 / n);
         for (let i = 0; i < n; i++) b.fx({ kind: 'fly', body: 'back', from, to: at.seatHand(e.to), ms: 420, size: 40, endScale: 0.6, arc: 30 }, i * step);
-        b.switchAt(600);
+        b.switchAt(switchAt);
       }
       return;
     }

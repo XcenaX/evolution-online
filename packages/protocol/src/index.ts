@@ -35,7 +35,8 @@ export function step(state: GameState, intent: Intent): { state: GameState; fram
 export function eventBeatMs(e: GameEvent): number {
   switch (e.e) {
     case 'turnStart': return 1600;
-    case 'phase': return e.phase === 'food' ? 300 : 1000;
+    // extinction: the hungry animals are pointed out before they die
+    case 'phase': return e.phase === 'food' ? 300 : e.phase === 'extinction' ? 1450 : 1000;
     case 'animalPlayed': return 900;
     case 'traitPlayed': return 1100;
     case 'passed': return 450;

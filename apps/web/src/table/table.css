@@ -230,6 +230,9 @@
 @keyframes m-fatflip { 0% { filter: none; transform: none; } 50% { filter: hue-rotate(170deg) saturate(1.6); transform: scale(1.5); } 100% { filter: hue-rotate(170deg) saturate(1.6); transform: scale(0.2); opacity: 0; } }
 .animal.m-stomp { animation: m-stomp 0.5s ease-in-out; }
 @keyframes m-stomp { 0%, 100% { transform: none; } 30% { transform: translateY(-10px); } 50% { transform: translateY(2px) scaleY(0.9); } 70% { transform: translateY(-5px); } }
+.animal.m-hungry .a-art { animation: m-hungry 0.65s ease-in-out infinite; filter: saturate(0.6); }
+.animal.m-hungry .a-food .token.empty circle { stroke: #ff6a4a; stroke-opacity: 1; }
+@keyframes m-hungry { 0%, 100% { box-shadow: 0 0 0 2px #ff5a3a, 0 0 10px #ff3a1a; } 50% { box-shadow: 0 0 0 3px #ff5a3a, 0 0 22px 4px #ff3a1a; } }
 .animal.m-glow .a-art { box-shadow: 0 0 0 3px #b48cff, 0 0 22px 6px #b48cff; }
 .chip.m-tearing { animation: m-tear 0.65s ease-in forwards; }
 @keyframes m-tear { 0% { transform: none; } 30% { transform: rotate(-6deg) translateX(-3px); } 100% { transform: rotate(18deg) translate(16px, 12px); opacity: 0.1; } }

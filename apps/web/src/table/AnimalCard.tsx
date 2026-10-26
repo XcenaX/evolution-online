@@ -27,12 +27,16 @@ export function AnimalCard(props: {
   const hidden = useDirector((s) => !!s.hidden[`a${a.id}`]);
   const lessFood = useDirector((s) => !!s.hidden[`f${a.id}`]);
   const lessFat = useDirector((s) => !!s.hidden[`y${a.id}`]);
-  const colors = useDirector((s) => s.foodColors[a.id]);
+  // a blue token still in flight (`fb`) is not shown yet either
+  const lessBlue = useDirector((s) => !!s.hidden[`fb${a.id}`]);
   const labels = useDirector((s) => s.labels);
   const [peek, setPeek] = useState(false);
 
   const n = need(a);
   const food = Math.max(0, a.food - (lessFood ? 1 : 0));
+  const blue = Math.min(food, Math.max(0, a.blue - (lessFood && lessBlue ? 1 : 0)));
+  // red tokens first, then blue ones (the engine counts both)
+  const colorAt = (i: number) => (i < food - blue ? 'red' : 'blue');
   const fed = isFed(a);
   const links = view.links.filter((l) => l.a === a.id || l.b === a.id);
   const back = mine ? CARD_DEFS[view.cards[a.id]] : undefined;
@@ -94,7 +98,7 @@ export function AnimalCard(props: {
       </div>
       <div className="a-food" data-tip={`Еда ${food} из ${n}`}>
         {Array.from({ length: Math.max(n, food) }, (_, i) =>
-          i < food ? <Token key={i} color={colors?.[i] ?? 'red'} size={compact ? 10 : 15} /> : <Token key={i} color="red" empty size={compact ? 10 : 15} />,
+          i < food ? <Token key={i} color={colorAt(i)} size={compact ? 10 : 15} /> : <Token key={i} color="red" empty size={compact ? 10 : 15} />,
         )}
       </div>
       <div className="a-traits">

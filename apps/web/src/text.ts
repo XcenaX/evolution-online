@@ -28,7 +28,9 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
       return { text: `Кубики: ${e.dice.join(' + ')} → в кормовой базе ${e.food}`, kind: 'food' };
     case 'food':
       return {
-        text: `${an(e.animal)} ${e.fat ? 'запасает жир' : e.color === 'red' ? 'берёт еду' : 'получает синюю фишку'}${e.via ? ` («${traitName(e.via)}»)` : ''}`,
+        text: `${an(e.animal)} ${e.fat ? 'запасает жир' : e.color === 'red' ? 'берёт еду' : 'получает синюю фишку'}${
+          e.via ? ` («${traitName(e.via)}»)` : e.color === 'blue' && e.from !== undefined ? ` от ${an(e.from)}` : ''
+        }`,
         kind: 'food',
       };
     case 'fatUsed':
