@@ -1059,3 +1059,10 @@
 .my-act:empty { display: none; }
 .my-act .btn { width: 100%; min-width: 0; }
 .my-zone.plate-top .my-side { flex-direction: row; align-items: center; align-self: center; }
+
+/* the «what to do now» line above my plate: a parchment note as wide as the plate */
+.my-side .me-hint { display: grid; gap: 6px; width: 0; min-width: 100%; max-width: none; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; }
+.my-side .me-hint-text { font-size: 15px; line-height: 1.2; }
+.my-side .me-hint.tone-wait .me-hint-text { font-size: 14px; }
+.my-side .me-hint-clock { flex: none; width: 100%; }
+.table.short .my-side .me-hint-text { font-size: 14px; }

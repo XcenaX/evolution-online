@@ -16,6 +16,8 @@ export function liveScore(v: PlayerView, pid: string): number {
   }
   // a pair card is one card: one point for its owner
   total += v.links.filter((l) => v.animals[l.a]?.owner === pid).length;
+  // Trematode: +1 for each animal of its pair, for the owner of the animals
+  total += 2 * v.links.filter((l) => l.trait === 'trematode' && v.animals[l.a]?.owner === pid).length;
   // Regeneration: the trait cards of an eaten animal still count
   for (const r of v.remnants ?? []) if (r.owner === pid) total += r.traits.length;
   return total;

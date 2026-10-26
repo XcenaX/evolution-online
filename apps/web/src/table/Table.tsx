@@ -456,17 +456,16 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           ) : (
             // prompts and the defence panel open at the top of my zone, between the opponents above and my animals
             // below, so they never cover what is to be picked
-            <div className="me-prompt">
-              {decision}
-              {hint}
-            </div>
+            <div className="me-prompt">{decision}</div>
           )}
           {mine && (
           <section className={`my-zone st-${myStatus.key} ${myPlateTop ? 'plate-top' : ''}`} data-seat={me} style={{ ['--pc' as string]: colorOf(view, me), ['--aw' as string]: `${awMe}px`, ['--art-r' as string]: myCard.r }}>
             {phone ? (
               myPlate
             ) : (
+              // what to do now stands above my plate: it never lands on my animals' trait stacks
               <div className="my-side">
+                {hint}
                 {myPlate}
                 <div className="my-act">{mainAction}</div>
               </div>
