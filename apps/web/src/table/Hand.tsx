@@ -30,7 +30,7 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
   const step = n > 1 ? Math.max(cardW * 0.3, Math.min(cardW + 10, (w - 16 - cardW) / (n - 1))) : 0;
   const total = cardW + step * Math.max(0, n - 1);
   const x0 = Math.max(8, (w - total) / 2);
-  const peekW = Math.round(Math.min(270, Math.max(220, cardW * 1.9)));
+  const peekW = Math.round(Math.min(250, Math.max(210, cardW * 1.75)));
 
   const enter = (cid: Cid) => {
     clearTimeout(leaveT.current);

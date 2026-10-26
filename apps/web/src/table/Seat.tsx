@@ -58,7 +58,8 @@ export function Seat(props: {
   const plateRef = useRef<HTMLDivElement>(null);
   const st = seatStatus(view, pid, props.actor);
   const color = colorOf(view, pid);
-  const size = props.aw >= 100 ? 'md' : 'sm';
+  // narrow cards use the short trait names (the loupe has the full ones)
+  const size = props.aw >= 136 ? 'md' : 'sm';
   return (
     <div className={`seat-zone ${props.stacked ? 'stacked' : ''} st-${st.key}`} data-seat={pid} style={{ ['--pc' as string]: color, ['--aw' as string]: `${props.aw}px` }}>
       <div

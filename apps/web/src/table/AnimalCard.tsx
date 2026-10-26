@@ -10,7 +10,7 @@ import { useDirector } from '../director/director';
 import { CardFace } from './Cards';
 import { colorOf } from './layout';
 import { loupe } from './loupeStore';
-import { traitLabel } from '../text';
+import { traitShort } from '../text';
 
 export type TargetState = 'valid' | 'dim' | 'first' | undefined;
 
@@ -82,7 +82,7 @@ export function AnimalCard(props: {
   ].join(' ');
 
   const slots = Math.max(n, food);
-  const tok = size === 'lg' ? 17 : size === 'md' ? 14 : 12;
+  const tok = size === 'lg' ? 20 : size === 'md' ? 17 : 15;
   const icon = size === 'sm' ? 13 : 16;
 
   return (
@@ -109,6 +109,7 @@ export function AnimalCard(props: {
       onPointerCancel={() => clearTimeout(press.current)}
     >
       <div className="a-art">
+        <div className="a-pic">
         {peek && back ? (
           <div className="a-peek">
             <CardFace def={view.cards[a.id]} compact />
@@ -142,10 +143,16 @@ export function AnimalCard(props: {
             ⟲
           </button>
         )}
-        <div className="a-food">
-          {Array.from({ length: slots }, (_, i) =>
-            i < food ? <Token key={i} color={colorAt(i)} size={tok} /> : <Token key={i} color="red" empty size={tok} />,
-          )}
+        </div>
+        <div className={`a-food ${food >= n ? 'full' : ''}`}>
+          <span className="a-food-slots">
+            {Array.from({ length: slots }, (_, i) =>
+              i < food ? <Token key={i} color={colorAt(i)} size={tok} /> : <Token key={i} color="red" empty size={tok} />,
+            )}
+          </span>
+          <b className="a-food-n">
+            {Math.min(food, n)}/{n}
+          </b>
         </div>
       </div>
       {attacked && <AimMark />}
@@ -154,7 +161,7 @@ export function AnimalCard(props: {
         <div className="a-traits">
           {links.map((l) => {
             const partner = l.a === a.id ? l.b : l.a;
-            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} />;
+            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} short={size === 'sm'} />;
           })}
           {a.traits.map((t) => {
             const filled = t.trait === 'fatTissue' && t.fat && t.cid !== lastFilledFat;
@@ -165,8 +172,9 @@ export function AnimalCard(props: {
                 trait={t.trait}
                 icon={icon}
                 fat={t.trait === 'fatTissue' ? (filled ? 'full' : 'empty') : undefined}
-                tok={tok - 2}
+                tok={tok - 3}
                 bare={props.still}
+                short={size === 'sm'}
               />
             );
           })}
@@ -177,7 +185,7 @@ export function AnimalCard(props: {
 }
 
 /** One tucked trait card: the strip that sticks out under the animal. */
-function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean }) {
+function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean; short?: boolean }) {
   const mark = useDirector((s) => s.marks[`t${props.cid}`]);
   const d = TRAITS[props.trait];
   return (
@@ -188,7 +196,9 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: stri
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
       <TraitIcon trait={props.trait} size={props.icon} />
-      <span className="chip-name">{traitLabel(props.trait)}</span>
+      <span className="chip-name" title={d.name}>
+        {props.short ? traitShort(props.trait) : d.name}
+      </span>
       {props.pair && <span className="chip-pair" title={`В паре с ${props.pair}`}>{props.pair}</span>}
       {props.fat && (
         <span className="chip-fat" data-fat={props.bare ? undefined : props.fat}>

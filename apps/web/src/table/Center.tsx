@@ -71,14 +71,14 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
   const mine = view.players.find((p) => p.id === props.me);
   return (
     <div className={`center ${props.compact ? 'compact' : ''}`} data-center>
-      <div className="center-head">
-        <div className="center-title">{PHASE_TITLE[phase]}</div>
-        <div className="center-sub">
-          Ход {view.turn}
-          {view.lastTurn && view.phase !== 'gameOver' && <em> · последний!</em>}
-        </div>
-      </div>
       <div className="center-row">
+        <div className="center-head">
+          <div className="center-title">{PHASE_TITLE[phase]}</div>
+          <div className="center-sub">
+            Ход {view.turn}
+            {view.lastTurn && view.phase !== 'gameOver' && <em> · последний!</em>}
+          </div>
+        </div>
         <div className="piles">
           <div className="pile" data-deck data-tip={`В колоде ${view.deckCount} карт`}>
             <div className="pile-card">

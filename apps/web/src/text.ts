@@ -22,6 +22,19 @@ const SHY: Partial<Record<TraitId, string>> = {
   poisonous: 'Ядовитое',
 };
 
+// Short names for the strips of narrow cards (the loupe shows the full ones).
+const SHORT: Partial<Record<TraitId, string>> = {
+  swimming: 'Водоплав.',
+  communication: 'Взаимодейст.',
+  cooperation: 'Сотруднич.',
+  tailLoss: 'Отбр. хвоста',
+  fatTissue: 'Жир. запас',
+  sharpVision: 'Остр. зрение',
+  homeothermy: 'Теплокров.',
+};
+
+export const traitShort = (t: TraitId) => SHORT[t] ?? TRAITS[t].name;
+
 /** A trait name for narrow places: breaks only at the soft hyphens. */
 export const traitLabel = (t: TraitId) => SHY[t] ?? TRAITS[t].name;
 

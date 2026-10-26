@@ -165,32 +165,40 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // sizes: the hand dock, my animals and the opponents' animals
   // the hand is played in development; the rest of the turn it shrinks (its cards still enlarge on hover)
   const handN = mine?.hand?.length ?? 0;
-  const fullW = phone ? 78 : Math.round(clamp(92, vp.h * (vp.h >= 860 ? 0.145 : 0.134), 132));
+  const fullW = phone ? 78 : Math.round(clamp(96, vp.h * 0.15, 136));
   const cardW = view.phase === 'development' ? fullW : Math.round(Math.max(phone ? 60 : 74, fullW * 0.62));
-  const dockH = handN === 0 ? 40 : Math.round(cardW * 1.38) + (phone ? 10 : 18);
+  const dockH = handN === 0 ? 40 : Math.round(cardW * 1.38) + (phone ? 12 : 34);
   const sideW = sides.left.length + sides.right.length ? Math.round(clamp(230, boardW * 0.2, 330)) : 0;
   const midW = boardW - sideW * (sides.left.length && sides.right.length ? 2 : sides.left.length || sides.right.length ? 1 : 0);
   const plateW = 150;
   const seatW = midW / Math.max(1, sides.top.length) - 24;
   const animalsOf = (pid: string) => Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
+  // strips under an animal: its traits and pair links
+  const rowsOf = (pid: string) =>
+    Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => (view.animals[id]?.traits.length ?? 0) + view.links.filter((l) => l.a === id || l.b === id).length));
+  /** Height of an animal card with its strips. */
+  const animalH = (aw: number, rows: number, lg: boolean) => aw * 0.7 + (lg ? 30 : 26) + 6 + rows * (lg ? 28 : 25) + 6;
+  // the board between the top bar and the hand: the centre block, the opponents, then all the rest for my animals
+  const boardH = vp.h - 54 - dockH - 28 - 22 - 16;
+  const room = boardH - (vp.h < 780 ? 96 : 112);
+  const capTop = sides.top.length <= 3 ? 164 : 128;
   // the plate sits left of the animals while they stay readable (≥ 100 px), otherwise it becomes a header over them
   const inlineTop = (pid: string) => !phone && (seatW - plateW - 12) / animalsOf(pid) - 8 >= 100;
   const awTop = (pid: string) => {
     if (phone) return 100;
-    const room = inlineTop(pid) ? seatW - plateW - 12 : seatW;
-    return Math.round(clamp(100, room / animalsOf(pid) - 8, sides.top.length <= 1 ? 140 : 128));
+    const byW = (inlineTop(pid) ? seatW - plateW - 12 : seatW) / animalsOf(pid) - 8;
+    // the opponents take at most ~40 % of the height
+    const byH = (room * 0.4 - (inlineTop(pid) ? 0 : 48) - 32 - rowsOf(pid) * 25 - 6) / 0.7;
+    return Math.round(clamp(100, Math.min(byW, byH), capTop));
   };
   const awSide = (pid: string) => {
     const n = Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
     return Math.round(clamp(100, (sideW - 24) / Math.min(n, 2) - 8, 124));
   };
   const nMine = Math.max(1, mine?.animals.length ?? 1);
-  // strips under an animal: its traits and pair links
-  const rowsOf = (pid: string) =>
-    Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => (view.animals[id]?.traits.length ?? 0) + view.links.filter((l) => l.a === id || l.b === id).length));
-  const topH = Math.max(0, ...sides.top.map((pid) => (inlineTop(pid) ? 0 : 48) + Math.max(inlineTop(pid) ? 112 : 0, awTop(pid) * 0.72 + 8 + rowsOf(pid) * 23)));
-  const freeH = vp.h - 54 - dockH - 28 - 30 - topH - (vp.h < 780 ? 128 : 158) - rowsOf(me) * 25 - 8;
-  const awMe = phone ? 104 : Math.round(clamp(104, Math.min(vp.h * 0.18, (midW - 210) / nMine - 12, freeH / 0.72), 164));
+  const topH = Math.max(0, ...sides.top.map((pid) => (inlineTop(pid) ? Math.max(112, animalH(awTop(pid), rowsOf(pid), false)) : 48 + animalH(awTop(pid), rowsOf(pid), false))));
+  const freeH = room - topH - 36 - rowsOf(me) * 28 - 12;
+  const awMe = phone ? 104 : Math.round(clamp(110, Math.min(220, (midW - 220) / nMine - 14, freeH / 0.7), 220));
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
   const myActions: Intent[] = sel.kind === 'animal' ? actionsOf(sel.id, legal) : [];
