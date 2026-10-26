@@ -1,7 +1,7 @@
 // One animal on the table, as on a real one: the animal card (owner-colour frame, creature, number, food slots,
 // states) and its trait cards tucked under it, fanned downwards — one strip with the trait name per card.
 // Pair traits show a strip on both animals (joined by a connector, LinksLayer). Hover opens the loupe.
-import { useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { CARD_DEFS, TRAITS, isFed, need, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
 import { AnimalArt } from '../art/animals';
 import { Token } from '../art/bits';
@@ -30,8 +30,6 @@ export function AnimalCard(props: {
   still?: boolean;
   /** Label of the target frame («выбрать», «под прицелом»). */
   pickLabel?: string;
-  /** Short trait names on the strips (narrow cards). */
-  short?: boolean;
   onClick?: (e: MouseEvent) => void;
 }) {
   const { a, view, size = 'md', mine = false } = props;
@@ -165,7 +163,7 @@ export function AnimalCard(props: {
         <div className="a-traits">
           {links.map((l) => {
             const partner = l.a === a.id ? l.b : l.a;
-            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} short={size === 'sm' || props.short} />;
+            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} />;
           })}
           {a.traits.map((t) => {
             const filled = t.trait === 'fatTissue' && t.fat && t.cid !== lastFilledFat;
@@ -178,7 +176,6 @@ export function AnimalCard(props: {
                 fat={t.trait === 'fatTissue' ? (filled ? 'full' : 'empty') : undefined}
                 tok={tok - 3}
                 bare={props.still}
-                short={size === 'sm' || props.short}
               />
             );
           })}
@@ -188,20 +185,81 @@ export function AnimalCard(props: {
   );
 }
 
+let measurer: CanvasRenderingContext2D | null | undefined;
+const textWidths = new Map<string, number>();
+/** Width of a text line in px for a CSS font (canvas, cached). */
+function textWidth(text: string, font: string) {
+  const key = `${font}|${text}`;
+  let w = textWidths.get(key);
+  if (w === undefined) {
+    if (measurer === undefined) measurer = document.createElement('canvas').getContext('2d');
+    if (!measurer) return 0;
+    measurer.font = font;
+    w = measurer.measureText(text).width;
+    textWidths.set(key, w);
+  }
+  return w;
+}
+
+type NameFit = { label: string; fs?: number; tight?: boolean };
+/**
+ * The trait name that fits the strip: the full one, if need be a little smaller (down to 12.5 px), then the short
+ * one (down to 12 px); on a narrow strip the icon gives up its place first (`tight`, the colour edge stays); an
+ * ellipsis is the last resort. Returns the label, the font size (undefined: as styled) and `tight`.
+ */
+function useFitName(full: string, short: string, icon: number) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [fit, setFit] = useState<NameFit>({ label: full });
+  const tightRef = useRef(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      // the name box takes all the room left in the strip, whatever its text: its width is the room — with the
+      // icon (4 px gap) and without it, whichever is shown now
+      const shown = el.clientWidth + 0.5;
+      const withIcon = tightRef.current ? shown - icon - 4 : shown;
+      const noIcon = tightRef.current ? shown : shown + icon + 4;
+      // the strip's own font is the base (the name may be set smaller below)
+      const cs = getComputedStyle(el.parentElement ?? el);
+      const base = parseFloat(cs.fontSize);
+      const w = (t: string) => textWidth(t, `${cs.fontWeight} ${base}px ${cs.fontFamily}`);
+      const pick = (label: string, min: number, room: number, tight?: boolean): NameFit | null => {
+        const fs = Math.floor(((base * room) / w(label)) * 2) / 2;
+        return w(label) <= room ? { label, tight } : fs >= min ? { label, fs, tight } : null;
+      };
+      const next =
+        pick(full, 12.5, withIcon) ??
+        pick(short, 12, withIcon) ??
+        pick(full, 12.5, noIcon, true) ??
+        pick(short, 12, noIcon, true) ?? { label: short, fs: 12, tight: true };
+      tightRef.current = !!next.tight;
+      setFit((f) => (f.label === next.label && f.fs === next.fs && !!f.tight === !!next.tight ? f : next));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    document.fonts?.ready.then(() => ref.current && measure());
+    return () => ro.disconnect();
+  }, [full, short, icon]);
+  return [ref, fit] as const;
+}
+
 /** One tucked trait card: the strip that sticks out under the animal. */
-function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean; short?: boolean }) {
+function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean }) {
   const mark = useDirector((s) => (props.bare ? undefined : s.marks[`t${props.cid}`]));
   const d = TRAITS[props.trait];
+  const [nameRef, name] = useFitName(d.name, traitShort(props.trait), props.icon);
   return (
     <div
-      className={`chip ${props.pair ? 'pair' : ''} ${mark ? `m-${mark.cls}` : ''}`}
+      className={`chip ${props.pair ? 'pair' : ''} ${name.tight ? 'tight' : ''} ${mark ? `m-${mark.cls}` : ''}`}
       data-trait={props.bare ? undefined : props.cid}
       data-link={props.bare ? undefined : props.link}
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
       <TraitIcon trait={props.trait} size={props.icon} />
-      <span className="chip-name" title={d.name}>
-        {props.short ? traitShort(props.trait) : d.name}
+      <span className="chip-name" ref={nameRef} title={d.name} style={name.fs ? { fontSize: name.fs } : undefined}>
+        {name.label}
       </span>
       {props.pair && <span className="chip-pair" title={`В паре с ${props.pair}`}>{props.pair}</span>}
       {props.fat && (

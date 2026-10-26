@@ -2,9 +2,8 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { TRAITS, type PlayerView } from '@evo/engine';
-import { AnimalArt } from '../art/animals';
-import { TraitIcon } from '../art/traits';
 import { useDirector } from '../director/director';
+import { AnimalCard } from './AnimalCard';
 import { colorOf } from './layout';
 
 export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerView; onClose(): void; onRestart?: () => void; onExit(): void }) {
@@ -19,7 +18,7 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <motion.div className="modal gameover panel-wood" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }}>
         <div className="go-title">{won ? 'Твой вид победил!' : `Победа: ${r.winners.map(name).join(', ')}`}</div>
-        <div className="go-sub">{won ? 'Естественный отбор на вашей стороне' : 'Эволюция бывает жестока. Ещё партию?'}</div>
+        <div className="go-sub">{won ? 'Естественный отбор на твоей стороне' : 'Эволюция бывает жестока. Ещё партию?'}</div>
         <div className="go-table-wrap">
           <table className="go-table">
             <thead>
@@ -88,18 +87,13 @@ function Breakdown({ view, pid, labels, title }: { view: PlayerView; pid: string
           const links = view.links.filter((l) => l.a === id);
           const bonus = a.traits.reduce((s, t) => s + TRAITS[t.trait].food, 0);
           const pts = 2 + a.traits.length + links.length + bonus;
+          // the survivor as on the table: its card with every trait named, and what it brought
           return (
-            <div key={id} className="go-animal" data-tip={labels[id]}>
-              <AnimalArt cid={id} className="go-art" />
-              <div className="go-traits">
-                {a.traits.map((t) => (
-                  <TraitIcon key={t.cid} trait={t.trait} size={14} />
-                ))}
-                {links.map((l) => (
-                  <TraitIcon key={l.id} trait={l.trait} size={14} />
-                ))}
-              </div>
-              <b className="go-pts">{pts}</b>
+            <div key={id} className="go-animal">
+              <AnimalCard a={a} view={view} label={labels[id] ?? ''} size="sm" still />
+              <b className="go-pts" data-tip={`2 за животное + ${a.traits.length + links.length} за свойства${bonus ? ` + ${bonus} за доп. потребность в еде` : ''}`}>
+                +{pts}
+              </b>
             </div>
           );
         })}
