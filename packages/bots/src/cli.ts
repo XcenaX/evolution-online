@@ -1,6 +1,7 @@
 // pnpm sim -- --games 500 --players 2-6 --bots heuristic,random --check
 import { playGame } from './runner';
 import type { BotKind } from './bots';
+import type { CardSet } from '@evo/engine';
 
 const args = process.argv.slice(2);
 const arg = (name: string, def: string) => {
@@ -12,6 +13,7 @@ const [pMin, pMax] = arg('players', '2-4').split('-').map(Number);
 const kinds = arg('bots', 'heuristic,random').split(',') as BotKind[];
 const check = args.includes('--check');
 const seed0 = Number(arg('seed', '1'));
+const sets = arg('sets', 'base').split(',') as CardSet[];
 
 const wins: Record<string, number> = {};
 const seats: Record<string, number> = {};
@@ -22,7 +24,7 @@ const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const n = pMax ? pMin + (g % (pMax - pMin + 1)) : pMin;
   const lineup = Array.from({ length: n }, (_, i) => kinds[(i + g) % kinds.length]);
-  const run = playGame(seed0 + g, lineup, { check });
+  const run = playGame(seed0 + g, lineup, { check, sets });
   steps += run.steps;
   if (run.error) {
     errors++;

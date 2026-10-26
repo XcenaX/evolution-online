@@ -49,6 +49,7 @@ export function canAttack(s: GameState, pred: Animal, target: Animal): boolean {
   if (has(target, 'swimming') !== has(pred, 'swimming')) return false;
   if (has(target, 'camouflage') && !has(pred, 'sharpVision')) return false;
   if (has(target, 'burrowing') && isFed(target)) return false;
+  if (has(target, 'shy') && target.shyAttacked) return false;
   if (s.links.some((l) => l.trait === 'symbiosis' && l.b === target.id)) return false;
   return true;
 }

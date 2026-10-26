@@ -1,5 +1,5 @@
 // Game flow: setup, the four phases, intents and their legality.
-import { CARD_DEFS, TRAITS, buildDeck, type PairTraitId, type TraitId } from './content';
+import { CARD_DEFS, TRAITS, buildDeck, deckFor, type CardSet, type PairTraitId, type TraitId } from './content';
 import { nextRandom, rollDie, seedFrom, shuffle } from './rng';
 import {
   canAttack,
@@ -61,8 +61,10 @@ export function applyWithFrames(state: GameState, intent: Intent): { state: Game
 export interface NewGameOptions {
   seed: string | number;
   players: { id: Pid; name: string; isBot?: boolean }[];
-  /** Card def ids; defaults to the base set. */
+  /** Card def ids; overrides `sets`. */
   deck?: string[];
+  /** Card sets to build the deck from; defaults to the base set. */
+  sets?: CardSet[];
   handSize?: number;
 }
 
@@ -81,10 +83,12 @@ export function createGame(opts: NewGameOptions): GameState {
   const n = opts.players.length;
   if (n < 2 || n > 8) throw new Error('2–8 players');
   const seed = seedFrom(opts.seed);
-  const defs = [...(opts.deck ?? buildDeck())];
+  const sets = opts.sets ?? ['base'];
+  const defs = [...(opts.deck ?? buildDeck(deckFor(sets)))];
   const cards: Record<Cid, string> = {};
   const s: GameState = {
     seed,
+    sets,
     rng: seed,
     players: opts.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, hand: [], discard: [], animals: [], passed: false })),
     cards,
@@ -169,7 +173,7 @@ export function canPlayTrait(s: GameState, pid: Pid, trait: TraitId, a: Animal, 
     if (a.owner === pid || has(a, trait)) return false;
     return true;
   }
-  if (a.owner !== pid) return false;
+  if (a.owner !== pid && !def.anyOwner) return false;
   if (def.pair) {
     if (!b || b.owner !== pid || a.id === b.id) return false;
     return !s.links.some((l) => l.trait === trait && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)));
@@ -205,6 +209,7 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
     if (has(a, 'piracy') && !a.piracyUsed && canReceiveFood(s, a))
       for (const t of all) if (t.id !== a.id && t.food > 0 && !isFed(t)) out.push({ t: 'piracy', by: pid, pirate: a.id, target: t.id });
     if (has(a, 'grazing') && !a.grazingUsed && f.food > 0) out.push({ t: 'graze', by: pid, animal: a.id });
+    if (has(a, 'homeothermy') && !a.homeoUsed && f.food > 0 && canReceiveFood(s, a)) out.push({ t: 'homeothermy', by: pid, animal: a.id });
     if (has(a, 'hibernation') && !a.hibernating && !a.hibernatedLastTurn && !s.lastTurn && !isFed(a))
       out.push({ t: 'hibernate', by: pid, animal: a.id });
   }
@@ -293,6 +298,14 @@ export function apply(state: GameState, intent: Intent): GameState {
       s.feeding.acted = true;
       break;
     }
+    case 'homeothermy': {
+      const a = s.animals[intent.animal];
+      a.homeoUsed = true;
+      s.feeding.food--;
+      gainFood(s, a, 'red', true, 'homeothermy');
+      s.feeding.acted = true;
+      break;
+    }
     case 'graze': {
       s.animals[intent.animal].grazingUsed = true;
       s.feeding.food--;
@@ -344,7 +357,21 @@ function markMain(s: GameState) {
 function startTurn(s: GameState) {
   s.phase = 'development';
   for (const p of s.players) p.passed = false;
+  const n = s.players.length;
+  const breeders = Array.from({ length: n }, (_, k) => s.players[(s.first + k) % n]).flatMap((p) =>
+    p.animals.filter((id) => has(s.animals[id], 'rStrategy')).map(() => p),
+  );
+  // newborns may empty the deck: then this very turn is the last one
+  if (breeders.length && s.deck.length <= breeders.length * 2) s.lastTurn = true;
   emit(s, { e: 'turnStart', turn: s.turn, first: s.players[s.first].id, last: s.lastTurn });
+  // r-strategy: two top cards of the deck become new animals of the owner
+  for (const p of breeders)
+    for (let k = 0; k < 2 && s.deck.length; k++) {
+      const cid = s.deck.shift()!;
+      s.animals[cid] = newAnimal(cid, p.id);
+      p.animals.push(cid);
+      emit(s, { e: 'animalPlayed', by: p.id, animal: cid, via: 'rStrategy' });
+    }
   emit(s, { e: 'phase', phase: 'development' });
   nextDeveloper(s, s.first);
 }
@@ -385,7 +412,7 @@ function beginSubturn(s: GameState, idx: number) {
   s.feeding.mainDone = false;
   s.feeding.acted = false;
   for (const l of s.links) l.used = false;
-  for (const id of s.players[s.current].animals) s.animals[id].grazingUsed = false;
+  for (const id of s.players[s.current].animals) s.animals[id].grazingUsed = s.animals[id].homeoUsed = false;
 }
 
 function endSubturn(s: GameState) {
@@ -467,6 +494,8 @@ function defenseOptions(s: GameState, atk: Attack): DefenseOption[] {
 }
 
 function resolveAttack(s: GameState, atk: Attack): void {
+  const victim = s.animals[atk.target];
+  if (has(victim, 'shy')) victim.shyAttacked = true;
   const opts = defenseOptions(s, atk);
   const owner = s.animals[atk.target].owner;
   if (opts.length === 1) {
@@ -576,9 +605,12 @@ function extinction(s: GameState): void {
     a.blue = 0;
     a.hibernatedLastTurn = a.hibernating;
     a.hibernating = false;
-    a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = false;
+    a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = a.shyAttacked = a.homeoUsed = false;
   }
-  const want = s.players.map((p) => (p.animals.length === 0 && p.hand.length === 0 ? 6 : p.animals.length + 1));
+  // r-strategy animals bring no cards (they breed at the start of the next turn instead)
+  const want = s.players.map((p) =>
+    p.animals.length === 0 && p.hand.length === 0 ? 6 : p.animals.filter((id) => !has(s.animals[id], 'rStrategy')).length + 1,
+  );
   // cards go round-robin from the first player (as at the table); the draw is shown player by player
   const got: Cid[][] = s.players.map(() => []);
   let pos = 0;

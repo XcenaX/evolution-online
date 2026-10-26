@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, applyWithFrames, cardCount, createGame, legalActions, need, scoreOf, viewFor, type GameState } from '../src';
+import { apply, applyWithFrames, buildDeck, canAttack, cardCount, createGame, deckFor, legalActions, need, scoreOf, viewFor, type GameState } from '../src';
 import { animal, feeding, hand, link, run, table } from './harness';
 
 const eaten = (s: GameState, id: number) => !s.animals[id];
@@ -297,5 +297,59 @@ describe('frames', () => {
     expect(frames[eatenAt - 1].s.animals[v]).toBeDefined();
     for (const f of frames) expect(cardCount(f.s)).toBe(84);
     s = state;
+  });
+});
+
+describe('gift set', () => {
+  it('builds the gift deck: 84 + 18 cards', () => {
+    expect(buildDeck(deckFor(['base', 'gift'])).length).toBe(102);
+    const s = createGame({ seed: 1, sets: ['base', 'gift'], players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
+    expect(cardCount(s)).toBe(102);
+  });
+
+  it('shy: once attacked, predators leave it alone for the rest of the turn', () => {
+    let s = feeding(table(2), 5);
+    const c1 = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B', ['shy', 'tailLoss']);
+    s = run(s, { t: 'attack', by: 'A', predator: c1, target: v });
+    s = run(s, { t: 'defend', by: 'B', choice: 'tailLoss', card: s.animals[v].traits[1].cid });
+    const c2 = animal(s, 'A', ['carnivorous']);
+    expect(canAttack(s, s.animals[c2], s.animals[v])).toBe(false);
+  });
+
+  it('homeothermy takes an extra red token in the same sub-turn', () => {
+    let s = feeding(table(2), 5);
+    const h = animal(s, 'A', ['homeothermy', 'big']);
+    const o = animal(s, 'A');
+    animal(s, 'B');
+    s = run(s, { t: 'takeFood', by: 'A', animal: o }, { t: 'homeothermy', by: 'A', animal: h });
+    expect(s.animals[h].food).toBe(1);
+    expect(s.feeding.food).toBe(3);
+  });
+
+  it('r-strategy: no cards for that animal, two newborns at the start of the next turn', () => {
+    let s = feeding(table(2), 2);
+    const r = animal(s, 'B', ['rStrategy']);
+    const a = animal(s, 'A');
+    s.animals[r].food = 1; // B's animal is fed already
+    const deck = s.deck.length;
+    s = run(s, { t: 'takeFood', by: 'A', animal: a });
+    // extinction: A draws 1+1, B draws 0+1 (the r-animal gives nothing); then B's r-animal spawns two animals
+    expect(s.turn).toBe(2);
+    expect(s.players[1].animals.length).toBe(3);
+    expect(s.players[1].hand.length).toBe(1);
+    expect(s.players[0].hand.length).toBe(2);
+    expect(s.deck.length).toBe(deck - 2 - 1 - 2);
+    expect(s.log.filter((e) => e.e === 'animalPlayed' && e.via === 'rStrategy').length).toBe(2);
+  });
+
+  it('r-strategy can be played on an opponent', () => {
+    const s = table(2);
+    animal(s, 'A');
+    const theirs = animal(s, 'B');
+    const [r] = hand(s, 'A', ['rStrategy']);
+    const targets = legalActions(s, 'A').filter((x) => x.t === 'playTrait' && x.cid === r).map((x) => (x as { target: number }).target);
+    expect(targets).toContain(theirs);
+    expect(targets.length).toBe(2);
   });
 });

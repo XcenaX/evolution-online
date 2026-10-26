@@ -1,4 +1,4 @@
-import { apply, cardCount, createGame, type GameState } from '@evo/engine';
+import { apply, cardCount, createGame, type CardSet, type GameState } from '@evo/engine';
 import { BOTS, actor, type BotKind } from './bots';
 
 /** Small seeded generator for bot decisions (kept apart from the engine RNG). */
@@ -18,9 +18,9 @@ export interface GameRun {
   error?: string;
 }
 
-export function playGame(seed: number, kinds: BotKind[], opts: { check?: boolean; maxSteps?: number } = {}): GameRun {
+export function playGame(seed: number, kinds: BotKind[], opts: { check?: boolean; maxSteps?: number; sets?: CardSet[] } = {}): GameRun {
   const players = kinds.map((k, i) => ({ id: `p${i + 1}`, name: `${k}-${i + 1}`, isBot: true }));
-  let s = createGame({ seed, players });
+  let s = createGame({ seed, players, sets: opts.sets });
   const total = cardCount(s);
   const rand = botRand(seed * 7919 + 13);
   const max = opts.maxSteps ?? 20000;

@@ -1,4 +1,4 @@
-// Original placeholder icons for the 19 base-set traits (24×24, drawn with currentColor). Not publisher art.
+// Original placeholder icons for the traits (24×24, drawn with currentColor). Not publisher art.
 import type { TraitId } from '@evo/engine';
 import type { ReactNode } from 'react';
 
@@ -23,6 +23,9 @@ export const TRAIT_COLOR: Record<TraitId, string> = {
   burrowing: '#8a6a45',
   camouflage: '#4b8f3f',
   sharpVision: '#d68a1f',
+  shy: '#8fb3a8',
+  rStrategy: '#d1739a',
+  homeothermy: '#e0662e',
 };
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -131,6 +134,29 @@ const ICONS: Record<TraitId, ReactNode> = {
       <path {...F} d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z" />
       <circle cx="12" cy="12" r="3.6" fill="#0009" />
       <circle cx="13.2" cy="10.8" r="1.1" fill="#fffc" />
+    </>
+  ),
+  // gift set
+  shy: (
+    <>
+      <path {...F} d="M8 2.5c1.6 0 2.4 3 2.4 7.5h-3C7 6 6.6 2.5 8 2.5zM16 2.5c1.4 0 1 3.5.6 7.5h-3c0-4.5.8-7.5 2.4-7.5z" />
+      <ellipse {...F} cx="12" cy="15" rx="6.5" ry="5.8" />
+      <circle cx="9.6" cy="14.2" r="1" fill="#0008" />
+      <circle cx="14.4" cy="14.2" r="1" fill="#0008" />
+    </>
+  ),
+  rStrategy: (
+    <>
+      <ellipse {...F} cx="7" cy="15.5" rx="3.6" ry="4.4" />
+      <ellipse {...F} cx="17" cy="15.5" rx="3.6" ry="4.4" />
+      <ellipse {...F} cx="12" cy="8" rx="3.6" ry="4.4" />
+    </>
+  ),
+  homeothermy: (
+    <>
+      <path {...S} d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" />
+      <circle {...F} cx="12" cy="17.6" r="2.2" />
+      <path {...S} d="M12 9v6.5M17.5 6h3M17.5 9.5h2" strokeWidth={1.6} />
     </>
   ),
 };

@@ -1,4 +1,4 @@
-import type { PairTraitId, TraitId } from './content';
+import type { CardSet, PairTraitId, TraitId } from './content';
 
 export type Pid = string;
 /** Physical card instance id. An animal's id is the cid of the card it was played from. */
@@ -28,6 +28,10 @@ export interface Animal {
   poisoned: boolean;
   /** Grazing: used during the current feeding round. */
   grazingUsed: boolean;
+  /** Shy (gift set): attacked this turn, so predators leave it alone. */
+  shyAttacked?: boolean;
+  /** Homeothermy (gift set): used during the current feeding round. */
+  homeoUsed?: boolean;
 }
 
 export interface Link {
@@ -100,6 +104,8 @@ export interface ScoreLine {
 
 export interface GameState {
   seed: number;
+  /** Card sets in the deck (absent in older saves = base only). */
+  sets?: CardSet[];
   rng: number;
   players: PlayerState[];
   /** cid -> card def id */
@@ -131,6 +137,7 @@ export type Intent =
   | { t: 'hibernate'; by: Pid; animal: Cid }
   | { t: 'piracy'; by: Pid; pirate: Cid; target: Cid }
   | { t: 'graze'; by: Pid; animal: Cid }
+  | { t: 'homeothermy'; by: Pid; animal: Cid }
   | { t: 'endTurn'; by: Pid }
   | { t: 'defend'; by: Pid; choice: 'running' | 'accept' }
   | { t: 'defend'; by: Pid; choice: 'mimicry'; redirect: Cid }
@@ -139,7 +146,8 @@ export type Intent =
 export type GameEvent =
   | { e: 'turnStart'; turn: number; first: Pid; last: boolean }
   | { e: 'phase'; phase: 'development' | 'food' | 'feeding' | 'extinction' }
-  | { e: 'animalPlayed'; by: Pid; animal: Cid }
+  /** `via: 'rStrategy'` — born from the deck at the start of the turn, not played from the hand. */
+  | { e: 'animalPlayed'; by: Pid; animal: Cid; via?: 'rStrategy' }
   | { e: 'traitPlayed'; by: Pid; trait: TraitId; animal: Cid; animal2?: Cid; cid: Cid }
   | { e: 'passed'; by: Pid }
   | { e: 'foodRolled'; dice: number[]; food: number }
