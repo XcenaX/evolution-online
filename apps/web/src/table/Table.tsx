@@ -31,6 +31,7 @@ import { TopBar } from './TopBar';
 import { TraitBook } from './TraitBook';
 import { AnimalZoom, OppChip, OppSheet, PhoneHeader } from './Phone';
 import './table.css';
+import './fly.css';
 import { SCORE_TIP, liveScore } from './score';
 
 const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -138,7 +139,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     if (sel.kind === 'none') for (const i of legal) if (i.t === 'defend' && i.choice === 'mimicry') m.set(i.redirect, [i]);
     return m;
   }, [sel, legal]);
-  const targetMode = sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || (sel.kind === 'none' && targets.size > 0);
+  const targetMode = sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'shell' || (sel.kind === 'none' && targets.size > 0);
 
   if (!view) return <div className="table-loading">Раскладываем карты…</div>;
 
@@ -172,6 +173,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       if (t.length === 1) {
         cancel();
         director.send(i);
+      } else if (sel.kind === 'attack' && t.every((x) => x.t === 'attack')) {
+        // Intellect: one target, several ways to attack it (which trait to ignore) — ask
+        select({ kind: 'intellect', predator: sel.predator, target: a.id });
       }
       return;
     }
@@ -353,7 +357,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const mainAction = <MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />;
   // a computer: what to do now (and the online move clock) in a strip at the top of my zone; target prompts and
   // the defence panel take its place there
-  const showHint = !phone && !targetMode && !(view.pending && view.pending.who === me) && view.phase !== 'gameOver';
+  const showHint = !phone && !targetMode && sel.kind !== 'intellect' && !(view.pending && view.pending.who === me) && view.phase !== 'gameOver';
   const hint = showHint ? (
     <div className={`me-hint tone-${st.tone}`} role="status" aria-live="polite">
       <span className="me-hint-text">{st.text}</span>
@@ -502,7 +506,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         <AnimalLoupe
           view={view}
           me={me}
-          except={sel.kind === 'animal' ? sel.id : sel.kind === 'attack' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'trait' ? sel.first : undefined}
+          except={sel.kind === 'animal' ? sel.id : sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'trait' ? sel.first : undefined}
         />
       )}
       <AnimatePresence>{phone && oppSheet && <OppSheet key="os" view={view} pid={oppSheet} me={me} actor={actor} item={itemOf(oppSheet)} onClose={() => setOppSheet(null)} />}</AnimatePresence>
