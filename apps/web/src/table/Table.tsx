@@ -304,7 +304,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const byWMine = (w: number) => w / (nMine + 0.5) - 12;
   // a narrow middle (side seats) would squeeze my cards under ~110 px: my plate goes on top of the row instead
   const myPlateTop = !phone && byWMine(myRowW - (short ? 160 : 176) - 16) < 110;
-  const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 52 : 0);
+  const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 62 : 0);
   const myFull = rowsOf(me) * stripMe;
   const myCard = phone
     ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }

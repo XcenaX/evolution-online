@@ -141,10 +141,18 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
     const card = el?.parentElement;
     const col = el?.closest('.hand-dock');
     if (!el || !card || !col) return;
-    const r = card.getBoundingClientRect();
-    const h = el.getBoundingClientRect().height;
-    const top = Math.max(62, Math.min(innerHeight - h - 8, r.top + Math.min(r.height, 60) / 2 - h / 3));
-    setPos({ top, right: innerWidth - col.getBoundingClientRect().left + 10 });
+    // (layout height, not the animated one; the face's pictures may still grow it: placed again then)
+    const place = () => {
+      const r = card.getBoundingClientRect();
+      const h = el.offsetHeight;
+      const top = Math.max(62, Math.min(innerHeight - h - 8, r.top + Math.min(r.height, 60) / 2 - h / 3));
+      const right = innerWidth - col.getBoundingClientRect().left + 10;
+      setPos((q) => (q && Math.abs(q.top - top) < 0.5 && q.right === right ? q : { top, right }));
+    };
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    place();
+    return () => ro.disconnect();
   }, [p.cid]);
   return (
     <motion.div
