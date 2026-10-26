@@ -243,7 +243,7 @@ describe('game', () => {
     const again = await client(s, 'Алиса', host.token);
     expect((await again.join(created.code)).ok).toBe(true);
     // the room state sent on return must already carry the restarted clock
-    const turn = await until(() => again.room?.turn, 'clock after return', 1000);
+    const turn = (await until(() => again.room?.turn, 'clock after return', 1000))!;
     expect(turn.pid).toBe(pid);
     expect(turn.deadlineAt).toBeGreaterThan(Date.now());
   });
