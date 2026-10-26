@@ -57,6 +57,23 @@ describe('lobby', () => {
     expect((await host2.call('room:start', { sets: ['gift'] })).ok).toBe(false);
   });
 
+  it('starts a «Континенты» game: 10 cards each, animals in locations', async () => {
+    const s = await boot();
+    const host = await client(s, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    await host.call('room:addBot', { kind: 'random' });
+    expect((await host.call('room:start', { sets: ['base', 'fly', 'continents'] })).ok).toBe(true);
+    const state = s.built.rooms.get(created.code)!.state!;
+    expect(cardCount(state)).toBe(84 + 42 + 42);
+    expect(state.sets).toEqual(['base', 'fly', 'continents']);
+    await until(() => host.last, 'first update');
+    // the host's legal moves place a new animal on a continent
+    const plays = host.last!.legal.filter((i) => i.t === 'playAnimal');
+    if (plays.length) expect(plays.every((i) => i.t === 'playAnimal' && (i.loc === 'laurasia' || i.loc === 'gondwana'))).toBe(true);
+    expect(host.last!.view.players.find((p) => p.id === host.pid)!.handCount + host.last!.view.players.find((p) => p.id === host.pid)!.animals.length).toBeGreaterThanOrEqual(10);
+  });
+
   it('creates a room, lets a second client join, add a bot and start', async () => {
     const s = await boot();
     const host = await client(s, 'Алиса');

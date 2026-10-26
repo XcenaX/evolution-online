@@ -38,6 +38,15 @@ export const TRAIT_COLOR: Record<TraitId, string> = {
   trematode: '#9c3f78',
   anglerfish: '#2f5d8f',
   inkCloud: '#3b3f6b',
+  // «Континенты»: placeholder colours until the table gets its own art
+  herding: '#8a7a4f',
+  migration: '#4f8fa8',
+  suckerfish: '#3f7f8f',
+  regeneration: '#5fae6f',
+  cnidocytes: '#c85fa0',
+  recombination: '#9f5fc8',
+  aedificator: '#6f9f3f',
+  neoplasm: '#8f3f4f',
 };
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;

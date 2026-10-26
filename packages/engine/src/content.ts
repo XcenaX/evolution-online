@@ -35,13 +35,27 @@ export type TraitId =
   | 'specB'
   | 'trematode'
   | 'anglerfish'
-  | 'inkCloud';
+  | 'inkCloud'
+  // «Континенты» (Continents)
+  | 'herding'
+  | 'migration'
+  | 'suckerfish'
+  | 'regeneration'
+  | 'cnidocytes'
+  | 'recombination'
+  | 'aedificator'
+  | 'neoplasm';
 
-export type PairTraitId = 'symbiosis' | 'communication' | 'cooperation' | 'trematode';
+export type PairTraitId = 'symbiosis' | 'communication' | 'cooperation' | 'trematode' | 'recombination';
 
-export type CardSet = 'base' | 'gift' | 'fly';
+export type CardSet = 'base' | 'gift' | 'fly' | 'continents';
 
-export const SETS: Record<CardSet, string> = { base: 'Базовый набор', gift: 'Подарочные карты', fly: 'Время летать' };
+export const SETS: Record<CardSet, string> = { base: 'Базовый набор', gift: 'Подарочные карты', fly: 'Время летать', continents: 'Континенты' };
+
+/** Continents: the three locations. Laurasia lies above the player's divider, Gondwana below, the Ocean to the right. */
+export type Loc = 'laurasia' | 'gondwana' | 'ocean';
+export const LOCS: Loc[] = ['laurasia', 'gondwana', 'ocean'];
+export const LOC_NAMES: Record<Loc, string> = { laurasia: 'Лавразия', gondwana: 'Гондвана', ocean: 'Океан' };
 
 export interface TraitDef {
   id: TraitId;
@@ -94,6 +108,14 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   trematode: { id: 'trematode', name: 'Трематода', en: 'Trematode', food: 1, pair: true, hostile: true, set: 'fly', text: 'Паразит на паре соседних животных другого игрока: +1 к потребности каждого. Не сбрасывается.' },
   anglerfish: { id: 'anglerfish', name: 'Удильщик', en: 'Anglerfish', food: 0, animalOnly: true, set: 'fly', text: 'Только животное. Когда нападают на ваше животное без свойств — вскройте и атакуйте хищника.' },
   inkCloud: { id: 'inkCloud', name: 'Чернильное облако', en: 'Ink cloud', food: 0, set: 'fly', text: 'Раз за ход при атаке уходит от хищника. Хищник может напасть снова в следующий свой ход.' },
+  herding: { id: 'herding', name: 'Стадность', en: 'Herding', food: 0, set: 'continents', text: 'Не атакуется, пока стадных в этой локации не меньше, чем хищников (считая всех игроков).' },
+  migration: { id: 'migration', name: 'Миграция', en: 'Migration', food: 0, set: 'continents', text: 'Раз за ход в свою фазу питания переходит в другую локацию. В этот ход игрок не ест и не использует другие свойства.' },
+  suckerfish: { id: 'suckerfish', name: 'Прилипала', en: 'Suckerfish', food: 0, set: 'continents', text: 'Может переместиться вместе с животным, которое мигрирует из той же локации.' },
+  regeneration: { id: 'regeneration', name: 'Регенерация', en: 'Regeneration', food: 0, set: 'continents', text: 'Ещё максимум одно свойство, не повышающее потребность. Съели — свойства остаются, в вымирание на них кладут новое животное.' },
+  cnidocytes: { id: 'cnidocytes', name: 'Стрекательные клетки', en: 'Cnidocytes', food: 0, set: 'continents', text: 'Напавший хищник парализован: до начала следующего хода все его свойства не действуют.' },
+  recombination: { id: 'recombination', name: 'Рекомбинация', en: 'Recombination', food: 0, pair: true, set: 'continents', text: 'Раз за ход в свою фазу питания животные пары меняются одним непарным свойством.' },
+  aedificator: { id: 'aedificator', name: 'Эдификатор', en: 'Aedificator', food: 0, set: 'continents', text: 'В начале фазы питания добавляет 2 красные фишки в кормовую базу своей локации.' },
+  neoplasm: { id: 'neoplasm', name: 'Неоплазия', en: 'Neoplasm', food: 0, hostile: true, set: 'continents', text: 'Играется на чужое животное под его свойства. Каждую фазу кормовой базы выключает свойство над собой; выключать нечего — животное гибнет.' },
 };
 
 /** A physical card: one or two trait sides. */
@@ -158,7 +180,29 @@ export const DECK_FLY: [number, CardDef][] = [
   [2, card('trematode', 'fatTissue')],
 ];
 
-export const DECKS: Record<CardSet, [number, CardDef][]> = { base: DECK_BASE, gift: DECK_GIFT, fly: DECK_FLY };
+/** «Континенты», 42 cards (composition from the comments of ivan-work/evolution-web Deck_ContinentsShort; check against the box). */
+export const DECK_CONTINENTS: [number, CardDef][] = [
+  [2, card('herding', 'swimming')],
+  [4, card('herding', 'cooperation')],
+  [2, card('herding', 'carnivorous')],
+  [4, card('migration', 'carnivorous')],
+  [4, card('migration', 'swimming')],
+  [2, card('suckerfish', 'swimming')],
+  [2, card('suckerfish', 'cooperation')],
+  [2, card('regeneration', 'cooperation')],
+  [2, card('regeneration', 'swimming')],
+  [2, card('regeneration', 'carnivorous')],
+  [2, card('cnidocytes', 'swimming')],
+  [2, card('cnidocytes', 'communication')],
+  [2, card('recombination', 'carnivorous')],
+  [2, card('recombination', 'swimming')],
+  [2, card('aedificator', 'carnivorous')],
+  [2, card('aedificator', 'swimming')],
+  [2, card('neoplasm', 'swimming')],
+  [2, card('neoplasm', 'communication')],
+];
+
+export const DECKS: Record<CardSet, [number, CardDef][]> = { base: DECK_BASE, gift: DECK_GIFT, fly: DECK_FLY, continents: DECK_CONTINENTS };
 
 export const deckFor = (sets: CardSet[]): [number, CardDef][] => sets.flatMap((s) => DECKS[s]);
 

@@ -1,26 +1,47 @@
 // Read-only rule queries over the game state.
-import { CARD_DEFS, TRAITS, type TraitId } from './content';
-import type { Animal, Attack, Cid, Decision, GameState, Link, PlayerState } from './types';
+import { CARD_DEFS, TRAITS, type Loc, type TraitId } from './content';
+import type { Animal, Attack, Cid, Decision, GameState, Link, PlayerState, TraitOnAnimal } from './types';
 
-export const has = (a: Animal, t: TraitId): boolean => a.traits.some((x) => x.trait === t);
+/** Neoplasm switches off the traits lying under it (Continents). */
+const offByNeoplasm = (a: Animal, i: number): boolean => {
+  const n = a.traits.findIndex((x) => x.trait === 'neoplasm');
+  return n >= 0 && i < n;
+};
+
+/** Trait cards that work now: not under a Neoplasm, and none at all while the animal is paralysed (Cnidocytes). */
+export const activeTraits = (a: Animal): TraitOnAnimal[] => (a.paralysed ? [] : a.traits.filter((_, i) => !offByNeoplasm(a, i)));
+
+/** The trait works on the animal (its card lies on it and is not switched off). */
+export const has = (a: Animal, t: TraitId): boolean => activeTraits(a).some((x) => x.trait === t);
+
+/** A card with this trait lies on the animal, working or not (for the «no two identical traits» rules). */
+export const hasCard = (a: Animal, t: TraitId): boolean => a.traits.some((x) => x.trait === t);
+
+/** This trait card is switched off by a Neoplasm lying above it. */
+export const isOff = (a: Animal, cid: Cid): boolean => offByNeoplasm(a, a.traits.findIndex((x) => x.cid === cid));
 
 /** The attack the pending decision is about (a defence), if any. */
 export const pendingAttack = (s: { pending: Decision | null }): Attack | null => (s.pending?.kind === 'defense' ? s.pending.attack : null);
 
 export function need(a: Animal): number {
+  // a paralysed animal keeps only the base need (Cnidocytes)
+  if (a.paralysed) return 1;
   // Trematodes lie between two animals, not on them: their +1 is kept on each animal of the pair
   let n = 1 + (a.pairNeed ?? 0);
-  for (const t of a.traits) n += TRAITS[t.trait].food;
+  for (const t of activeTraits(a)) n += TRAITS[t.trait].food;
   return n;
 }
 
 /** Fed by red/blue tokens (or hibernating). Yellow fat tokens do not count. */
 export const isFed = (a: Animal): boolean => a.hibernating || a.food >= need(a);
 
-export const emptyFat = (a: Animal): number => a.traits.filter((t) => t.trait === 'fatTissue' && !t.fat).length;
-export const filledFat = (a: Animal): number => a.traits.filter((t) => t.trait === 'fatTissue' && t.fat).length;
+export const emptyFat = (a: Animal): number => activeTraits(a).filter((t) => t.trait === 'fatTissue' && !t.fat).length;
+export const filledFat = (a: Animal): number => activeTraits(a).filter((t) => t.trait === 'fatTissue' && t.fat).length;
 
 export const linksOf = (s: GameState, id: Cid): Link[] => s.links.filter((l) => l.a === id || l.b === id);
+
+/** A pair card works only while neither of its animals is paralysed. */
+export const linkActive = (s: GameState, l: Link): boolean => !s.animals[l.a]?.paralysed && !s.animals[l.b]?.paralysed;
 export const other = (l: Link, id: Cid): Cid => (l.a === id ? l.b : l.a);
 
 export const player = (s: GameState, pid: string): PlayerState => {
@@ -38,7 +59,7 @@ export const cardTraits = (s: GameState, cid: Cid) => CARD_DEFS[s.cards[cid]].tr
 
 /** Symbionts that must be fed before this animal may eat. */
 const symbiontsOf = (s: GameState, id: Cid): Animal[] =>
-  s.links.filter((l) => l.trait === 'symbiosis' && l.b === id).map((l) => s.animals[l.a]);
+  s.links.filter((l) => l.trait === 'symbiosis' && l.b === id && linkActive(s, l)).map((l) => s.animals[l.a]);
 
 export function canReceiveFood(s: GameState, a: Animal): boolean {
   if (a.hibernating || a.shelled) return false;
@@ -49,8 +70,20 @@ export function canReceiveFood(s: GameState, a: Animal): boolean {
 /** The game is played with the «Время летать» cards. */
 export const flyGame = (s: GameState): boolean => (s.sets ?? []).includes('fly');
 
-/** Hook for the Continents expansion: animals in different locations never meet (one location for now). */
-export const sameLocation = (_s: GameState, _a: Animal, _b: Animal): boolean => true;
+/** The game is played with the «Континенты» cards: animals live in locations. */
+export const continentsGame = (s: GameState): boolean => (s.sets ?? []).includes('continents');
+
+/** Animals in different locations never meet (without the Continents every animal has no location). */
+export const sameLocation = (_s: GameState, a: Animal, b: Animal): boolean => a.loc === b.loc;
+
+/** Swims: has Swimming, or lives in the Ocean (every Ocean animal swims by nature). */
+export const swims = (a: Animal): boolean => has(a, 'swimming') || a.loc === 'ocean';
+
+/** A player's row in a location (the whole row without the Continents): neighbours are adjacent in it. */
+export const rowOf = (s: GameState, pid: string, loc: Loc | undefined): Cid[] => player(s, pid).animals.filter((id) => s.animals[id].loc === loc);
+
+/** Food tokens in the bank of a location (the only bank without the Continents). */
+export const foodAt = (s: GameState, loc: Loc | undefined): number => (s.feeding.banks && loc ? s.feeding.banks[loc] : s.feeding.food);
 
 export interface AttackOpts {
   /** Ambush: Burrowing and Shell do not help. */
@@ -62,14 +95,19 @@ export interface AttackOpts {
 export function blockers(s: GameState, pred: Animal, target: Animal, o: AttackOpts = {}): TraitId[] | null {
   if (pred.id === target.id || !has(pred, 'carnivorous') || !sameLocation(s, pred, target)) return null;
   // a swimming predator hunts only swimmers: its own limit, no target trait to ignore
-  if (has(pred, 'swimming') && !has(target, 'swimming')) return null;
+  if (swims(pred) && !swims(target)) return null;
   const out: TraitId[] = [];
   if (has(target, 'big') && !has(pred, 'big')) out.push('big');
-  if (has(target, 'swimming') && !has(pred, 'swimming')) out.push('swimming');
+  if (swims(target) && !swims(pred)) out.push('swimming');
   if (has(target, 'camouflage') && !has(pred, 'sharpVision')) out.push('camouflage');
   if (has(target, 'burrowing') && isFed(target) && !o.ambush) out.push('burrowing');
   if (has(target, 'shy') && target.shyAttacked) out.push('shy');
-  if (s.links.some((l) => l.trait === 'symbiosis' && l.b === target.id)) out.push('symbiosis');
+  if (s.links.some((l) => l.trait === 'symbiosis' && l.b === target.id && linkActive(s, l))) out.push('symbiosis');
+  // Herding: safe while the herd here is at least as big as the number of predators here (everybody's)
+  if (has(target, 'herding')) {
+    const here = Object.values(s.animals).filter((x) => x.loc === target.loc);
+    if (here.filter((x) => has(x, 'herding')).length >= here.filter((x) => has(x, 'carnivorous')).length) out.push('herding');
+  }
   // Flight: only a predator with fewer trait cards (pair cards and parasites count on both sides)
   if (has(target, 'flight') && traitCount(s, pred) >= traitCount(s, target)) out.push('flight');
   // hiding in its shell till the end of the turn
@@ -91,6 +129,7 @@ export function reactiveTraits(target: Animal, o: AttackOpts = {}): TraitId[] {
   if (has(target, 'inkCloud') && !target.inkUsed) out.push('inkCloud');
   if (has(target, 'shell') && !o.ambush) out.push('shell');
   if (has(target, 'poisonous')) out.push('poisonous');
+  if (has(target, 'cnidocytes')) out.push('cnidocytes');
   return out;
 }
 

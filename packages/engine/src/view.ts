@@ -19,6 +19,7 @@ export function viewFor(s: GameState, me: Pid | null, opts: { log?: boolean } = 
   }
   for (const l of s.links) show(l.cid);
   for (const cid of s.shells ?? []) show(cid);
+  for (const r of s.remnants ?? []) for (const t of r.traits) show(t.cid);
   const players = s.players.map((p) => {
     const mine = p.id === me;
     if (mine) {
@@ -32,5 +33,7 @@ export function viewFor(s: GameState, me: Pid | null, opts: { log?: boolean } = 
   const out = { ...structuredClone(rest), log: opts.log === false ? [] : [...log], me, deckCount: deck.length, cards: visible, players };
   // only the defender may know which of their face-down animals are Anglerfish
   if (out.pending?.kind === 'defense' && out.pending.who !== me) out.pending.options = out.pending.options.filter((o) => o.t !== 'angler');
+  // which cards are in a hand is nobody else's business (Regeneration picks one of them)
+  if (out.pending?.kind === 'regenerate' && out.pending.who !== me) out.pending.options = [];
   return out;
 }
