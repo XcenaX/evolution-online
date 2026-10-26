@@ -1,26 +1,29 @@
-// Food tokens and dice: small inline SVGs.
+// Food tokens (the cubes of the box: red from the food bank, blue extra, yellow fat) and dice: small inline SVGs.
 
 export type TokenColor = 'red' | 'blue' | 'yellow';
+// [top, front, side]
 const TOKEN: Record<TokenColor, [string, string, string]> = {
-  red: ['#ff8a70', '#d23a22', '#7d1a0c'],
-  blue: ['#8cc4ff', '#2f6fd6', '#16336e'],
-  yellow: ['#fff3a0', '#f0c419', '#8a6a06'],
+  red: ['#ff7a52', '#e8401e', '#a5260f'],
+  blue: ['#7cc4ff', '#1f8fe0', '#125c9c'],
+  yellow: ['#fff58a', '#f6d31c', '#b8960a'],
 };
 
+/** A food cube; `empty` — the dashed square of a needed, not yet eaten token. */
 export function Token({ color, size = 14, empty = false }: { color: TokenColor; size?: number; empty?: boolean }) {
-  const [hi, mid, lo] = TOKEN[color];
+  const [top, front, side] = TOKEN[color];
   if (empty)
     return (
       <svg className="token empty" width={size} height={size} viewBox="0 0 20 20" aria-hidden>
-        <circle cx="10" cy="10" r="8" fill="#0003" stroke="#ffffff55" strokeWidth="1.6" strokeDasharray="3 2" />
+        <rect x="2" y="4" width="14" height="14" rx="1.5" fill="#0b5a2a14" stroke="#0b5a2a" strokeOpacity="0.55" strokeWidth="1.5" strokeDasharray="3 2" />
       </svg>
     );
   return (
     <svg className={`token ${color}`} width={size} height={size} viewBox="0 0 20 20" aria-hidden>
-      <circle cx="10" cy="10.8" r="8.6" fill={lo} />
-      <circle cx="10" cy="9.6" r="8.4" fill={mid} />
-      <circle cx="10" cy="9.6" r="5.6" fill="none" stroke={hi} strokeOpacity="0.55" strokeWidth="1.2" />
-      <ellipse cx="7.4" cy="6.6" rx="2.6" ry="1.6" fill="#fff" opacity="0.55" />
+      <path d="M1.5 5.5 5.5 1.5H19l-4 4z" fill={top} />
+      <path d="M15 5.5 19 1.5V15l-4 4z" fill={side} />
+      <rect x="1.5" y="5.5" width="13.5" height="13.5" fill={front} />
+      <path d="M1.5 5.5 5.5 1.5H19V15l-4 4H1.5z" fill="none" stroke="#0006" strokeWidth="0.8" strokeLinejoin="round" />
+      <path d="M3 7.5h6" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }

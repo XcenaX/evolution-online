@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { TRAITS, type PlayerView } from '@evo/engine';
-import { AnimalArt } from '../art/animals';
-import { TRAIT_COLOR, TraitIcon } from '../art/traits';
+import type { PlayerView } from '@evo/engine';
+import { LIZARD } from '../art/print';
+import { TraitLine } from './Cards';
 import { useDirector } from '../director/director';
 import { attackLine, foodLine, stateLines } from './animalInfo';
 import { Avatar, seatStatus, type QueueItem } from './players';
@@ -129,7 +129,7 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
         return (
           <div key={id} className="sx-animal">
             <div className="sx-animal-art">
-              <AnimalArt cid={id} className="a-svg" />
+              <img className="a-liz" src={LIZARD} alt="" draggable={false} />
               <span className="a-num">{(labels[id] ?? '').split(' · ').pop()}</span>
             </div>
             <div className="sx-animal-body">
@@ -138,22 +138,13 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
                 <span>{foodLine(a)}</span>
               </div>
               <div className="sx-animal-state">{stateLines(a).join(' · ')}</div>
+              {[...a.traits].reverse().map((t) => (
+                <TraitLine key={t.cid} trait={t.trait} note={t.trait === 'fatTissue' ? (t.fat ? 'жир запасён' : 'жира нет') : undefined} />
+              ))}
               {links.map((l) => {
                 const partner = l.a === id ? l.b : l.a;
-                return (
-                  <div key={`l${l.id}`} className="sx-trait" style={{ ['--tc' as string]: TRAIT_COLOR[l.trait] }}>
-                    <TraitIcon trait={l.trait} size={16} />
-                    <b>{TRAITS[l.trait].name}</b> <i>⇄ {labels[partner] ?? ''}</i> — {TRAITS[l.trait].text}
-                  </div>
-                );
+                return <TraitLine key={`l${l.id}`} trait={l.trait} note={`⇄ ${labels[partner] ?? ''}`} />;
               })}
-              {a.traits.map((t) => (
-                <div key={t.cid} className="sx-trait" style={{ ['--tc' as string]: TRAIT_COLOR[t.trait] }}>
-                  <TraitIcon trait={t.trait} size={16} />
-                  <b>{TRAITS[t.trait].name}</b>
-                  {TRAITS[t.trait].food > 0 && <em> +{TRAITS[t.trait].food}</em>} — {TRAITS[t.trait].text}
-                </div>
-              ))}
               {a.traits.length + links.length === 0 && <div className="sx-trait none">Без свойств</div>}
               <div className="sx-attack">{attackLine(a, view)}</div>
             </div>

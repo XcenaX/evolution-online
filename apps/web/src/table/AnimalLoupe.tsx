@@ -2,10 +2,10 @@
 // food and fat, its states and, in plain words, who may attack it. Shown on hover (long press on touch).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CARD_DEFS, TRAITS, type PlayerView } from '@evo/engine';
-import { TRAIT_COLOR, TraitIcon } from '../art/traits';
 import { useDirector } from '../director/director';
 import { attackLine, defenceLine, foodLine, stateLines } from './animalInfo';
 import { AnimalCard } from './AnimalCard';
+import { TraitLine } from './Cards';
 import { colorOf } from './layout';
 import { loupe, useLoupe } from './loupeStore';
 
@@ -136,37 +136,13 @@ export function AnimalLoupe({ view, me, except }: { view: PlayerView; me: string
         </div>
         <div className="aloupe-traits">
           {a.traits.length + links.length === 0 && <div className="aloupe-none">Свойств нет — просто зверь. Ест 1 еду.</div>}
+          {[...a.traits].reverse().map((t) => (
+            <TraitLine key={t.cid} trait={t.trait} note={t.trait === 'fatTissue' ? (t.fat ? 'жир запасён' : 'жира нет') : undefined} />
+          ))}
           {links.map((l) => {
-            const d = TRAITS[l.trait];
             const partner = l.a === a.id ? l.b : l.a;
             const role = l.trait === 'symbiosis' ? (l.a === a.id ? ' (симбионт)' : ' (под защитой)') : '';
-            return (
-              <div key={`l${l.id}`} className="aloupe-trait" style={{ ['--tc' as string]: TRAIT_COLOR[l.trait] }}>
-                <TraitIcon trait={l.trait} size={20} />
-                <div>
-                  <b>{d.name}</b>
-                  <span className="aloupe-tag">
-                    ⇄ в паре с {labels[partner] ?? 'животным'}
-                    {role}
-                  </span>
-                  <p>{d.text}</p>
-                </div>
-              </div>
-            );
-          })}
-          {a.traits.map((t) => {
-            const d = TRAITS[t.trait];
-            return (
-              <div key={t.cid} className="aloupe-trait" style={{ ['--tc' as string]: TRAIT_COLOR[t.trait] }}>
-                <TraitIcon trait={t.trait} size={20} />
-                <div>
-                  <b>{d.name}</b>
-                  {d.food > 0 && <span className="aloupe-food-tag">+{d.food} еды</span>}
-                  {t.trait === 'fatTissue' && <span className="aloupe-tag">{t.fat ? 'жир запасён' : 'жира нет'}</span>}
-                  <p>{d.text}</p>
-                </div>
-              </div>
-            );
+            return <TraitLine key={`l${l.id}`} trait={l.trait} note={`⇄ в паре с ${labels[partner] ?? 'животным'}${role}`} />;
           })}
         </div>
         <div className="aloupe-attack">{attackLine(a, view)}</div>

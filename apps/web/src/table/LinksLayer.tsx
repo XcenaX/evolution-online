@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { PlayerView } from '@evo/engine';
 import { TRAIT_COLOR } from '../art/traits';
 import { ArrowPath } from '../director/FxLayer';
-import { at, rectOf } from '../director/dom';
+import { at, elOf, rectOf } from '../director/dom';
 
 interface Arc {
   key: string;
@@ -14,6 +14,34 @@ interface Arc {
 }
 
 const stripOf = (animal: number, link: number) => `[data-animal="${animal}"] [data-link="${link}"]`;
+
+/**
+ * Two linked animals side by side in a row: like the pair card lying between two animals in the box, the left
+ * header stretches from the middle of one card to the middle of the other and the right one steps aside (CSS on
+ * `data-bridge`). Returns whether the link is bridged (then it needs no connector).
+ */
+function bridge(a: number, b: number, link: number): boolean {
+  const sa = elOf(stripOf(a, link));
+  const sb = elOf(stripOf(b, link));
+  const ca = elOf(`${at.animal(a)} .a-art`);
+  const cb = elOf(`${at.animal(b)} .a-art`);
+  if (!sa || !sb || !ca || !cb) return false;
+  const ra = ca.getBoundingClientRect();
+  const rb = cb.getBoundingClientRect();
+  const [from, to, r1, r2] = ra.left <= rb.left ? [sa, sb, ra, rb] : [sb, sa, rb, ra];
+  const gap = r2.left - r1.right;
+  const animal = from.closest<HTMLElement>('[data-animal]');
+  // the board may be scaled (CSS zoom): px set in style are unscaled
+  const z = animal ? r1.width / (parseFloat(getComputedStyle(animal).width) || r1.width) : 1;
+  const ok = gap >= 0 && gap < 48 * z && Math.abs(r1.bottom - r2.bottom) < 7 && Math.abs(r1.width - r2.width) < 2 && Math.abs(sa.getBoundingClientRect().top - sb.getBoundingClientRect().top) < 7;
+  for (const [el, role] of [[from, 'from'], [to, 'to']] as const) {
+    if (ok) {
+      if (el.dataset.bridge !== role) el.dataset.bridge = role;
+    } else if (el.dataset.bridge) delete el.dataset.bridge;
+  }
+  if (ok) from.style.setProperty('--bridge-gap', `${Math.round(gap / z)}px`);
+  return ok;
+}
 
 export function PairLinks({ view }: { view: PlayerView }) {
   const [arcs, setArcs] = useState<Arc[]>([]);
@@ -26,6 +54,7 @@ export function PairLinks({ view }: { view: PlayerView }) {
         const ra = rectOf(stripOf(l.a, l.id));
         const rb = rectOf(stripOf(l.b, l.id));
         if (!ra || !rb) continue;
+        if (bridge(l.a, l.b, l.id)) continue;
         const [r1, r2] = ra.left <= rb.left ? [ra, rb] : [rb, ra];
         const y1 = r1.top + r1.height / 2;
         const y2 = r2.top + r2.height / 2;

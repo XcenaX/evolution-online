@@ -2,8 +2,8 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import type { BotKind } from '@evo/bots';
-import { AnimalArt } from '../art/animals';
-import { TraitIcon } from '../art/traits';
+import { LizardBack, TraitPic } from '../art/print';
+
 import type { TraitId } from '@evo/engine';
 import './menu.css';
 
@@ -42,7 +42,7 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
       <div className="menu-parade" aria-hidden>
         {[1, 2, 3, 4, 6].map((cid, i) => (
           <motion.div key={cid} className="menu-animal" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 + i * 0.08 }}>
-            <AnimalArt cid={cid} className="a-svg" />
+            <LizardBack />
           </motion.div>
         ))}
       </div>
@@ -52,7 +52,7 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
       <p className="menu-sub">Выводи виды, раздавай свойства, корми — и переживи соперников.</p>
       <div className="menu-icons" aria-hidden>
         {PARADE.map((t) => (
-          <TraitIcon key={t} trait={t} size={22} />
+          <TraitPic key={t} trait={t} />
         ))}
       </div>
 

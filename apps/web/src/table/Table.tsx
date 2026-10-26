@@ -7,7 +7,7 @@ import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
-import { AnimalCard, type TargetState } from './AnimalCard';
+import { AnimalCard, stackRows, type TargetState } from './AnimalCard';
 import { AnimalLoupe } from './AnimalLoupe';
 import { Candles } from './Candles';
 import { CardPreview } from './CardPreview';
@@ -188,15 +188,15 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // the centre in one row below 960 px of height
   const cc = !phone && vp.h < 960;
   const dockH = handN === 0 ? 40 : tucked ? 60 : Math.round(cardW * 1.38) + (phone ? 12 : short ? 28 : 34);
-  const stripTop = short ? 23 : 25;
-  const stripMe = short ? 25 : 28;
+  // trait headers above the animals (CSS --sh: md 28 / lg 32, short tables 26 / 29)
+  const stripTop = short ? 26 : 28;
+  const stripMe = short ? 29 : 32;
   const sideW = sides.left.length + sides.right.length ? Math.round(clamp(230, boardW * 0.2, 330)) : 0;
   const midW = boardW - sideW * (sides.left.length && sides.right.length ? 2 : sides.left.length || sides.right.length ? 1 : 0);
   const plateW = 150;
   const animalsOf = (pid: string) => Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
-  // strips under an animal: its traits and pair links
-  const rowsOf = (pid: string) =>
-    Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => (view.animals[id]?.traits.length ?? 0) + view.links.filter((l) => l.a === id || l.b === id).length));
+  // header rows above an animal: its traits and pair lanes
+  const rowsOf = (pid: string) => Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => stackRows(view, id)));
   // the room inside the board: measured once laid out, estimated before
   const avail = meas.avail || vp.h - 54 - dockH - (short ? 16 : 28) - (short ? 12 : 22);
   const centreH = cc ? 70 : 112;
