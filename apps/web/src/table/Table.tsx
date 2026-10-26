@@ -314,7 +314,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                     view={view}
                     label={labels[id] ?? ''}
                     size="lg"
-                    short={phone}
+                    short={phone || awMe < 150}
                     mine
                     target={targetOf(a)}
                     pickLabel={pickLabel}

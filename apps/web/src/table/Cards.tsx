@@ -34,7 +34,7 @@ export function CardFace({ def, compact = false, w }: { def: string; compact?: b
   // small cards (a shrunk hand) show the names only
   const text = !compact && (!w || w >= 90);
   return (
-    <div className={`card-face ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''} ${w && w >= 180 ? 'big' : ''}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
+    <div className={`card-face ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''} ${w && w >= 180 ? 'big' : w && w >= 124 ? 'md' : ''}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
       <TraitHalf trait={d.traits[0]} text={text} />
       {d.traits[1] && <TraitHalf trait={d.traits[1]} text={text} />}
     </div>

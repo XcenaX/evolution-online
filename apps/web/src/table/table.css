@@ -440,14 +440,17 @@
   font-size: clamp(10.5px, calc(var(--cw) * 0.068), 17px); line-height: 1.2; color: #3a2614;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 9; overflow: hidden;
 }
-.card-face.two .half-text { -webkit-line-clamp: 4; }
+.card-face.two .half-text { -webkit-line-clamp: 3; }
 .half-tag { color: #7a3a8a; font-weight: 700; }
 /* a one-trait card: the trait in the middle, like a real card */
 .card-face.one .half { align-items: center; text-align: center; justify-content: center; gap: calc(var(--cw) * 0.05); padding: calc(var(--cw) * 0.06) calc(var(--cw) * 0.07); }
 .card-face.one .half-head { flex-direction: column; gap: calc(var(--cw) * 0.03); }
 .card-face.one .half-icon { width: calc(var(--cw) * 0.34); height: calc(var(--cw) * 0.34); box-shadow: inset 0 0 0 3px var(--tc), 0 2px 6px rgba(0, 0, 0, 0.25); }
 .card-face.one .half-name { flex: none; font-size: clamp(13px, calc(var(--cw) * 0.125), 30px); }
-.card-face.one .half-text { font-size: clamp(11px, calc(var(--cw) * 0.085), 21px); -webkit-line-clamp: 7; }
+.card-face.one .half-text { font-size: clamp(11px, calc(var(--cw) * 0.085), 21px); -webkit-line-clamp: 4; }
+.card-face.one.md .half-text { -webkit-line-clamp: 6; }
+.card-face.two.md .half-text { -webkit-line-clamp: 4; }
+.card-face.one.big .half-text { -webkit-line-clamp: 8; }
 .card-face.two .half-text { font-size: clamp(10.5px, calc(var(--cw) * 0.07), 17px); }
 .card-face.two.big .half-text { -webkit-line-clamp: 7; }
 .card-face.compact .half { justify-content: center; padding: 2px 3px; }
