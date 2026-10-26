@@ -8,6 +8,7 @@ import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { CardPreview } from './CardPreview';
+import { NoticeToast, useSourceStatus } from './Clock';
 import { Center } from './Center';
 import { Chronicle } from './Chronicle';
 import { DecisionPanel } from './DecisionPanel';
@@ -39,6 +40,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const logPref = useSel((s) => s.logOpen);
   const vp = useViewport();
   const [resultHidden, setResultHidden] = useState(false);
+  const { status, clock } = useSourceStatus(source);
   const boardRef = useRef<HTMLElement>(null);
   // when the table does not fit, keep my animals in sight (opponents scroll away first)
   useLayoutEffect(() => {
@@ -198,7 +200,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         )}
       </div>
       <div className="dock">
-        <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} onShowResult={() => setResultHidden(false)} />
+        <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} onShowResult={() => setResultHidden(false)} />
         <Hand view={view} me={me} playable={playable} selected={selectedCard} cardW={cardW} onCard={onCard} />
       </div>
       <LinksLayer view={view} />
@@ -206,6 +208,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       <AnimatePresence>{sel.kind === 'card' && myTurn && <CardPreview key="pv" cid={sel.cid} view={view} legal={legal} />}</AnimatePresence>
       {sel.kind === 'animal' && myTurn && <ActionPopover id={sel.id} actions={myActions} />}
       {error && <div className="toast">{error}</div>}
+      {status && status.conn !== 'online' && <div className="conn-lost">Нет связи — переподключаемся…</div>}
+      <NoticeToast notice={status?.notice ?? null} />
       {view.result && idle && !resultHidden && <GameOver view={view} onClose={() => setResultHidden(true)} onRestart={onRestart} onExit={onExit} />}
       <Tip />
     </div>

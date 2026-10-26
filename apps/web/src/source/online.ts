@@ -1,7 +1,7 @@
 // Online game: the server runs the engine; this source only relays intents and the per-player updates.
 import type { Intent } from '@evo/engine';
 import type { OnlineSession } from '../online/session';
-import type { GameSource } from './types';
+import type { GameSource, SourceStatus } from './types';
 
 /**
  * A `GameSource` over an open `OnlineSession` (the lobby creates the session and hands the source to the table).
@@ -12,8 +12,25 @@ export function onlineSource(session: OnlineSession): GameSource {
     mode: 'online',
     me: session.you ?? '',
     onUpdate: (cb) => session.subscribeGame(cb),
-    send: (intent: Intent) => session.sendIntent(intent),
+    send: async (intent: Intent) => {
+      const r = await session.sendIntent(intent);
+      if (!r.ok) throw r.message;
+    },
     idle() {},
     close: () => session.close(),
+    onStatus(cb) {
+      let notice: SourceStatus['notice'] = null;
+      const emit = () => cb({ conn: session.conn, turn: session.room?.turn ?? null, notice });
+      const offs = [
+        session.onRoom(emit),
+        session.onConn(emit),
+        session.onNotice((n) => {
+          notice = n;
+          emit();
+        }),
+      ];
+      emit();
+      return () => offs.forEach((off) => off());
+    },
   };
 }

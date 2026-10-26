@@ -355,6 +355,25 @@
   position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 95;
   padding: 8px 18px; border-radius: 12px; background: #7a1f12; border: 1px solid #ff8a6a; box-shadow: var(--shadow);
 }
+/* online: room notices, lost connection, the move clock */
+.notice-toast, .conn-lost {
+  position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 94; max-width: calc(100vw - 24px);
+  padding: 7px 16px; border-radius: 12px; font-size: 14px; text-align: center;
+  background: rgba(16, 30, 18, 0.95); border: 1px solid #f3df9e88; box-shadow: var(--shadow);
+  animation: notice-in 0.25s ease-out;
+}
+.conn-lost { top: 96px; background: #5a1a10; border-color: #ff8a6a; }
+@keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+.clock { display: flex; align-items: center; gap: 6px; flex: 0 1 150px; min-width: 96px; font-size: 13px; color: var(--text-dim); }
+.clock.mine { color: var(--text); }
+.clock-bar { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.clock-fill { display: block; height: 100%; background: linear-gradient(90deg, #6fcf5a, #ffd23a); transition: width 0.25s linear; }
+.clock.warn .clock-fill { background: linear-gradient(90deg, #ffd23a, #ff9a3a); }
+.clock.crit .clock-fill { background: linear-gradient(90deg, #ff9a3a, #ff4a3a); }
+.clock.crit.mine .clock-label { color: #ff9a8a; font-weight: 700; }
+.clock-label { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.bp-phone .clock { flex-basis: 96px; min-width: 76px; font-size: 12px; }
+.bp-phone .clock-ico { display: none; }
 
 /* ---------- tooltip ---------- */
 .tip {
