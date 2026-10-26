@@ -63,15 +63,18 @@ export function QueueBar({ view, me }: { view: PlayerView; me: string }) {
   );
 }
 
-/** `inline`: short windows put the queue into the same row (it wraps under only when the row is full). */
-export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; inline?: boolean; action?: ReactNode }) {
+/**
+ * `inline`: the queue goes into the same row (it wraps under only when the row is full); `column`: everything
+ * stacks up in the left column of the table.
+ */
+export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; inline?: boolean; column?: boolean; action?: ReactNode }) {
   const { view, phase } = props;
   const food = view.feeding.food;
   const feedingLike = phase === 'feeding' || phase === 'food' || phase === 'extinction';
   const shown = Math.min(food, 24);
   const mine = view.players.find((p) => p.id === props.me);
   return (
-    <div className={`center ${props.compact ? 'compact' : ''}`} data-center>
+    <div className={`center ${props.compact ? 'compact' : ''} ${props.column ? 'col' : ''}`} data-center>
       <div className="center-row">
         <div className="center-head">
           <div className="center-title">{PHASE_TITLE[phase]}</div>

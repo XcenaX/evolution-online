@@ -89,8 +89,11 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         // the top row spans the board; the side seats (5+ players) sit under it, beside the centre and my zone
         const top = h('.top-row');
         const centre = (inner.querySelector(':scope > .center-cell > .center')?.getBoundingClientRect().height ?? 0) / z;
-        const upper = top + (top ? gap : 0) + centre;
-        const natural = Math.max(upper + gap + h('.my-zone'), top + (top ? gap : 0) + Math.max(h('.side.left'), h('.side.right'))) + pad;
+        // in the left-column layout the centre stands beside my zone, not above it
+        const lc = inner.classList.contains('lc');
+        const upper = top + (top ? gap : 0) + (lc ? 0 : centre);
+        const below = Math.max(h('.side.left'), h('.side.right'), lc ? h('.center-cell') : 0);
+        const natural = Math.max(upper + gap + h('.my-zone'), top + (top ? gap : 0) + below) + pad;
         next = Math.max(0.75, Math.min(1, el.clientHeight / natural));
         const avail = el.clientHeight - pad;
         setMeas((m) => (Math.abs(m.avail - avail) > 2 || Math.abs(m.upper - upper) > 2 || Math.abs(m.centre - centre) > 2 ? { avail, upper, centre } : m));
@@ -188,6 +191,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const short = !phone && vp.h < 820;
   // the centre is one strip on a computer (it wraps under only when the board is narrow)
   const cc = !phone;
+  // with no seats on the left, the centre and my plate stand in a column on the left of the table, so the middle
+  // and the bottom are all for my animals and their stacks
+  const leftCol = !phone && sides.left.length === 0;
+  const lcW = leftCol ? Math.round(clamp(200, boardW * 0.16, 236)) : 0;
   const dockH = !phone ? 0 : handN === 0 ? 40 : Math.round(cardW * 1.38) + 12;
   // trait headers above the animals (CSS --sh: lg 32 / md 28 / sm 25, short tables 29 / 26 / 24)
   const stripMe = short ? 29 : 32;
@@ -200,7 +207,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const rowsOf = (pid: string) => playerRows(view, pid);
   // the room inside the board: measured once laid out, estimated before
   const avail = meas.avail || vp.h - (phone ? 120 : 54) - dockH - (short ? 16 : 28) - (short ? 12 : 22);
-  const centreH = meas.centre || 64;
+  const centreH = leftCol ? 0 : meas.centre || 64;
   const gaps = 16;
   /**
    * A zone's card width and art height ratio: as wide as the row allows, the art lowered from 100:70 down to 1:2
@@ -300,15 +307,15 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // as the row allows (with a little slack at the ends for the ghost slot of a new animal); a tall stack thins and
   // folds rather than shrinking the cards
   const upper = meas.upper || topH + gaps / 2 + centreH;
-  const myRowW = midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0));
+  const myRowW = midW - 28 - lcW - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0) + (leftCol ? 1 : 0));
   const byWMine = (w: number) => w / (nMine + 0.5) - 12;
   // a narrow middle (side seats) would squeeze my cards under ~110 px: my plate goes on top of the row instead
-  const myPlateTop = !phone && byWMine(myRowW - (short ? 160 : 176) - 16) < 110;
+  const myPlateTop = !phone && !leftCol && byWMine(myRowW - (short ? 160 : 176) - 16) < 110;
   const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 62 : 0);
   const myFull = rowsOf(me) * stripMe;
   const myCard = phone
     ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
-    : fitCard(byWMine(myPlateTop ? myRowW : myRowW - (short ? 160 : 176) - 16), Math.max(myZoneH - 30 - 10 - myFull, myZoneH * 0.3), 100, 236, 0.92);
+    : fitCard(byWMine(myPlateTop || leftCol ? myRowW : myRowW - (short ? 160 : 176) - 16), Math.max(myZoneH - 30 - 10 - myFull, myZoneH * 0.3), 100, 236, 0.92);
   const myStackRows = phone ? Math.max(4, (vp.h * 0.42) / 25) : rowsFit(myZoneH, myCard.aw, myCard.r, 30, stripMe);
   const awMe = myCard.aw;
 
@@ -336,6 +343,27 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     />
   );
   const unread = Math.max(0, logLen - seen);
+  const myPlate = (
+    <div className={`my-plate panel-wood st-${myStatus.key}`}>
+      {itemOf(me) && <span className={`queue-badge seat-qbadge ${itemOf(me)!.state}`}>{itemOf(me)!.rank}</span>}
+      <div className="seat-top">
+        <Avatar v={view} pid={me} size={phone ? 34 : short ? 38 : 46} me={me} />
+        <div className="seat-id">
+          <span className="my-who">Ты</span>
+          {mine && mine.name !== 'Ты' && <span className="seat-name">{mine.name}</span>}
+        </div>
+      </div>
+      <span className="my-score" data-tip={SCORE_TIP}>
+        ★ {liveScore(view, me)}
+      </span>
+      <div className="seat-stats">
+        <HandFan n={mine?.handCount ?? 0} />
+        <DiscardCount n={mine?.discardCount ?? 0} />
+      </div>
+      <div className={`seat-status st-${myStatus.key}`}>{myStatus.key === 'active' ? 'Твой ход' : myStatus.label}</div>
+    </div>
+  );
+  const decision = <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} />;
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
 
   return (
@@ -384,9 +412,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         <main ref={boardRef} className="board" onClick={() => sel.kind === 'animal' && cancel()}>
           <div
             ref={innerRef}
-            className={`board-in ${sides.left.length ? 'has-left' : ''} ${sides.right.length ? 'has-right' : ''}`}
+            className={`board-in ${sides.left.length ? 'has-left' : ''} ${sides.right.length ? 'has-right' : ''} ${leftCol ? 'lc' : ''}`}
             // zoomed, the board keeps its width (the scaled table is centred): what wraps never depends on the zoom
-            style={zoom < 1 ? { zoom, width: boardW, marginInline: 'auto' } : undefined}
+            style={{ ['--lc-w' as string]: `${lcW}px`, ...(zoom < 1 ? { zoom, width: boardW, marginInline: 'auto' } : {}) }}
           >
           {sides.left.length > 0 && <div className="side left">{sides.left.map((p) => seat(p, true))}</div>}
           {phone ? (
@@ -400,29 +428,15 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           )}
           {sides.right.length > 0 && <div className="side right">{sides.right.map((p) => seat(p, true))}</div>}
           <div className="center-cell">
-            <Center view={view} phase={phase} me={me} compact={phone || vp.h < 760} inline={cc} action={<MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />} />
-            <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} />
+            <Center view={view} phase={phase} me={me} compact={phone || vp.h < 760} inline={cc} column={leftCol} action={<MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />} />
+            {leftCol ? mine && myPlate : decision}
           </div>
+          {/* the left-column layout: prompts and the defence panel open at the top of my zone, between the opponents
+              above and my animals below, so they never cover the centre or what is to be picked */}
+          {leftCol && <div className="me-prompt">{decision}</div>}
           {mine && (
           <section className={`my-zone st-${myStatus.key} ${myPlateTop ? 'plate-top' : ''}`} data-seat={me} style={{ ['--pc' as string]: colorOf(view, me), ['--aw' as string]: `${awMe}px`, ['--art-r' as string]: myCard.r }}>
-            <div className={`my-plate panel-wood st-${myStatus.key}`}>
-              {itemOf(me) && <span className={`queue-badge seat-qbadge ${itemOf(me)!.state}`}>{itemOf(me)!.rank}</span>}
-              <div className="seat-top">
-                <Avatar v={view} pid={me} size={phone ? 34 : short ? 38 : 46} me={me} />
-                <div className="seat-id">
-                  <span className="my-who">Ты</span>
-                  {mine && mine.name !== 'Ты' && <span className="seat-name">{mine.name}</span>}
-                </div>
-              </div>
-              <span className="my-score" data-tip={SCORE_TIP}>
-                ★ {liveScore(view, me)}
-              </span>
-              <div className="seat-stats">
-                <HandFan n={mine?.handCount ?? 0} />
-                <DiscardCount n={mine?.discardCount ?? 0} />
-              </div>
-              <div className={`seat-status st-${myStatus.key}`}>{myStatus.key === 'active' ? 'Твой ход' : myStatus.label}</div>
-            </div>
+            {!leftCol && myPlate}
             <AnimalRow
               view={view}
               pid={me}

@@ -1019,3 +1019,27 @@
 .zoom-box.land .zoom-card { grid-row: 1 / span 3; }
 .zoom-box.land .zoom-actions { grid-template-columns: 1fr; width: 100%; }
 .zoom-box.land .zoom-actions .btn { min-height: 42px; padding: 8px 12px; }
+
+/* ================================================================ left column (computer, no seats on the left)
+   the centre (phase, queue, piles, food bank, main button) and my plate stand in a column on the left; the middle
+   and the bottom of the table are all for my animals; prompts open at the top of my zone */
+.board-in.lc { grid-template-columns: var(--lc-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'top top' 'mid me'; }
+.board-in.lc.has-right { grid-template-columns: var(--lc-w) minmax(0, 1fr) var(--side-w); grid-template-areas: 'top top top' 'mid me right'; }
+.board-in.lc .center-cell { align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 12px; }
+.center.col { justify-items: stretch; padding: 0; }
+.table .center.col .center-row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 10px; }
+.table .center.col .center-head { justify-items: start; text-align: left; max-width: none; }
+.table .center.col .center-title { font-size: 22px; line-height: 1.05; }
+.table .center.col .queue-bar { order: 1; flex-direction: column; align-items: stretch; gap: 3px; padding: 7px 8px; border-radius: 12px; overflow: visible; }
+.table .center.col .queue-title { margin: 0 0 2px 4px; }
+.table .center.col .queue-sep { display: none; }
+.table .center.col .queue-name { max-width: none; }
+.table .center.col .piles { order: 2; justify-content: space-around; }
+.table .center.col .bank { order: 3; min-width: 0; width: 100%; }
+.table .center.col .bank-tokens { max-width: none; }
+.table .center.col .center-act { order: 4; }
+.table .center.col .center-act .btn { width: 100%; min-width: 0; }
+.board-in.lc .my-plate { width: auto; }
+.me-prompt { grid-area: me; align-self: start; position: relative; z-index: 40; min-width: 0; pointer-events: none; }
+.me-prompt .dp-wrap { position: relative; top: auto; translate: none; }
+.me-prompt .dp-wrap > * { pointer-events: auto; }
