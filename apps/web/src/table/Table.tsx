@@ -82,8 +82,11 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         const cs = getComputedStyle(inner);
         const gap = parseFloat(cs.rowGap) || 0;
         const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-        const upper = Math.max(h('.top-row') + gap + h('.center-cell'), h('.side.left'), h('.side.right'));
-        const natural = upper + gap + h('.my-zone') + pad;
+        // the top row spans the board; the side seats (5+ players) sit under it, beside the centre and my zone
+        const top = h('.top-row');
+        const centre = (inner.querySelector(':scope > .center-cell > .center')?.getBoundingClientRect().height ?? 0) / z;
+        const upper = top + (top ? gap : 0) + centre;
+        const natural = Math.max(upper + gap + h('.my-zone'), top + (top ? gap : 0) + Math.max(h('.side.left'), h('.side.right'))) + pad;
         next = Math.max(0.75, Math.min(1, el.clientHeight / natural));
         const avail = el.clientHeight - pad;
         setMeas((m) => (Math.abs(m.avail - avail) > 2 || Math.abs(m.upper - upper) > 2 ? { avail, upper } : m));
@@ -182,6 +185,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const cardW = dev ? fullW : Math.round(Math.max(phone ? 60 : 74, fullW * 0.62));
   // a short window (the common 1280×720 / 1366×768 laptops): thinner wood margins and strips, the centre in one row
   const short = !phone && vp.h < 820;
+  // the centre in one row below 960 px of height
+  const cc = !phone && vp.h < 960;
   const dockH = handN === 0 ? 40 : tucked ? 60 : Math.round(cardW * 1.38) + (phone ? 12 : short ? 28 : 34);
   const stripTop = short ? 23 : 25;
   const stripMe = short ? 25 : 28;
@@ -194,7 +199,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => (view.animals[id]?.traits.length ?? 0) + view.links.filter((l) => l.a === id || l.b === id).length));
   // the room inside the board: measured once laid out, estimated before
   const avail = meas.avail || vp.h - 54 - dockH - (short ? 16 : 28) - (short ? 12 : 22);
-  const centreH = short ? 70 : 112;
+  const centreH = cc ? 70 : 112;
   const gaps = 16;
   /**
    * A zone's card width and art height ratio: as wide as the row allows, the art lowered from 100:70 down to 1:2
@@ -210,18 +215,19 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // all the top seats share one card size, each seat as wide as its animals (a seat with many animals gets more of
   // the row); the plates sit left of the animals while the cards stay readable (≥ 100 px), else they go on top
   const topN = sides.top.reduce((n, pid) => n + animalsOf(pid), 0);
-  const rowW = midW - 28 - 14 * Math.max(0, sides.top.length - 1);
+  const rowW = boardW - 28 - 14 * Math.max(0, sides.top.length - 1);
   const topInline = !phone && (rowW - sides.top.length * (plateW + 10)) / topN - 8 >= 100;
   const topRows = Math.max(0, ...sides.top.map(rowsOf));
-  // a plate on top needs ~330 px for one line; seats with few animals are that wide, the rest share what is left
-  const plateLine = 330;
+  // a plate on top wants ~360 px for one line; seats with few animals get that much, the rest share what is left
+  const plateLine = Math.min(360, Math.floor(rowW / Math.max(1, sides.top.length)));
   const stackedW = () => {
     let fixed = new Set<string>();
-    let aw = 0;
+    let aw = rowW / sides.top.reduce((n, pid) => n + Math.max(1.4, animalsOf(pid)), 0) - 8;
     for (let k = 0; k < 4; k++) {
       const free = sides.top.filter((pid) => !fixed.has(pid));
       const n = free.reduce((m, pid) => m + animalsOf(pid), 0);
-      aw = n ? (rowW - fixed.size * plateLine + 8 * free.length) / n - 8 : capTop;
+      if (!n) break;
+      aw = (rowW - fixed.size * plateLine + 8 * free.length) / n - 8;
       const next = new Set(sides.top.filter((pid) => animalsOf(pid) * (aw + 8) - 8 < plateLine));
       if (next.size === fixed.size) break;
       fixed = next;
@@ -242,10 +248,6 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     return topInline ? plateW + 10 + cards : Math.max(plateLine, cards);
   };
   const topCard = (_pid: string) => (phone ? { aw: 100, r: 0.7 } : topFit);
-  const awSide = (pid: string) => {
-    const n = Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
-    return Math.round(clamp(100, (sideW - 24) / Math.min(n, 2) - 8, 124));
-  };
   const nMine = Math.max(1, mine?.animals.length ?? 1);
   const topH = Math.max(
     0,
@@ -255,12 +257,26 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       return inlineTop(pid) ? Math.max(112, h) : (short ? 42 : 48) + h;
     }),
   );
+  const awSide = (pid: string) => {
+    const n = Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
+    return Math.round(clamp(100, (sideW - 24) / Math.min(n, 2) - 8, 124));
+  };
+  // side seats (5+ players) stack down the sides beside the centre and my zone, two animals a row: their art lowers
+  // so that the sides fit in under the top row
+  const sideH = avail - topH - gaps / 2;
+  const artSide = (pid: string) => {
+    const col = sides.left.includes(pid) ? sides.left : sides.right;
+    const n = animalsOf(pid);
+    const cardRows = Math.ceil(n / 2);
+    const room = (sideH - 12 * (col.length - 1)) / col.length - 64 - cardRows * (38 + rowsOf(pid) * stripTop + 10);
+    return Math.round(clamp(0.5, room / cardRows / (awSide(pid) - 6), 0.7) * 100) / 100;
+  };
   // my animals: everything under the opponents and the centre (measured when known), as wide as the row allows
   const upper = meas.upper || topH + gaps / 2 + centreH;
   const myRoom = avail - upper - gaps / 2 - 30 - 18 - rowsOf(me) * stripMe;
   const myCard = phone
     ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
-    : fitCard((midW - 28 - 176 - 16) / nMine - 12, myRoom, 120, 236);
+    : fitCard((midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0)) - (short ? 160 : 176) - 16) / nMine - 12, myRoom, 120, 236);
   const awMe = myCard.aw;
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
@@ -269,14 +285,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const myStatus = seatStatus(view, me, actor);
   const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
   const seat = (pid: string, stacked: boolean) => (
-    <Seat key={pid} view={view} pid={pid} me={me} actor={actor} item={itemOf(pid)} targetOf={targetOf} onAnimal={onAnimal} aw={stacked ? awSide(pid) : topCard(pid).aw} artR={stacked ? 0.7 : topCard(pid).r} stacked={stacked || !inlineTop(pid)} zoneW={stacked || phone ? undefined : topZoneW(pid)} pickLabel={pickLabel} />
+    <Seat key={pid} view={view} pid={pid} me={me} actor={actor} item={itemOf(pid)} targetOf={targetOf} onAnimal={onAnimal} aw={stacked ? awSide(pid) : topCard(pid).aw} artR={stacked ? artSide(pid) : topCard(pid).r} stacked={stacked || !inlineTop(pid)} zoneW={stacked || phone ? undefined : topZoneW(pid)} pickLabel={pickLabel} />
   );
   const unread = Math.max(0, logLen - seen);
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
 
   return (
     <div
-      className={`table bp-${vp.bp} ${short ? 'short' : ''} ${targetMode ? 'target-mode' : ''}`}
+      className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''}`}
       style={{ ['--dock-h' as string]: `${dockH}px`, ['--side-w' as string]: `${sideW}px` }}
       onContextMenu={(e) => {
         if (sel.kind !== 'none') {
@@ -322,7 +338,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           <div
             ref={innerRef}
             className={`board-in ${sides.left.length ? 'has-left' : ''} ${sides.right.length ? 'has-right' : ''}`}
-            style={zoom < 1 ? { zoom } : undefined}
+            // zoomed, the board keeps its width (the scaled table is centred): what wraps never depends on the zoom
+            style={zoom < 1 ? { zoom, width: boardW, marginInline: 'auto' } : undefined}
           >
           {sides.left.length > 0 && <div className="side left">{sides.left.map((p) => seat(p, true))}</div>}
           {phone ? (
@@ -336,7 +353,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           )}
           {sides.right.length > 0 && <div className="side right">{sides.right.map((p) => seat(p, true))}</div>}
           <div className="center-cell">
-            <Center view={view} phase={phase} me={me} compact={phone || vp.h < 760} inline={short} action={<MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />} />
+            <Center view={view} phase={phase} me={me} compact={phone || vp.h < 760} inline={cc} action={<MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />} />
             <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} />
           </div>
           {mine && (

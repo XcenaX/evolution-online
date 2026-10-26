@@ -13,7 +13,7 @@ export function Avatar({ v, pid, size = 40, me }: { v: PlayerView; pid: string; 
   const name = pid === me ? 'Ты' : p?.name ?? '?';
   const c = colorOf(v, pid);
   return (
-    <span className="avatar" style={{ width: size, height: size, ['--pc' as string]: c, fontSize: Math.round(size * 0.46) }} aria-hidden>
+    <span className="avatar" style={{ width: size, height: size, ['--pc' as string]: c, fontSize: Math.max(12, Math.round(size * 0.46)) }} aria-hidden>
       <span className="avatar-letter">{name.trim().charAt(0).toUpperCase() || '?'}</span>
       {p?.isBot && (
         <svg className="avatar-bot" viewBox="0 0 24 24" width={Math.max(12, size * 0.36)} height={Math.max(12, size * 0.36)}>

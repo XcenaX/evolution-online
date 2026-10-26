@@ -89,9 +89,9 @@
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;
   grid-template-areas: 'top' 'mid' 'me';
 }
-.board-in.has-left.has-right { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--side-w); grid-template-areas: 'left top right' 'left mid right' 'me me me'; }
-.board-in.has-left:not(.has-right) { grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-areas: 'left top' 'left mid' 'me me'; }
-.board-in.has-right:not(.has-left) { grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-areas: 'top right' 'mid right' 'me me'; }
+.board-in.has-left.has-right { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--side-w); grid-template-areas: 'top top top' 'left mid right' 'left me right'; }
+.board-in.has-left:not(.has-right) { grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-areas: 'top top' 'left mid' 'left me'; }
+.board-in.has-right:not(.has-left) { grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-areas: 'top top' 'mid right' 'me right'; }
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .side.left { grid-area: left; }
 .side.right { grid-area: right; }
@@ -110,10 +110,8 @@
 }
 .t-seat:hover { filter: brightness(1.1); }
 .seat-zone.stacked .t-seat { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 10px; border-radius: 12px; }
-.seat-zone.stacked .seat-top { flex: 1 1 auto; min-width: 120px; max-width: 100%; }
-/* a top seat's plate is one line: the number of animals is plain to see under it */
-.top-row .seat-zone.stacked .t-seat { flex-wrap: nowrap; }
-.top-row .seat-zone.stacked .seat-top { min-width: 0; }
+.seat-zone.stacked .seat-top { flex: 0 1 auto; min-width: 120px; max-width: 100%; }
+/* a top seat's plate: the number of animals is plain to see under it */
 .top-row .seat-zone.stacked .seat-count { display: none; }
 .seat-zone.stacked .seat-id { grid-template-columns: auto auto; align-items: baseline; column-gap: 8px; }
 .seat-zone.stacked .seat-status { margin-left: auto; padding: 0 12px; flex: none; }
@@ -215,6 +213,7 @@
 }
 .chip:first-child { height: 28px; padding-top: 6px; }
 .chip .trait-icon { flex: none; }
+.chip.tight .trait-icon { display: none; }
 .chip-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip-food { flex: none; font-family: var(--font-display); font-weight: 400; font-size: 12px; color: #fff; background: #b8401c; border-radius: 999px; padding: 1px 5px; }
 .chip.pair { background: linear-gradient(180deg, #ddd0e6 0, #f4ecf8 5px, #e8dcef); padding-right: 3px; }
@@ -344,8 +343,8 @@
 .queue-sep { color: var(--text-dim); font-size: 18px; }
 .queue-item { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 2px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .queue-rank {
-  position: absolute; left: -4px; top: -6px; min-width: 16px; height: 16px; border-radius: 999px; background: #1e3550; color: #cfe9ff;
-  font-size: 11px; display: grid; place-items: center; font-family: var(--font-display);
+  position: absolute; left: -5px; top: -7px; min-width: 17px; height: 17px; border-radius: 999px; background: #1e3550; color: #cfe9ff;
+  font-size: 12px; display: grid; place-items: center; font-family: var(--font-display);
 }
 .queue-item.active { background: linear-gradient(90deg, #8a5a00, #c98a0b); color: #fff6c8; box-shadow: 0 0 10px rgba(255, 190, 40, 0.6); }
 .queue-item.active .queue-rank { background: var(--yellow); color: #2a1200; }
@@ -662,19 +661,20 @@
 }
 
 /* ================================================================ short computer windows (1280×720, 1366×768) */
-/* thin wood margins, the centre in one row (the queue joins it; the phase is in the top bar), a compact plate */
+/* below 960 px of height the centre is one row (the queue joins it; the phase is in the top bar); below 820 also
+   thin wood margins, thinner strips and a compact plate */
+.table.cc .center-head { display: none; }
+.table.cc .center-row { gap: 12px; }
+.table.cc .piles { gap: 10px; }
+.table.cc .pile-card { width: 36px; height: 50px; }
+.table.cc .pile-name { font-size: 14px; }
+.table.cc .pile-count { font-size: 20px; }
+.table.cc .bank { min-width: 220px; padding: 4px 10px 6px; }
+.table.cc .bank-tokens { min-height: 28px; }
+.table.cc .bank-count { font-size: 28px; }
+.table.cc .center-act .btn { min-width: 160px; padding: 10px 20px; }
 .table.short .board { inset: 8px 10px; }
 .table.short .board-in { padding: 6px 10px; gap: 8px 12px; }
-.table.short .center-head { display: none; }
-.table.short .center-row { gap: 12px; }
-.table.short .piles { gap: 10px; }
-.table.short .pile-card { width: 36px; height: 50px; }
-.table.short .pile-name { font-size: 14px; }
-.table.short .pile-count { font-size: 20px; }
-.table.short .bank { min-width: 220px; padding: 4px 10px 6px; }
-.table.short .bank-tokens { min-height: 28px; }
-.table.short .bank-count { font-size: 28px; }
-.table.short .center-act .btn { min-width: 160px; padding: 10px 20px; }
 .table.short .my-plate { width: 160px; padding: 7px 10px 8px; gap: 4px; }
 .table.short .my-score { font-size: 28px; }
 .table.short .animal .chip { height: 23px; }

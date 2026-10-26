@@ -201,36 +201,47 @@ function textWidth(text: string, font: string) {
   return w;
 }
 
+type NameFit = { label: string; fs?: number; tight?: boolean };
 /**
  * The trait name that fits the strip: the full one, if need be a little smaller (down to 12.5 px), then the short
- * one (down to 12 px); an ellipsis is the last resort. Returns the label and the font size to use (undefined: as styled).
+ * one (down to 12 px); on a narrow strip the icon gives up its place first (`tight`, the colour edge stays); an
+ * ellipsis is the last resort. Returns the label, the font size (undefined: as styled) and `tight`.
  */
-function useFitName(full: string, short: string) {
+function useFitName(full: string, short: string, icon: number) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [fit, setFit] = useState<{ label: string; fs?: number }>({ label: full });
+  const [fit, setFit] = useState<NameFit>({ label: full });
+  const tightRef = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      // the name box takes all the room left in the strip, whatever its text: its width is the room
-      const room = el.clientWidth + 0.5;
+      // the name box takes all the room left in the strip, whatever its text: its width is the room — with the
+      // icon (4 px gap) and without it, whichever is shown now
+      const shown = el.clientWidth + 0.5;
+      const withIcon = tightRef.current ? shown - icon - 4 : shown;
+      const noIcon = tightRef.current ? shown : shown + icon + 4;
       // the strip's own font is the base (the name may be set smaller below)
       const cs = getComputedStyle(el.parentElement ?? el);
       const base = parseFloat(cs.fontSize);
       const w = (t: string) => textWidth(t, `${cs.fontWeight} ${base}px ${cs.fontFamily}`);
-      const pick = (label: string, min: number) => {
+      const pick = (label: string, min: number, room: number, tight?: boolean): NameFit | null => {
         const fs = Math.floor(((base * room) / w(label)) * 2) / 2;
-        return w(label) <= room ? { label } : fs >= min ? { label, fs } : null;
+        return w(label) <= room ? { label, tight } : fs >= min ? { label, fs, tight } : null;
       };
-      const next = pick(full, 12.5) ?? (short !== full ? pick(short, 12) : null) ?? { label: short, fs: 12 };
-      setFit((f) => (f.label === next.label && f.fs === next.fs ? f : next));
+      const next =
+        pick(full, 12.5, withIcon) ??
+        pick(short, 12, withIcon) ??
+        pick(full, 12.5, noIcon, true) ??
+        pick(short, 12, noIcon, true) ?? { label: short, fs: 12, tight: true };
+      tightRef.current = !!next.tight;
+      setFit((f) => (f.label === next.label && f.fs === next.fs && !!f.tight === !!next.tight ? f : next));
     };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     measure();
     document.fonts?.ready.then(() => ref.current && measure());
     return () => ro.disconnect();
-  }, [full, short]);
+  }, [full, short, icon]);
   return [ref, fit] as const;
 }
 
@@ -238,10 +249,10 @@ function useFitName(full: string, short: string) {
 function TraitStrip(props: { cid: Cid; trait: TraitId; icon: number; pair?: string; link?: number; fat?: 'full' | 'empty'; tok?: number; bare?: boolean }) {
   const mark = useDirector((s) => (props.bare ? undefined : s.marks[`t${props.cid}`]));
   const d = TRAITS[props.trait];
-  const [nameRef, name] = useFitName(d.name, traitShort(props.trait));
+  const [nameRef, name] = useFitName(d.name, traitShort(props.trait), props.icon);
   return (
     <div
-      className={`chip ${props.pair ? 'pair' : ''} ${mark ? `m-${mark.cls}` : ''}`}
+      className={`chip ${props.pair ? 'pair' : ''} ${name.tight ? 'tight' : ''} ${mark ? `m-${mark.cls}` : ''}`}
       data-trait={props.bare ? undefined : props.cid}
       data-link={props.bare ? undefined : props.link}
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
