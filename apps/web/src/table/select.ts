@@ -41,6 +41,7 @@ export function actionsOf(id: Cid, legal: Intent[]): Intent[] {
       case 'useFat':
       case 'hibernate':
       case 'graze':
+      case 'homeothermy':
         return i.animal === id;
       case 'attack':
         return i.predator === id;

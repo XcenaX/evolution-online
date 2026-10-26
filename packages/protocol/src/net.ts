@@ -1,5 +1,5 @@
 // Socket protocol between the web client and the room server (socket.io). Only types and tiny helpers live here.
-import type { Intent, Pid } from '@evo/engine';
+import type { CardSet, Intent, Pid } from '@evo/engine';
 import type { GameUpdate } from './index';
 
 export type NetBotKind = 'random' | 'heuristic';
@@ -40,6 +40,8 @@ export interface RoomState {
   seats: SeatInfo[];
   started: boolean;
   finished: boolean;
+  /** Card sets of the game (chosen by the host at the start). */
+  sets: CardSet[];
   minSeats: number;
   maxSeats: number;
   /** The seat of the viewer (null: a spectator). */
@@ -86,7 +88,8 @@ export interface C2S {
   'room:addBot': { kind: NetBotKind };
   /** Host: remove a bot or kick a human before the start. */
   'room:remove': { pid: Pid };
-  'room:start': Record<string, never>;
+  /** `sets` must include 'base'; defaults to the base set alone. */
+  'room:start': { sets?: CardSet[] };
   /** Host: turn an absent human seat into a bot (only after the player is gone for a minute). */
   'room:replace': { pid: Pid };
   'game:intent': { intent: Intent };

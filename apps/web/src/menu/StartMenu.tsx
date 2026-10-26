@@ -10,6 +10,8 @@ import './menu.css';
 export interface BotSetup {
   count: number;
   kind: BotKind;
+  /** Add the 18 gift-set cards. */
+  gift?: boolean;
 }
 
 const KEY = 'evo.bots';
@@ -77,6 +79,17 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
             </button>
           </div>
         </div>
+        <div className="menu-field">
+          <span>Карты</span>
+          <div className="seg">
+            <button className={!setup.gift ? 'on' : ''} onClick={() => setSetup({ ...setup, gift: false })}>
+              база
+            </button>
+            <button className={setup.gift ? 'on' : ''} onClick={() => setSetup({ ...setup, gift: true })} title="Пугливое, r-Стратегия, Теплокровность">
+              + подарочные
+            </button>
+          </div>
+        </div>
         <button className="btn gold big" onClick={start}>
           Начать партию
         </button>
@@ -89,7 +102,7 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
           Онлайн
         </button>
       </div>
-      <p className="menu-foot">Базовый набор: 84 карты, 19 свойств. Арт временный.</p>
+      <p className="menu-foot">Базовый набор (84 карты) и 18 подарочных карт. Арт временный.</p>
     </div>
   );
 }

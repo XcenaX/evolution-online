@@ -1,5 +1,5 @@
 // Local game: the engine runs in the browser; bots move only when the table has shown everything so far.
-import { createGameWithFrames, type Frame, type GameState, type Intent, type Pid } from '@evo/engine';
+import { createGameWithFrames, type CardSet, type Frame, type GameState, type Intent, type Pid } from '@evo/engine';
 import { BOTS, actor, botRand, type BotKind } from '@evo/bots';
 import { step, updateFor, type GameUpdate } from '@evo/protocol';
 import type { GameSource } from './types';
@@ -8,6 +8,7 @@ export interface LocalOptions {
   me: { id: Pid; name: string };
   bots: { name: string; kind: BotKind }[];
   seed?: number;
+  sets?: CardSet[];
   /** Pause before a bot acts, after the table went idle. */
   thinkMs?: number;
 }
@@ -17,7 +18,7 @@ export function localSource(opts: LocalOptions): GameSource {
   const rand = botRand(seed);
   const players = [{ id: opts.me.id, name: opts.me.name }, ...opts.bots.map((b, i) => ({ id: `bot${i + 1}`, name: b.name, isBot: true }))];
   const kinds = new Map(opts.bots.map((b, i) => [`bot${i + 1}`, b.kind]));
-  const created = createGameWithFrames({ seed, players });
+  const created = createGameWithFrames({ seed, players, sets: opts.sets });
   let state: GameState = created.state;
   let seq = 0;
   let last: GameUpdate = updateFor(seq, state, created.frames, opts.me.id);

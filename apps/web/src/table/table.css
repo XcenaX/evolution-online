@@ -68,6 +68,7 @@
 .seat-pass { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #ffffff1c; color: var(--text-dim); }
 .seat-gap { flex: 1; }
 .seat-hand, .seat-discard { display: inline-flex; align-items: center; gap: 3px; color: var(--text-dim); white-space: nowrap; }
+.seat-score { display: inline-flex; align-items: center; gap: 2px; color: var(--gold, #f0b429); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .seat-hand b { color: var(--text); }
 .mini-backs { position: relative; display: inline-block; width: 22px; height: 20px; }
 .mini-back { position: absolute; top: 0; left: calc(var(--i) * 4px); width: 13px; height: 19px; border-radius: 2px; overflow: hidden; box-shadow: 0 1px 2px #0008; transform: rotate(calc((var(--i) - 1) * 8deg)); }

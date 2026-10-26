@@ -1,5 +1,6 @@
 // One browser's connection to the room server: identity (a token kept in localStorage), the room it is in,
 // reconnecting to the same seat, and the stream of game updates that `source/online.ts` hands to the table.
+import type { CardSet } from '@evo/engine';
 import { io, type Socket } from 'socket.io-client';
 import type { Intent, Pid } from '@evo/engine';
 import {
@@ -316,8 +317,8 @@ export class OnlineSession {
   remove(pid: Pid) {
     return this.call('room:remove', { pid });
   }
-  start() {
-    return this.call('room:start', {});
+  start(sets: CardSet[] = ['base']) {
+    return this.call('room:start', { sets });
   }
   replace(pid: Pid) {
     return this.call('room:replace', { pid });

@@ -2,6 +2,8 @@
 // the transport (sockets.ts) is told what to push through `RoomHooks`.
 import { createHash, randomInt } from 'node:crypto';
 import {
+  SETS,
+  type CardSet,
   IllegalIntent,
   applyWithFrames,
   createGame,
@@ -106,6 +108,8 @@ export interface RoomSnapshot {
   createdAt: number;
   lastActivity: number;
   seed: number;
+  /** Absent in older saves: base set only. */
+  sets?: CardSet[];
   hostPid: Pid | null;
   nextPid: number;
   started: boolean;
@@ -124,6 +128,7 @@ export class Room {
   started = false;
   finished = false;
   seed = 0;
+  sets: CardSet[] = ['base'];
   state: GameState | null = null;
   intents: Intent[] = [];
   /** Number of intents applied; clients detect a missed update by a gap in it. */
@@ -159,6 +164,7 @@ export class Room {
       createdAt: this.createdAt,
       lastActivity: this.lastActivity,
       seed: this.seed,
+      sets: this.sets,
       hostPid: this.hostPid,
       nextPid: this.nextPid,
       started: this.started,
@@ -171,7 +177,7 @@ export class Room {
   static restore(snap: RoomSnapshot, hooks: RoomHooks, timing: Timing = DEFAULT_TIMING, now = Date.now()): Room {
     if (snap.v !== 1) throw new Error(`unknown snapshot version ${snap.v}`);
     const room = new Room(snap.code, hooks, timing, now);
-    Object.assign(room, { lastActivity: snap.lastActivity, hostPid: snap.hostPid, nextPid: snap.nextPid, seed: snap.seed });
+    Object.assign(room, { lastActivity: snap.lastActivity, hostPid: snap.hostPid, nextPid: snap.nextPid, seed: snap.seed, sets: snap.sets ?? ['base'] });
     room.seats = snap.seats.map((s) => ({ ...s, timeouts: 0, auto: false, runAuto: false, goneAt: s.bot ? null : now }));
     if (snap.started) {
       let state = createGame(room.gameOptions());
@@ -189,6 +195,7 @@ export class Room {
   private gameOptions(): NewGameOptions {
     return {
       seed: this.seed,
+      sets: this.sets,
       players: this.seats.map((s) => ({ id: s.pid, name: s.name, isBot: s.bot !== null })),
     };
   }
@@ -350,9 +357,13 @@ export class Room {
 
   // --- game -------------------------------------------------------------------------------------------------
 
-  start(by: Pid | null) {
+  start(by: Pid | null, sets: unknown = ['base']) {
     this.requireHost(by);
     this.requireLobby();
+    const known = Object.keys(SETS);
+    if (!Array.isArray(sets) || !sets.includes('base') || sets.some((x) => !known.includes(x)))
+      throw new RoomError('bad_request', 'Неизвестный набор карт');
+    this.sets = [...new Set(sets as CardSet[])];
     if (this.seats.length < MIN_SEATS) throw new RoomError('not_enough_players', `Нужно хотя бы ${MIN_SEATS} игрока`);
     this.seed = randomInt(1, 2 ** 31 - 1);
     const { state, frames } = createGameWithFrames(this.gameOptions());
@@ -498,6 +509,7 @@ export class Room {
       seats,
       started: this.started,
       finished: this.finished,
+      sets: this.sets,
       minSeats: MIN_SEATS,
       maxSeats: MAX_SEATS,
       you: viewer && this.seat(viewer) ? viewer : null,

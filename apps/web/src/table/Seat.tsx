@@ -5,6 +5,7 @@ import { useDirector } from '../director/director';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { colorOf } from './layout';
 import { plural } from '../text';
+import { SCORE_TIP, liveScore } from './score';
 
 export function Seat(props: {
   view: PlayerView;
@@ -35,6 +36,9 @@ export function Seat(props: {
         )}
         {p.passed && view.phase === 'development' && <span className="seat-pass">пас</span>}
         <span className="seat-gap" />
+        <span className="seat-score" data-tip={SCORE_TIP}>
+          ★ {liveScore(view, pid)}
+        </span>
         <span className="seat-hand" data-seat-hand={pid} data-tip={`В руке ${p.handCount} ${plural(p.handCount, 'карта', 'карты', 'карт')}`}>
           <span className="mini-backs">
             {Array.from({ length: Math.min(3, p.handCount) }, (_, i) => (

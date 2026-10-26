@@ -155,9 +155,9 @@ export function attachSockets(io: EvoServer, rooms: RoomManager) {
       const { room, pid } = here(s);
       room.remove(pid, String(p.pid));
     });
-    on('room:start', () => {
+    on('room:start', (p) => {
       const { room, pid } = here(s);
-      room.start(pid);
+      room.start(pid, p?.sets ?? ['base']);
     });
     on('room:replace', (p) => {
       const { room, pid } = here(s);

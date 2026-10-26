@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildDeck } from '@evo/engine';
+import { buildDeck, cardCount } from '@evo/engine';
 import { TestClient, cleanDir, startServer, until, type TestServer } from './helpers';
 
 const servers: TestServer[] = [];
@@ -39,6 +39,24 @@ async function startedTable(s: TestServer) {
 }
 
 describe('lobby', () => {
+  it('starts with the card sets the host picked, and keeps them after a restore', async () => {
+    const s = await boot();
+    const host = await client(s, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    await host.call('room:addBot', { kind: 'random' });
+    expect((await host.call('room:start', { sets: ['base', 'gift'] })).ok).toBe(true);
+    const room = s.built.rooms.get(created.code)!;
+    expect(cardCount(room.state!)).toBe(102);
+    await until(() => host.room?.sets.includes('gift'), 'sets in the room state');
+    // junk is refused
+    const host2 = await client(s, 'Боб');
+    const c2 = await host2.create();
+    if (!c2.ok) throw new Error('create failed');
+    await host2.call('room:addBot', { kind: 'random' });
+    expect((await host2.call('room:start', { sets: ['gift'] })).ok).toBe(false);
+  });
+
   it('creates a room, lets a second client join, add a bot and start', async () => {
     const s = await boot();
     const host = await client(s, 'Алиса');

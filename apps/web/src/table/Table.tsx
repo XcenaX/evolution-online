@@ -22,6 +22,7 @@ import { Tip } from './Tip';
 import { TopBar } from './TopBar';
 import { plural } from '../text';
 import './table.css';
+import { SCORE_TIP, liveScore } from './score';
 
 export function Table({ source, onExit, onRestart }: { source: GameSource; onExit(): void; onRestart?: () => void }) {
   useEffect(() => {
@@ -159,6 +160,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               )}
               {mine?.passed && view.phase === 'development' && <span className="seat-pass">пас</span>}
               <span className="seat-gap" />
+              <span className="seat-score" data-tip={SCORE_TIP}>
+                ★ {liveScore(view, me)}
+              </span>
               <span className="my-count" data-tip="Животных">
                 {mine?.animals.length ?? 0} {plural(mine?.animals.length ?? 0, 'животное', 'животных', 'животных')}
               </span>

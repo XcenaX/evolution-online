@@ -31,6 +31,7 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
   const piracy = actions.some((i) => i.t === 'piracy');
   const graze = actions.find((i) => i.t === 'graze');
   const hib = actions.find((i) => i.t === 'hibernate');
+  const warm = actions.find((i) => i.t === 'homeothermy');
   const above = pos.top > 150;
   const x = Math.max(110, Math.min(innerWidth - 110, pos.x));
   return (
@@ -65,6 +66,11 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
       {graze && (
         <button className="btn act" onClick={() => act(graze)}>
           <TraitIcon trait="grazing" size={16} color="currentColor" /> Топотун
+        </button>
+      )}
+      {warm && (
+        <button className="btn act food" onClick={() => act(warm)}>
+          <TraitIcon trait="homeothermy" size={16} color="currentColor" /> Ещё еда
         </button>
       )}
       {hib && (

@@ -33,6 +33,7 @@ export function OnlineLobby({ onGame, onBack }: OnlineLobbyProps) {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [gift, setGift] = useState(false);
   const [name, setName] = useState(savedName);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -248,7 +249,10 @@ export function OnlineLobby({ onGame, onBack }: OnlineLobbyProps) {
               + Случайный бот
             </button>
           </div>
-          <button className="olb-primary" disabled={!ready} onClick={() => act(session?.start())}>
+          <label className="olb-check">
+            <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} /> Подарочные карты (+18: Пугливое, r-Стратегия, Теплокровность)
+          </label>
+          <button className="olb-primary" disabled={!ready} onClick={() => act(session?.start(gift ? ['base', 'gift'] : ['base']))}>
             Начать игру
           </button>
           {!ready && <p className="olb-hint">Нужно хотя бы {room.minSeats} игрока — позовите друга или добавьте бота.</p>}

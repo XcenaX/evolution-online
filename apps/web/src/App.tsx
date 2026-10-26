@@ -14,6 +14,7 @@ function botGame(s: BotSetup): GameSource {
   return localSource({
     me: { id: 'me', name: 'Вы' },
     bots: Array.from({ length: s.count }, (_, i) => ({ name: BOT_NAMES[i], kind: s.kind })),
+    sets: s.gift ? ['base', 'gift'] : ['base'],
   });
 }
 
