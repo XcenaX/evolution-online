@@ -1,4 +1,4 @@
-import type { CardSet, PairTraitId, TraitId } from './content';
+import type { CardSet, Loc, PairTraitId, TraitId } from './content';
 
 export type Pid = string;
 /** Physical card instance id. An animal's id is the cid of the card it was played from. */
@@ -48,6 +48,25 @@ export interface Animal {
   vivUsed?: boolean;
   /** Extra food need from hostile pair parasites (Trematode) on this animal: +1 per card. */
   pairNeed?: number;
+  // «Континенты»
+  /** Where the animal lives (Continents games only; absent otherwise). */
+  loc?: Loc;
+  /** Cnidocytes: attacked a stinging animal — all its traits (pairs included) are off until the next turn, need 1. */
+  paralysed?: boolean;
+  /** Moved to another location this turn (Migration, Flight or following as a Suckerfish): once per turn. */
+  migrated?: boolean;
+  /** Rebuilt by Regeneration in this extinction: brings no card at the deal. */
+  regenerated?: boolean;
+}
+
+/** Regeneration: the trait cards of an eaten animal, lying in its row until a new animal card is put under them. */
+export interface Remnant {
+  /** Id of the eaten animal (its card went to the discard). */
+  id: Cid;
+  owner: Pid;
+  no?: number;
+  loc?: Loc;
+  traits: TraitOnAnimal[];
 }
 
 export interface Link {
@@ -61,6 +80,8 @@ export interface Link {
   owner: Pid;
   /** Fired during the current feeding round. */
   used: boolean;
+  /** Recombination: used this turn (once per turn). */
+  turnUsed?: boolean;
 }
 
 export interface PlayerState {
@@ -99,7 +120,11 @@ export type Decision =
       options: DefenseOption[];
     }
   /** `target` takes a red token from the bank: may `who` ambush it? Declining is always possible. */
-  | { kind: 'ambush'; who: Pid; target: Cid; options: AmbushOption[] };
+  | { kind: 'ambush'; who: Pid; target: Cid; options: AmbushOption[] }
+  /** Continents: `migrant` moves `from` → `to`; which of `who`'s Suckerfish (in `options`) follow it? One at a time, null — none (more). */
+  | { kind: 'follow'; who: Pid; migrant: Cid; from: Loc; to: Loc; options: Cid[] }
+  /** Regeneration at extinction: which hand card becomes the animal under the remnant `remnant` (viewFor hides the options from others). */
+  | { kind: 'regenerate'; who: Pid; remnant: Cid; options: Cid[] };
 
 export type DefenseOption =
   | { t: 'running' }
@@ -133,13 +158,28 @@ export type Task =
   /** The red token leaves the bank for the animal (if it is still alive and can take it). */
   | { k: 'bankGive'; animal: Cid; via?: TraitId; from?: Cid }
   | { k: 'attack'; atk: Attack }
-  /** The first scavenger from seat `start` clockwise gets a blue token. */
-  | { k: 'scavenger'; victim: Cid; start: number };
+  /** The first scavenger from seat `start` clockwise (in the victim's location) gets a blue token. */
+  | { k: 'scavenger'; victim: Cid; start: number; loc?: Loc }
+  /** Cnidocytes: the predator is paralysed once its attack is over. */
+  | { k: 'paralyse'; animal: Cid; by: Cid }
+  /** Continents: ask these players, in order, whether their Suckerfish follow the migrant. */
+  | { k: 'follow'; migrant: Cid; from: Loc; to: Loc; seats: Pid[] }
+  /** Continents: pair cards whose animals ended up apart (other location, or no longer neighbours) go to the discard. */
+  | { k: 'pairs' };
 
 export interface FeedingState {
-  /** Food tokens in the food bank. */
+  /** Food tokens in the food bank (Continents: the sum of all three banks). */
   food: number;
+  /** Continents: the bank of each location. `food` is kept equal to their sum. */
+  banks?: Record<Loc, number>;
+  /** All dice of the food roll (Continents: Laurasia's coloured dice first, then Gondwana's). */
   dice: number[];
+  /** Continents: the dice per location (the Ocean rolls none). */
+  diceAt?: { laurasia: number[]; gondwana: number[] };
+  /** Continents: the location the current sub-turn is played in, fixed by its first action. */
+  loc?: Loc;
+  /** Continents: the current player declared a migration this sub-turn (only more migrations or ending it). */
+  migrating?: boolean;
   /** Current player already made the main action (take food / attack / fat) this sub-turn. */
   mainDone: boolean;
   /** Current player did anything at all this sub-turn. */
@@ -153,6 +193,8 @@ export interface ScoreLine {
   animals: number;
   traits: number;
   bonus: number;
+  /** Continents: +1 per animal in the Ocean. */
+  ocean?: number;
   total: number;
   discard: number;
 }
@@ -180,6 +222,8 @@ export interface GameState {
   pending: Decision | null;
   /** Shell cards waiting in the middle of the table after their animals died (absent in older saves). */
   shells?: Cid[];
+  /** Regeneration: trait cards of eaten animals waiting for a new animal card (absent in older saves). */
+  remnants?: Remnant[];
   /** Engine work still to do after the pending decision is answered (top = last). Empty between intents. */
   stack?: Task[];
   log: GameEvent[];
@@ -187,8 +231,9 @@ export interface GameState {
 }
 
 export type Intent =
-  /** A new animal goes to the right end of the row, or to the left one with `side: 'left'`. */
-  | { t: 'playAnimal'; by: Pid; cid: Cid; side?: 'left' }
+  /** A new animal goes to the right end of the row, or to the left one with `side: 'left'`.
+   *  Continents: `loc` (Laurasia or Gondwana) is required, the row is that location's row. */
+  | { t: 'playAnimal'; by: Pid; cid: Cid; side?: 'left'; loc?: 'laurasia' | 'gondwana' }
   | { t: 'playTrait'; by: Pid; cid: Cid; side: 0 | 1; target: Cid; target2?: Cid }
   | { t: 'pass'; by: Pid }
   | { t: 'takeFood'; by: Pid; animal: Cid }
@@ -208,6 +253,15 @@ export type Intent =
   /** Answer to an Ambush window: attack with this predator (optionally ignoring a trait), or `predator: null` to let it eat. */
   | { t: 'ambush'; by: Pid; predator: Cid | null; ignore?: TraitId }
   | { t: 'endTurn'; by: Pid }
+  /** Continents: Migration (or Flight with 1–2 traits). The first one declares the migration: the whole sub-turn,
+   *  no food and no other traits; more own animals may migrate in the same sub-turn. */
+  | { t: 'migrate'; by: Pid; animal: Cid; to: Loc }
+  /** Answer to a `follow` decision: this Suckerfish follows the migrant, or `animal: null` — no (more) followers. */
+  | { t: 'follow'; by: Pid; animal: Cid | null }
+  /** Recombination (free action, once per turn): the pair `card` swaps trait card `cardA` (on link.a) with `cardB` (on link.b). */
+  | { t: 'recombine'; by: Pid; card: Cid; cardA: Cid; cardB: Cid }
+  /** Answer to a `regenerate` decision: this hand card becomes the animal under the remnant. */
+  | { t: 'regenerate'; by: Pid; cid: Cid }
   | { t: 'defend'; by: Pid; choice: 'running' | 'accept' | 'shell' | 'ink' }
   /** Reveal the Anglerfish `angler`; it strikes the predator ignoring `ignore`. */
   | { t: 'defend'; by: Pid; choice: 'angler'; angler: Cid; ignore?: TraitId }
@@ -217,11 +271,14 @@ export type Intent =
 export type GameEvent =
   | { e: 'turnStart'; turn: number; first: Pid; last: boolean }
   | { e: 'phase'; phase: 'development' | 'food' | 'feeding' | 'extinction' }
-  /** `via: 'rStrategy'` — born from the deck at the start of the turn, not played from the hand. */
-  | { e: 'animalPlayed'; by: Pid; animal: Cid; via?: 'rStrategy'; side?: 'left' }
+  /** `via: 'rStrategy'` — born from the deck at the start of the turn, not played from the hand;
+   *  `via: 'newStart'` — Continents: a player left with nothing drew 10 cards and two of them became animals.
+   *  `loc` — Continents: where it lies. */
+  | { e: 'animalPlayed'; by: Pid; animal: Cid; via?: 'rStrategy' | 'newStart'; side?: 'left'; loc?: Loc }
   | { e: 'traitPlayed'; by: Pid; trait: TraitId; animal: Cid; animal2?: Cid; cid: Cid }
   | { e: 'passed'; by: Pid }
-  | { e: 'foodRolled'; dice: number[]; food: number }
+  /** Continents: `banks` per location and `diceAt` (Laurasia — the coloured dice, Gondwana — the white ones). */
+  | { e: 'foodRolled'; dice: number[]; food: number; banks?: Record<Loc, number>; diceAt?: { laurasia: number[]; gondwana: number[] } }
   /** `from`: the animal the token came from (link partner, eaten victim, robbed animal); none = the food bank. */
   | { e: 'food'; animal: Cid; color: 'red' | 'blue'; fat: boolean; via?: TraitId; from?: Cid }
   | { e: 'fatUsed'; animal: Cid; count: number }
@@ -253,8 +310,27 @@ export type GameEvent =
   | { e: 'redirected'; from: Cid; to: Cid }
   | { e: 'ran'; animal: Cid; roll: number; escaped: boolean }
   | { e: 'tailLost'; animal: Cid; trait: TraitId; card: Cid }
-  | { e: 'eaten'; predator: Cid; victim: Cid }
-  | { e: 'died'; animal: Cid; owner: Pid; reason: 'hunger' | 'poison' }
+  /** `remnant`: the victim had Regeneration — its trait cards stay in the row (see `remnants`). */
+  | { e: 'eaten'; predator: Cid; victim: Cid; remnant?: true }
+  | { e: 'died'; animal: Cid; owner: Pid; reason: 'hunger' | 'poison' | 'neoplasm' }
+  // «Континенты»
+  /** Aedificator: `count` red tokens added to the bank of `loc` at the start of feeding. */
+  | { e: 'aedificator'; animal: Cid; loc?: Loc; count: number }
+  /** A player declares a migration for this sub-turn (the moves follow as `moved`). */
+  | { e: 'migration'; by: Pid }
+  /** The animal moved to another location (to the right end of that row). `card`: the Swimming card it left in the discard
+   *  (`swim: 'dropped'`, going to the Ocean) or took from its owner's discard (`swim: 'taken'`, leaving the Ocean). */
+  | { e: 'moved'; animal: Cid; from: Loc; to: Loc; via: 'swimming' | 'migration' | 'flight' | 'suckerfish'; card?: Cid; swim?: 'dropped' | 'taken' }
+  /** A pair card went to the discard: its animals ended up in different locations (or no longer neighbours). */
+  | { e: 'pairDropped'; card: Cid; trait: PairTraitId; a: Cid; b: Cid }
+  /** Neoplasm moved up: `trait` (card `card`) of the animal no longer works. */
+  | { e: 'neoplasm'; animal: Cid; trait: TraitId; card: Cid }
+  /** Cnidocytes: the predator `animal` is paralysed by `by` until the next turn. */
+  | { e: 'paralysed'; animal: Cid; by: Cid }
+  /** Recombination: `a` gave `traitA`, `b` gave `traitB`; `dropped` — received duplicates that went to the discard. */
+  | { e: 'recombined'; card: Cid; a: Cid; b: Cid; traitA: TraitId; traitB: TraitId; dropped?: { animal: Cid; trait: TraitId; card: Cid }[] }
+  /** Regeneration: a new animal card `animal` was put under the remnant of `from` (`fromDeck`: the hand was empty). */
+  | { e: 'regenerated'; by: Pid; animal: Cid; from: Cid; fromDeck?: true }
   | { e: 'dealt'; to: Pid; count: number }
   | { e: 'endTurn'; by: Pid }
   | { e: 'gameOver'; winners: Pid[] };
