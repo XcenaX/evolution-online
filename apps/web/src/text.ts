@@ -28,6 +28,14 @@ const SHY: Partial<Record<TraitId, string>> = {
   intellect: 'Интел­лект',
   trematode: 'Трема­тода',
   anglerfish: 'Удиль­щик',
+  herding: 'Стад­ность',
+  migration: 'Мигра­ция',
+  suckerfish: 'Прили­пала',
+  regeneration: 'Регене­рация',
+  cnidocytes: 'Стрекатель­ные клетки',
+  recombination: 'Рекомби­нация',
+  aedificator: 'Эдифи­катор',
+  neoplasm: 'Нео­плазия',
 };
 
 // Short names for the strips of narrow cards (the loupe shows the full ones).
@@ -44,6 +52,10 @@ const SHORT: Partial<Record<TraitId, string>> = {
   inkCloud: 'Чернила',
   specA: 'Спец. A',
   specB: 'Спец. B',
+  cnidocytes: 'Стрекат. клетки',
+  recombination: 'Рекомбин.',
+  regeneration: 'Регенер.',
+  aedificator: 'Эдификат.',
 };
 
 export const traitShort = (t: TraitId) => SHORT[t] ?? TRAITS[t].name;

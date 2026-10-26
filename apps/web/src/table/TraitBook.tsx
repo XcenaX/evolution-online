@@ -15,6 +15,7 @@ const BASICS = [
 const NOTE: Partial<Record<CardSet, string>> = {
   gift: '18 карт',
   fly: '42 карты: засада, полёт, раковины, Удильщик',
+  continents: '42 карты: Лавразия, Гондвана и Океан — у каждой свой корм; животные Океана дают +1 очко',
 };
 
 export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] }) {
@@ -26,7 +27,7 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
   const all = Object.values(TRAITS);
   // two cards a row on a phone, a sheet of ~200 px cards on a computer
   const cw = window.innerWidth < 760 ? Math.floor((window.innerWidth - 112) / 2) : 206;
-  const groups = (['base', 'gift', 'fly'] as CardSet[]).map((s) => ({ set: s, list: all.filter((t) => t.set === s), on: sets.includes(s) }));
+  const groups = (['base', 'gift', 'fly', 'continents'] as CardSet[]).map((s) => ({ set: s, list: all.filter((t) => t.set === s), on: sets.includes(s) }));
   return (
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div className="book panel-parchment" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Справочник свойств">
