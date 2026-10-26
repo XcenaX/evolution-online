@@ -63,7 +63,11 @@ export function seatStatus(v: PlayerView, pid: string, actor: string | null): Se
   if (v.pending && v.pending.who === pid)
     return v.pending.kind === 'ambush'
       ? { key: 'defend', label: 'В засаде', tip: 'Решает, напасть ли из засады на того, кто берёт еду' }
-      : { key: 'defend', label: 'Защищается', tip: 'На его животное напали: выбирает защиту' };
+      : v.pending.kind === 'follow'
+        ? { key: 'active', label: 'Прилипала', tip: 'Решает, последуют ли его Прилипалы за мигрантом' }
+        : v.pending.kind === 'regenerate'
+          ? { key: 'active', label: 'Регенерация', tip: 'Выбирает карту: она станет новым животным под свойствами съеденного' }
+          : { key: 'defend', label: 'Защищается', tip: 'На его животное напали: выбирает защиту' };
   if (actor === pid) return { key: 'active', label: 'Ходит', tip: v.phase === 'development' ? 'Выкладывает карты' : 'Кормится или охотится' };
   if (v.phase === 'development' && p?.passed) return { key: 'pass', label: 'Пас', tip: 'В этом ходу больше не выкладывает карты' };
   return { key: 'wait', label: 'Ждёт', tip: 'Ждёт своей очереди' };

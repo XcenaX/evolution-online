@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import type { PlayerView } from '@evo/engine';
+import { LOCS, LOC_NAMES, type Cid, type PlayerView } from '@evo/engine';
+import { isContinents } from './Banks';
 import { LIZARD } from '../art/print';
 import { TraitLine } from './Cards';
 import { useDirector } from '../director/director';
-import { attackLine, foodLine, stateLines } from './animalInfo';
+import { attackLine, foodLine, stateLines, traitNote } from './animalInfo';
 import { Avatar, seatStatus, type QueueItem } from './players';
 import { liveScore } from './score';
 
@@ -122,7 +123,18 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
     </div>
     <div className="sx-body">
       {p.animals.length === 0 && <div className="sx-empty">Животных пока нет.</div>}
-      {p.animals.map((id) => {
+      {/* Continents: the animals under the name of their location (Laurasia, Gondwana, the Ocean) */}
+      {(isContinents(view) ? LOCS.map((loc) => ({ loc, ids: p.animals.filter((id) => view.animals[id]?.loc === loc) })) : [{ loc: null, ids: p.animals }]).flatMap(({ loc, ids }) => [
+        loc && (
+          <div key={`h-${loc}`} className={`sx-loc loc-${loc}`}>
+            <span>{LOC_NAMES[loc]}</span>
+            <small>
+              {ids.length ? `животных: ${ids.length}` : 'пусто'}
+              {(view.remnants ?? []).some((r) => r.owner === pid && r.loc === loc) ? ' · ждут Регенерации: ' + (view.remnants ?? []).filter((r) => r.owner === pid && r.loc === loc).length : ''}
+            </small>
+          </div>
+        ),
+        ...ids.map((id: Cid) => {
         const a = view.animals[id];
         if (!a) return null;
         const links = view.links.filter((l) => l.a === id || l.b === id);
@@ -139,7 +151,7 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
               </div>
               <div className="sx-animal-state">{stateLines(a).join(' · ')}</div>
               {[...a.traits].reverse().map((t) => (
-                <TraitLine key={t.cid} trait={t.trait} note={t.trait === 'fatTissue' ? (t.fat ? 'жир запасён' : 'жира нет') : undefined} />
+                <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t)} />
               ))}
               {links.map((l) => {
                 const partner = l.a === id ? l.b : l.a;
@@ -150,7 +162,8 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
             </div>
           </div>
         );
-      })}
+      }),
+      ])}
     </div>
     </>
   );

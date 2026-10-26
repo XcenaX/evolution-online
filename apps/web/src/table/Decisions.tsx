@@ -2,10 +2,12 @@
 // turning up an Anglerfish), the Ambush window and the Intellect choice. Every trait choice is a button in the
 // trait's colour with its picture; the ignore choices show the traits of the animal they are about.
 import { useEffect, useState, type ReactNode } from 'react';
-import { TRAITS, pendingAttack, type Cid, type Intent, type PlayerView, type TraitId } from '@evo/engine';
+import { LOC_NAMES, TRAITS, pendingAttack, type Cid, type Intent, type PlayerView, type TraitId } from '@evo/engine';
 import { director } from '../director/director';
+import { TraitPic } from '../art/print';
 import { AnimalCard } from './AnimalCard';
-import { TraitButton } from './Cards';
+import { LOC_IN, LOC_TO } from './Banks';
+import { CardFace, TraitButton } from './Cards';
 import { Avatar } from './players';
 import { cancel } from './select';
 
@@ -268,6 +270,83 @@ export function Ambush(props: Props) {
         )}
       </div>
       <div className="dp-hint">Съешь — фишка останется в кормовой базе. Норное и Раковина от засады не спасают.</div>
+    </>
+  );
+}
+
+type FollowIntent = Extract<Intent, { t: 'follow' }>;
+
+/** Continents: an animal migrates out of a location where my Suckerfish lives — follow it, one at a time, or stay. */
+export function Follow(props: Props) {
+  const { view, legal, label } = props;
+  const d = view.pending?.kind === 'follow' ? view.pending : null;
+  if (!d) return null;
+  const intents = legal.filter((i): i is FollowIntent => i.t === 'follow');
+  const stay = intents.find((i) => i.animal === null);
+  const go = intents.filter((i): i is FollowIntent & { animal: Cid } => i.animal !== null);
+  const owner = view.animals[d.migrant]?.owner;
+  return (
+    <>
+      <Head
+        view={view}
+        me={props.me}
+        from={go[0]?.animal}
+        to={d.migrant}
+        avatar={owner}
+        kicker="Твой выбор · прилипала"
+        title="Прилипала"
+        prompt={`${label(d.migrant)} уходит: ${LOC_NAMES[d.from]} → ${LOC_NAMES[d.to]}. Последовать за ним ${LOC_TO[d.to]}?`}
+        label={label}
+      />
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {go.map((i) => (
+          <TraitButton key={i.animal} trait="suckerfish" onClick={() => act(i)} data-tip={TRAITS.suckerfish.text}>
+            {go.length > 1 ? `Последовать: ${label(i.animal)}` : `Последовать ${LOC_TO[d.to]}`}
+          </TraitButton>
+        ))}
+        {stay && (
+          <button className="btn secondary" onClick={() => act(stay)}>
+            {go.length > 1 ? 'Больше никто' : 'Остаться'}
+          </button>
+        )}
+      </div>
+      <div className="dp-hint">Прилипала переходит вместе с мигрантом. Парные свойства с теми, кто остался, уйдут в снос.</div>
+    </>
+  );
+}
+
+/** Continents: Regeneration at the extinction — which hand card becomes the new animal under the eaten one's traits. */
+export function Regenerate(props: Props) {
+  const { view, legal, label } = props;
+  const d = view.pending?.kind === 'regenerate' ? view.pending : null;
+  if (!d) return null;
+  const intents = legal.filter((i): i is Extract<Intent, { t: 'regenerate' }> => i.t === 'regenerate');
+  const rem = (view.remnants ?? []).find((r) => r.id === d.remnant);
+  const w = intents.length > 6 ? 76 : 92;
+  return (
+    <>
+      <div className="dp-head">
+        <span className="dp-icon">
+          <TraitPic trait="regeneration" className="dp-pic" />
+        </span>
+        <div className="dp-text">
+          <div className="dp-turn-label">Твой выбор · вымирание</div>
+          <h2 className="dp-action">Регенерация</h2>
+          <div className="dp-prompt">
+            Съеденное {label(d.remnant)} отрастает{rem?.loc ? ` ${LOC_IN[rem.loc]}` : ''}: какая карта из руки станет новым животным?
+          </div>
+        </div>
+      </div>
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-cards">
+        {intents.map((i) => (
+          <button key={i.cid} className="dp-card-pick" style={{ width: w, height: Math.round(w * 1.38) }} onClick={() => act(i)} title="Положить этой картой">
+            {view.cards[i.cid] && <CardFace def={view.cards[i.cid]} w={w} compact />}
+          </button>
+        ))}
+      </div>
+      <div className="dp-hint">Карта ляжет рубашкой вверх под свойства съеденного: её свойства в игре не участвуют.</div>
     </>
   );
 }

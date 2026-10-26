@@ -1,5 +1,6 @@
 // The big status line of the top bar (ЭСБМ StatusBlock): what I must do now, or what is happening on the table.
 import { CARD_DEFS, TRAITS, pendingAttack, type Cid, type GameEvent, type Intent, type PlayerView } from '@evo/engine';
+import { LOC_IN } from './Banks';
 import { describe } from '../text';
 import type { Selection } from './select';
 
@@ -30,14 +31,26 @@ export function statusLine(a: {
     return { text: w.includes(me) ? 'Игра окончена — твой вид победил!' : `Игра окончена. Победа: ${w.map(who).join(', ')}`, tone: 'end' };
   }
   if (!legal.length) {
-    if (view.pending)
+    const d = view.pending;
+    if (d)
       return {
-        text: view.pending.kind === 'defense' ? `${who(view.pending.who)} решает, как защитить ${an(view.pending.attack.target)}…` : `${who(view.pending.who)} решает, напасть ли из засады…`,
+        text:
+          d.kind === 'defense'
+            ? `${who(d.who)} решает, как защитить ${an(d.attack.target)}…`
+            : d.kind === 'follow'
+              ? `${who(d.who)} решает, последуют ли Прилипалы за ${an(d.migrant)}…`
+              : d.kind === 'regenerate'
+                ? `${who(d.who)} выбирает карту для Регенерации…`
+                : `${who(d.who)} решает, напасть ли из засады…`,
         tone: 'wait',
       };
     const cur = view.players[view.current]?.id;
-    return { text: `${view.phase === 'development' ? 'Развитие' : 'Питание'}: ходит ${cur ? who(cur) : '…'}`, tone: 'wait' };
+    const where = view.phase === 'feeding' && view.feeding.loc ? ` ${LOC_IN[view.feeding.loc]}` : '';
+    return { text: `${view.phase === 'development' ? 'Развитие' : 'Питание'}: ходит ${cur ? who(cur) : '…'}${where}`, tone: 'wait' };
   }
+  if (legal.some((i) => i.t === 'follow') && view.pending?.kind === 'follow')
+    return { text: `${an(view.pending.migrant)} мигрирует — Прилипала может последовать`, tone: 'must' };
+  if (legal.some((i) => i.t === 'regenerate')) return { text: 'Регенерация: выбери карту из руки — она станет новым животным', tone: 'must' };
   if (legal.some((i) => i.t === 'defend')) {
     const atk = pendingAttack(view)!;
     return { text: `${an(atk.predator)} нападает на твоё животное ${an(atk.target)}! Выбери защиту`, tone: 'must' };
@@ -54,14 +67,17 @@ export function statusLine(a: {
     if (sel.kind === 'card') return { text: 'Как сыграть карту? Животным или одним из свойств', tone: 'me' };
     return { text: 'Твой ход: сыграй карту из руки — животным или свойством. Или «Пас»', tone: 'me' };
   }
-  // feeding
+  // feeding (Continents: the first action fixes the location of the sub-turn)
   const end = legal.find((i) => i.t === 'endTurn');
+  if (view.feeding.migrating && sel.kind === 'none') return { text: 'Миграция: можно переселить ещё своих животных или «Завершить ход»', tone: 'me' };
+  const here = view.feeding.loc && !view.feeding.migrating ? `Ход ${LOC_IN[view.feeding.loc]}. ` : '';
   if (sel.kind === 'attack') return { text: `Кого атакует ${an(sel.predator)}? Ткни в цель`, tone: 'me' };
   if (sel.kind === 'piracy') return { text: `У кого крадёт ${an(sel.pirate)}? Ткни в цель`, tone: 'me' };
   if (sel.kind === 'intellect') return { text: `Интеллект: что ${an(sel.predator)} не заметит у ${an(sel.target)}?`, tone: 'me' };
   if (sel.kind === 'shell') return { text: 'Раковина: ткни в своё животное, которое её займёт (Esc — отмена)', tone: 'me' };
   if (sel.kind === 'animal') return { text: `${an(sel.id)}: выбери действие над карточкой`, tone: 'me' };
-  if (!end) return { text: 'Твой ход: нажми на своё животное и возьми еду', tone: 'must' };
-  if (view.feeding.mainDone) return { text: 'Еда взята. Можно применить свойства или «Завершить ход»', tone: 'me' };
+  if (!end) return { text: `${here}Твой ход: нажми на своё животное и возьми еду`, tone: 'must' };
+  if (view.feeding.mainDone) return { text: `${here}Еда взята. Можно применить свойства или «Завершить ход»`, tone: 'me' };
+  if (here) return { text: `${here}Можно ещё применить свойства здесь или «Завершить ход»`, tone: 'me' };
   return { text: 'Твой ход: нажми на своё животное — еда, охота, свойства', tone: 'me' };
 }

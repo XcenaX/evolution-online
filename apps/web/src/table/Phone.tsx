@@ -2,12 +2,13 @@
 // mini strip of their animals (tap → a sheet with everything), bottom sheets and the full-screen animal zoom.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { need, pendingAttack, type Animal, type Cid, type Intent, type PlayerView } from '@evo/engine';
+import { LOCS, need, pendingAttack, type Animal, type Cid, type Intent, type Loc, type PlayerView } from '@evo/engine';
+import { isContinents } from './Banks';
 import { LIZARD } from '../art/print';
 import { TraitIcon } from '../art/traits';
 import { director, useDirector, type PhaseShown, type Speed } from '../director/director';
 import { ActionButtons } from './ActionPopover';
-import { attackLine, defenceLine, foodLine, stateLines } from './animalInfo';
+import { attackLine, defenceLine, foodLine, stateLines, traitNote } from './animalInfo';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { TraitLine } from './Cards';
 import { PHASE_SHORT } from './Center';
@@ -176,6 +177,9 @@ function MiniAnimal({ a, view, target, onTap }: { a: Animal; view: PlayerView; t
   );
 }
 
+/** Short location names for the tiny groups on a phone plate. */
+const MINI_LOC: Record<Loc, string> = { laurasia: 'Лавр.', gondwana: 'Гонд.', ocean: 'Океан' };
+
 export function OppChip(p: {
   view: PlayerView;
   pid: string;
@@ -204,11 +208,31 @@ export function OppChip(p: {
         </span>
       </div>
       <div className={`sc-status st-${st.key}`}>{st.label}</div>
-      <div className="mini-animals" data-animals={pid}>
-        {pl.animals.map((id) => {
-          const a = view.animals[id];
-          return a ? <MiniAnimal key={id} a={a} view={view} target={p.targetOf(a)} onTap={() => p.onAnimal(a)} /> : null;
-        })}
+      <div className={`mini-animals ${isContinents(view) ? 'by-loc' : ''}`} data-animals={pid}>
+        {isContinents(view)
+          ? // Continents: the animals of each location in a little tinted group with its short name
+            LOCS.map((loc) => {
+              const ids = pl.animals.filter((id) => view.animals[id]?.loc === loc);
+              const rems = (view.remnants ?? []).filter((r) => r.owner === pid && r.loc === loc);
+              if (!ids.length && !rems.length) return null;
+              return (
+                <span key={loc} className={`mini-loc loc-${loc}`}>
+                  <small>{MINI_LOC[loc]}</small>
+                  {ids.map((id) => (
+                    <MiniAnimal key={id} a={view.animals[id]!} view={view} target={p.targetOf(view.animals[id]!)} onTap={() => p.onAnimal(view.animals[id]!)} />
+                  ))}
+                  {rems.map((r) => (
+                    <span key={`r${r.id}`} className="mini-remnant" data-remnant={r.id} title="Съеденное животное с Регенерацией: отрастёт в вымирание">
+                      <TraitIcon trait="regeneration" size={16} />
+                    </span>
+                  ))}
+                </span>
+              );
+            })
+          : pl.animals.map((id) => {
+              const a = view.animals[id];
+              return a ? <MiniAnimal key={id} a={a} view={view} target={p.targetOf(a)} onTap={() => p.onAnimal(a)} /> : null;
+            })}
         {pl.animals.length === 0 && <span className="mini-empty">нет животных</span>}
       </div>
     </div>
@@ -261,7 +285,7 @@ export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: st
           <div className="aloupe-food">{foodLine(a)}</div>
           <div className="aloupe-states">{stateLines(a).join(' · ')}</div>
           {[...a.traits].reverse().map((t) => (
-            <TraitLine key={t.cid} trait={t.trait} note={t.trait === 'fatTissue' ? (t.fat ? 'жир запасён' : 'жира нет') : undefined} />
+            <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t)} />
           ))}
           {links.map((l) => (
             <TraitLine key={`l${l.id}`} trait={l.trait} note={`⇄ ${labels[l.a === id ? l.b : l.a] ?? ''}`} />

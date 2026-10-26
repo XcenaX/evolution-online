@@ -1,0 +1,199 @@
+/* «Континенты»: the three locations (the colours of the divider card — Laurasia pale green, Gondwana sand, the
+   Ocean grey-blue water), their food banks, the location areas of every player's zone and the new states. */
+
+/* ================================================================ location palette */
+.loc-laurasia { --loc-rgb: 150, 200, 104; --loc-edge: #8fc05c; --loc-ink: #d4efb0; --loc-deep: #2f5a18; --loc-band1: #c9e6a6; --loc-band2: #97c46a; }
+.loc-gondwana { --loc-rgb: 236, 186, 104; --loc-edge: #dcaa5c; --loc-ink: #ffdea6; --loc-deep: #6a4410; --loc-band1: #fbe2b4; --loc-band2: #e7b86c; }
+.loc-ocean { --loc-rgb: 104, 150, 206; --loc-edge: #7faad8; --loc-ink: #d2e6ff; --loc-deep: #173f6a; --loc-band1: #c3d6ea; --loc-band2: #8aa8c8; }
+
+/* ================================================================ food banks */
+.lbanks { display: flex; gap: 6px; min-width: 0; }
+.lbank {
+  position: relative; display: grid; gap: 1px; padding: 2px 8px 3px; min-width: 0; border-radius: 9px;
+  background: linear-gradient(180deg, rgba(var(--loc-rgb), 0.26), rgba(0, 0, 0, 0.45)); box-shadow: inset 0 0 0 1.5px var(--loc-edge), 0 2px 4px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 0.2s, filter 0.2s;
+}
+.lbank.loc-ocean { background: repeating-linear-gradient(170deg, rgba(255, 255, 255, 0.06) 0 3px, transparent 3px 9px), linear-gradient(180deg, rgba(var(--loc-rgb), 0.32), rgba(0, 0, 0, 0.45)); }
+.lbank-name { font-family: var(--font-display); font-size: 10.5px; line-height: 1.1; text-transform: uppercase; letter-spacing: 0.04em; color: var(--loc-ink); white-space: nowrap; }
+.lbank-body { display: flex; align-items: center; gap: 5px; min-height: 22px; }
+.table .lbank .bank-tokens { flex: none; flex-wrap: nowrap; gap: 1px; min-height: 14px; max-width: none; }
+.table .lbank .bank-count { font-size: 21px; }
+.lbank-more { font-size: 11px; font-weight: 700; color: #ffb0a0; align-self: center; margin-left: 2px; }
+.lbank .bank-dice { gap: 1px; }
+.lbank.off { filter: saturate(0.6) brightness(0.85); }
+/* the location of the current sub-turn */
+.lbank.here { box-shadow: inset 0 0 0 1.5px var(--loc-edge), 0 0 0 2px var(--yellow), 0 0 14px rgba(255, 190, 40, 0.7); }
+.lbank.here .lbank-name { color: #fff6c8; }
+.lbanks.phone { flex-wrap: wrap; justify-content: center; gap: 4px; }
+.lbanks.phone .lbank { padding: 2px 6px 3px; }
+.table .lbanks.phone .bank-count { font-size: 18px; }
+
+/* ================================================================ location areas of a player's zone */
+/* side by side like the divider card: Laurasia | Gondwana | the Ocean, each tinted, its name on a band under it */
+.loc-rows.seat-animals, .loc-rows.my-animals { display: flex; flex-wrap: nowrap; align-items: stretch; padding-top: 0; }
+.loc-rows.seat-animals { gap: 6px; }
+.loc-rows.my-animals { gap: 10px; justify-content: center; }
+.loc-area {
+  position: relative; flex: 0 1 auto; min-width: 64px; display: flex; flex-direction: column; justify-content: flex-end; padding: 4px 6px 0;
+  border-radius: 10px 10px 8px 8px; transition: filter 0.25s, box-shadow 0.25s;
+  background: linear-gradient(180deg, rgba(var(--loc-rgb), 0.02), rgba(var(--loc-rgb), 0.16) 60%, rgba(var(--loc-rgb), 0.24));
+  box-shadow: inset 0 0 0 1.5px rgba(var(--loc-rgb), 0.42);
+}
+.my-animals .loc-area { min-width: 96px; }
+.loc-area.loc-ocean {
+  background:
+    repeating-radial-gradient(ellipse 22px 8px at 50% 100%, transparent 0 5px, rgba(210, 232, 255, 0.07) 5px 7px, transparent 7px 11px),
+    linear-gradient(180deg, rgba(var(--loc-rgb), 0.04), rgba(var(--loc-rgb), 0.22) 60%, rgba(var(--loc-rgb), 0.32));
+}
+.loc-row { position: relative; flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 10px 8px; min-width: 0; }
+.my-animals .loc-row { gap: 14px 12px; }
+.loc-band {
+  flex: none; height: 16px; margin: 4px -6px 0; display: grid; place-items: center; overflow: hidden; border-radius: 0 0 8px 8px;
+  background: linear-gradient(180deg, var(--loc-band1), var(--loc-band2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.loc-band span { font-family: var(--font-display); font-size: 10.5px; line-height: 1; text-transform: uppercase; letter-spacing: 0.06em; color: var(--loc-deep); white-space: nowrap; }
+.my-animals .loc-band { height: 18px; }
+.my-animals .loc-band span { font-size: 12px; }
+.table.short .my-animals .loc-band { height: 16px; }
+.table.short .my-animals .loc-band span { font-size: 11px; }
+.loc-ocean .loc-band { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0 6px, transparent 6px 14px), linear-gradient(180deg, var(--loc-band1), var(--loc-band2)); }
+/* an empty location: a faint labelled slot */
+.loc-area.empty { background: rgba(var(--loc-rgb), 0.05); box-shadow: inset 0 0 0 1.5px rgba(var(--loc-rgb), 0.3); }
+.loc-area.empty .loc-row { min-height: 34px; }
+.loc-area.empty .loc-band { opacity: 0.7; }
+.loc-empty { align-self: center; margin: auto; font-size: 12px; font-style: italic; color: rgba(var(--loc-rgb), 0.85); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+/* feeding: the location of the current sub-turn lit, the player's others dimmed */
+.loc-area.here { box-shadow: inset 0 0 0 2px var(--yellow), 0 0 18px rgba(255, 190, 40, 0.45); }
+.loc-area.here .loc-band { background: linear-gradient(180deg, #fff2a0, var(--yellow) 60%, #c98a0b); }
+.loc-area.here .loc-band span { color: #3a1d00; }
+.loc-area.dim { filter: brightness(0.55) saturate(0.6); }
+.loc-area.dim .loc-band { opacity: 0.8; }
+
+/* ================================================================ placing a new animal (hand peek, zoom) */
+.loc-place { display: grid; gap: 5px; width: 100%; }
+.loc-place-title { font-family: var(--font-display); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brass-hi); text-align: center; }
+.loc-place-row { display: flex; align-items: stretch; gap: 5px; }
+/* the buttons wear the location's colours: «←» puts the animal at the left end, the name — at the right end */
+.loc-place-row .btn.lp-btn {
+  min-width: 0; margin: 0; padding: 7px 10px; font-size: 14px; white-space: nowrap; color: var(--loc-deep); border-color: var(--loc-edge); text-shadow: none;
+  background: linear-gradient(180deg, var(--loc-band1), var(--loc-band2)); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55), 0 4px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.loc-place-row .btn.lp-btn:hover { filter: brightness(1.08); }
+.loc-place-row .btn.lp-side { flex: none; width: 46px; padding-left: 0; padding-right: 0; font-size: 17px; }
+.loc-place-row .btn.lp-main { flex: 1 1 auto; }
+.zoom-actions .loc-place { flex-basis: 100%; }
+.hpeek .loc-place-title { justify-self: center; padding: 1px 10px; border-radius: 8px; background: rgba(20, 11, 4, 0.9); }
+.zoom-actions .loc-place-title { justify-self: center; padding: 2px 10px; border-radius: 8px; font-size: 13px; background: rgba(20, 11, 4, 0.92); }
+.zoom-actions .loc-place-row .btn.lp-btn { padding: 10px 14px; font-size: 16px; }
+.zoom-actions .loc-place-row .btn.lp-side { width: 60px; }
+/* the ghost slot inside a location row */
+.ghost-slot.inflow { flex: none; }
+
+/* a destination button (Migration: «В Океан»): the location's colours */
+.btn.loc-btn, .btn.act.loc-btn:not(.food):not(.trait-btn) {
+  color: var(--loc-deep); border-color: var(--loc-edge); text-shadow: none; background: linear-gradient(180deg, var(--loc-band1), var(--loc-band2));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55), 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.btn.loc-btn:hover { filter: brightness(1.08); }
+
+/* ================================================================ decisions: Suckerfish, Regeneration */
+.dp-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.dp-card-pick {
+  position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 9px; transition: transform 0.12s;
+  box-shadow: 0 0 0 2px rgba(255, 220, 140, 0.5), 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+.dp-card-pick:hover { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--yellow), 0 0 18px rgba(255, 190, 40, 0.8); }
+.dp-loc-move { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.dp-loc-tag { padding: 1px 8px; border-radius: 999px; font-size: 13px; color: var(--loc-deep); background: linear-gradient(180deg, var(--loc-band1), var(--loc-band2)); }
+
+/* ================================================================ new animal states */
+/* Cnidocytes: paralysed until the next turn — every header greyed, a «паралич» badge on the card */
+.chip.off { filter: grayscale(0.95) brightness(0.82); }
+.chip.off .chip-name { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgba(120, 20, 20, 0.75); }
+/* Neoplasm: the traits under it are switched off — struck through with «опухоль» */
+.chip.tumour::after {
+  content: 'опухоль'; position: absolute; right: 2px; top: -4px; transform: rotate(-5deg); z-index: 3; padding: 0 4px; border-radius: 4px;
+  font: 700 9.5px/12px var(--font); color: #fff; background: #7a2f8f; box-shadow: 0 0 0 1px #3e1450; letter-spacing: 0.02em; pointer-events: none;
+}
+.animal.sz-sm .chip.tumour::after { font-size: 9px; padding: 0 3px; }
+.a-para {
+  position: absolute; left: 3px; bottom: 3px; z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 1px 6px 1px 2px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; color: #fff; background: rgba(140, 30, 110, 0.92); box-shadow: 0 0 0 1px #4a0a3a, 0 0 10px rgba(255, 120, 220, 0.6);
+}
+.a-para img { width: 16px; height: 16px; object-fit: contain; }
+.animal.paralysed .a-liz { filter: grayscale(0.7) brightness(0.9); }
+.animal.paralysed .a-art { box-shadow: 0 0 0 2px rgba(208, 95, 168, 0.75), 0 0 14px rgba(208, 95, 168, 0.55); }
+/* Herding: herding animals : predators in the location (green — the herd is safe) */
+.chip-herd {
+  flex: none; padding: 0 4px; border-radius: 6px; font: 700 11px/15px var(--font); color: #fff; background: #8a3a2a; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.chip-herd.safe { background: #2e7a2a; }
+/* Regeneration: an eaten animal's traits waiting for a new animal card */
+.animal.remnant .a-art { background: repeating-linear-gradient(135deg, rgba(238, 243, 227, 0.35) 0 6px, rgba(238, 243, 227, 0.18) 6px 12px); border-style: dashed; border-color: rgba(11, 90, 42, 0.8); }
+.animal.remnant .a-liz { opacity: 0.22; filter: grayscale(1); }
+.animal.remnant::before { opacity: 0.45; }
+.remnant-note {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px 2px 3px;
+  border-radius: 999px; white-space: nowrap; font-size: 11.5px; font-weight: 700; color: #eaffea; background: rgba(30, 90, 40, 0.92); box-shadow: 0 0 0 1px #0b3a18;
+}
+.remnant-note img { width: 18px; height: 18px; object-fit: contain; }
+.remnant-food { justify-content: center; font-size: 11px; font-weight: 700; color: #3a5a2a; }
+.animal.remnant .chip { opacity: 0.92; }
+
+/* ================================================================ phones and the expanded seat */
+.bp-phone .loc-rows.my-animals { flex-direction: column; align-items: stretch; gap: 6px; }
+.bp-phone .loc-area { min-width: 0; }
+.bp-phone .loc-area.empty .loc-row { min-height: 20px; }
+.bp-phone .loc-band { height: 16px; }
+.bp-phone .loc-band span { font-size: 11px; }
+/* the opponent plate on a phone: a tiny tinted group per location */
+.mini-animals.by-loc { gap: 3px; }
+.mini-loc { display: inline-flex; flex-wrap: wrap; align-items: flex-start; gap: 3px; padding: 11px 3px 3px; position: relative; border-radius: 6px; background: rgba(var(--loc-rgb), 0.22); box-shadow: inset 0 0 0 1px rgba(var(--loc-rgb), 0.6); }
+.mini-remnant { width: 36px; aspect-ratio: 100 / 82; display: grid; place-items: center; border: 2px dashed rgba(238, 243, 227, 0.6); border-radius: 5px; background: rgba(238, 243, 227, 0.12); }
+.mini-loc > small { position: absolute; left: 4px; top: 0; font-size: 9px; font-weight: 700; line-height: 11px; text-transform: uppercase; color: var(--loc-ink); white-space: nowrap; }
+/* the expanded seat / the phone sheet: the animals under their location's name */
+.sx-loc {
+  display: flex; align-items: baseline; gap: 8px; padding: 3px 10px; border-radius: 8px; margin-top: 2px;
+  background: linear-gradient(90deg, var(--loc-band2), var(--loc-band1) 70%, transparent); color: var(--loc-deep);
+}
+.sx-loc span { font-family: var(--font-display); font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; }
+.sx-loc small { font-size: 12px; font-weight: 600; }
+/* game over: the Ocean point of a survivor */
+.go-ocean { position: absolute; z-index: 4; top: -11px; right: -6px; font-size: 11px; font-weight: 700; line-height: 17px; color: #e3f0ff; background: linear-gradient(180deg, #4f86c0, #2a5a8a); border-radius: 999px; padding: 0 7px; box-shadow: 0 0 0 2px #10243a; white-space: nowrap; }
+
+/* ================================================================ effects */
+/* an animal sliding to another location: its copy, anchored at the bottom centre of its card */
+.fx-slide { position: fixed; z-index: 60; will-change: transform; pointer-events: none; }
+.fx-slide-in { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.6)); }
+/* Cnidocytes strike: the predator flickers pink */
+.animal.m-zap .a-art { animation: zap 0.85s steps(2, jump-none) 1; }
+@keyframes zap {
+  0%, 30%, 60% { box-shadow: 0 0 0 3px #ff7ad8, 0 0 26px 8px #ff4ac0; filter: brightness(1.35) saturate(1.4); }
+  15%, 45%, 100% { box-shadow: none; filter: none; }
+}
+/* Neoplasm climbs over a trait: the header flashes violet before it greys */
+.chip.m-tumour-in { animation: tumour-in 1.1s ease-out; }
+@keyframes tumour-in { 0% { box-shadow: 0 0 0 0 #c86ae8; } 30% { box-shadow: 0 0 0 3px #c86ae8, 0 0 18px 6px #a040d0; filter: brightness(1.2); } 100% { box-shadow: none; } }
+
+/* the food roll panel: three columns, one per location */
+.cp-banks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 4px 0; }
+.cp-bank {
+  display: grid; justify-items: center; align-content: start; gap: 6px; padding: 7px 6px 9px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(var(--loc-rgb), 0.3), rgba(0, 0, 0, 0.35)); box-shadow: inset 0 0 0 2px var(--loc-edge);
+}
+.cp-bank.loc-ocean { background: repeating-linear-gradient(170deg, rgba(255, 255, 255, 0.07) 0 4px, transparent 4px 12px), linear-gradient(180deg, rgba(var(--loc-rgb), 0.36), rgba(0, 0, 0, 0.35)); }
+.cp-bank-name { font-family: var(--font-display); font-size: 17px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--loc-ink); text-shadow: 0 2px 0 #000; }
+.cp-bank-roll { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; flex-wrap: wrap; }
+.cp-bank-roll .cp-plus { font-size: 28px; }
+.cp-bank-fixed { font-size: 14px; color: var(--loc-ink); font-style: italic; }
+.cp-bank-total { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display); font-weight: 400; font-size: 38px; line-height: 1; color: var(--yellow); text-shadow: 0 2px 0 #000; }
+.cpanel .cp-foot .cp-formula { padding-right: 84px; text-align: center; line-height: 1.25; }
+@media (max-width: 760px) {
+  .cp-banks { gap: 5px; }
+  .cp-bank { padding: 5px 3px 7px; }
+  .cp-bank-name { font-size: 13px; }
+  .cp-bank-roll .die-face { width: 32px; height: 32px; }
+  .cp-bank-roll .cp-plus { font-size: 20px; }
+  .cp-bank-total { font-size: 28px; }
+  .cpanel .cp-foot .cp-formula { padding-right: 0; font-size: 14px; }
+}

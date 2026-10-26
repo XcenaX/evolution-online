@@ -1,7 +1,8 @@
 // Plain-language facts about an animal for the loupe and the expanded seat: food, fat, states, who may attack it.
-import { TRAITS, isFed, need, type Animal, type PlayerView, type TraitId } from '@evo/engine';
+import { LOC_NAMES, TRAITS, activeTraits, isFed, isOff, need, type Animal, type PlayerView, type TraitId } from '@evo/engine';
 
-const has = (a: Animal, t: TraitId) => a.traits.some((x) => x.trait === t);
+/** The trait works on the animal (not under a Neoplasm, not paralysed). */
+const has = (a: Animal, t: TraitId) => activeTraits(a).some((x) => x.trait === t);
 
 export function foodLine(a: Animal): string {
   const n = need(a);
@@ -22,6 +23,11 @@ export function stateLines(a: Animal): string[] {
   if (a.inkUsed) out.push('Чернила потрачены');
   if (a.intellectUsed) out.push('Интеллект потрачен');
   if (a.pairNeed) out.push(`Трематоды: +${a.pairNeed} к еде`);
+  // «Континенты»
+  if (a.loc) out.push(a.loc === 'ocean' ? 'Живёт в Океане: +1 очко в конце' : `Живёт: ${LOC_NAMES[a.loc]}`);
+  if (a.paralysed) out.push('Парализовано до следующего хода: свойства не действуют, еды нужно 1');
+  const off = a.traits.filter((t) => isOff(a, t.cid)).length;
+  if (off) out.push(`Неоплазия выключила свойств: ${off}`);
   return out;
 }
 
@@ -31,14 +37,26 @@ export function attackLine(a: Animal, v: PlayerView): string {
   if (has(a, 'burrowing') && isFed(a)) return 'Сейчас атаковать нельзя: накормлено и сидит в норе';
   if (has(a, 'shy') && a.shyAttacked) return 'До конца хода хищники его не трогают';
   if (a.shelled) return 'Сидит в раковине: до конца хода не атакуется (кроме Засады и Интеллекта)';
+  const here = a.loc ? (a.loc === 'ocean' ? ' · напасть могут только хищники Океана' : ` · напасть могут только хищники с этого континента`) : '';
+  if (has(a, 'herding')) {
+    let herd = 0;
+    let preds = 0;
+    for (const o of Object.values(v.animals)) {
+      if (!o || o.loc !== a.loc) continue;
+      if (has(o, 'herding')) herd++;
+      if (has(o, 'carnivorous')) preds++;
+    }
+    if (herd >= preds) return `Стадность: стадных здесь ${herd}, хищников ${preds} — не атакуется${here}`;
+  }
   const req: string[] = [];
   if (has(a, 'big')) req.push('Большой');
   if (has(a, 'swimming')) req.push('Водоплавающий');
   if (has(a, 'camouflage')) req.push('с Острым зрением');
   const flight = has(a, 'flight') ? ` · Полёт: только хищник, у которого меньше ${traitCards(a, v)} ${traitCards(a, v) === 1 ? 'свойства' : 'свойств'}` : '';
-  if (req.length) return `Атаковать может только хищник: ${req.join(' + ')}${flight}`;
-  if (flight) return `Атаковать может хищник, у которого меньше ${traitCards(a, v)} ${traitCards(a, v) === 1 ? 'свойства' : 'свойств'} (Полёт)`;
-  return 'Атаковать может любой хищник, кроме водоплавающих';
+  if (req.length) return `Атаковать может только хищник: ${req.join(' + ')}${flight}${here}`;
+  if (flight) return `Атаковать может хищник, у которого меньше ${traitCards(a, v)} ${traitCards(a, v) === 1 ? 'свойства' : 'свойств'} (Полёт)${here}`;
+  if (a.loc === 'ocean') return 'Атаковать могут только хищники Океана';
+  return `Атаковать может любой хищник, кроме водоплавающих${here}`;
 }
 
 /** Defences that still may save it when attacked. */
@@ -51,6 +69,14 @@ export function defenceLine(a: Animal): string | null {
   if (has(a, 'shell')) d.push('Раковина');
   if (has(a, 'inkCloud') && !a.inkUsed) d.push('Чернильное облако');
   return d.length ? `Защита: ${d.join(', ')}` : null;
+}
+
+/** A note on a trait line: the fat on it, or that it does not work now (Neoplasm, paralysis). */
+export function traitNote(a: Animal, t: Animal['traits'][number]): string | undefined {
+  if (isOff(a, t.cid)) return 'выключено Неоплазией';
+  if (a.paralysed) return 'паралич';
+  if (t.trait === 'fatTissue') return t.fat ? 'жир запасён' : 'жира нет';
+  return undefined;
 }
 
 /** Trait cards touching the animal (pair cards count), as Flight compares them. */

@@ -39,15 +39,15 @@ export const TRAIT_COLOR: Record<TraitId, string> = {
   trematode: '#9a6fd0',
   anglerfish: '#1f4f7a',
   inkCloud: '#5a4a9a',
-  // «Континенты»: placeholder colours until the table gets its own art
-  herding: '#8a7a4f',
-  migration: '#4f8fa8',
-  suckerfish: '#3f7f8f',
-  regeneration: '#5fae6f',
-  cnidocytes: '#c85fa0',
+  // «Континенты»: the accents follow the printed cards (Neoplasm lilac, Aedificator sand) and the trait's picture
+  herding: '#a0814a',
+  migration: '#3f8fb8',
+  suckerfish: '#2f8f8f',
+  regeneration: '#4fae5f',
+  cnidocytes: '#d05fa8',
   recombination: '#9f5fc8',
-  aedificator: '#6f9f3f',
-  neoplasm: '#8f3f4f',
+  aedificator: '#c39a5a',
+  neoplasm: '#8f4fa8',
 };
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -183,8 +183,11 @@ const ICONS = {
   ),
 } as Record<TraitId, ReactNode>;
 
-// «Время летать» has no drawn glyphs: these traits show their picture from the rules instead
-const ART_ICON = new Set<TraitId>(['viviparous', 'ambush', 'intellect', 'metamorphose', 'flight', 'shell', 'specA', 'specB', 'trematode', 'anglerfish', 'inkCloud']);
+// «Время летать» and «Континенты» have no drawn glyphs: these traits show their picture from the rules instead
+const ART_ICON = new Set<TraitId>([
+  'viviparous', 'ambush', 'intellect', 'metamorphose', 'flight', 'shell', 'specA', 'specB', 'trematode', 'anglerfish', 'inkCloud',
+  'herding', 'migration', 'suckerfish', 'regeneration', 'cnidocytes', 'recombination', 'aedificator', 'neoplasm',
+]);
 
 export function TraitIcon({ trait, size = 18, color }: { trait: TraitId; size?: number; color?: string }) {
   if (ART_ICON.has(trait)) return <img className="trait-icon art" src={traitArt(trait)} width={size} height={size} alt="" draggable={false} style={{ flex: 'none', objectFit: 'contain' }} />;

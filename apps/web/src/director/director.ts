@@ -3,7 +3,7 @@
 // impact of its effect); when the queue is empty it shows the final view, the legal actions, and tells the
 // source it is idle (local bots move only then).
 import { create } from 'zustand';
-import type { Animal, Cid, GameEvent, Intent, Pid, PlayerView, TraitId } from '@evo/engine';
+import type { Animal, Cid, GameEvent, Intent, Loc, Pid, PlayerView, TraitId } from '@evo/engine';
 import { eventBeatMs, type GameUpdate, type ViewFrame } from '@evo/protocol';
 import type { GameSource } from '../source/types';
 import { describe, type LineKind } from '../text';
@@ -39,13 +39,16 @@ export type FxSpec =
   | { kind: 'vanish'; at: Pt; color: 'red' | 'blue'; ms: number }
   | { kind: 'bite'; at: Target; ms: number }
   | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number }
+  /** An animal with all its cards sliding to another place on the table (Continents: to another location). `from` —
+   *  the bottom centre of its card where it lay; `w` and `r` — its width and art ratio there. */
+  | { kind: 'slide'; animal: Animal; view: PlayerView; label: string; mine: boolean; size: 'lg' | 'md' | 'sm'; w: number; r: number; from: Pt; to: Target; ms: number }
   /** A big explaining panel in the middle of the table (ЭСБМ «КТО ХОДИТ ПЕРВЫМ»). */
   | { kind: 'panel'; panel: Panel; ms: number };
 
 /** What a centre panel shows. `view` is the table as of the moment (for colours and the animals' looks). */
 export type Panel = { view: PlayerView; me: Pid } & (
   | { t: 'turn'; turn: number; last: boolean; first: Pid }
-  | { t: 'food'; dice: number[]; food: number }
+  | { t: 'food'; dice: number[]; food: number; banks?: Record<Loc, number>; diceAt?: { laurasia: number[]; gondwana: number[] } }
   | { t: 'attack'; predator: Animal; target: Animal; labels: Record<Cid, string>; via?: 'ambush' | 'anglerfish' }
   | { t: 'ambush'; predator: Animal; target: Animal; labels: Record<Cid, string> }
   | { t: 'angler'; angler: Animal; predator: Animal; labels: Record<Cid, string> }

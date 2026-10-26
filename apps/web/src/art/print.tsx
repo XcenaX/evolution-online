@@ -11,7 +11,8 @@ export const traitArt = (t: TraitId) => `/cards/traits/${ART[t] ?? t}.png`;
 /**
  * Header colours as printed: Carnivorous red, Parasite lilac, Fat tissue yellow, Swimming light blue, the rest cream.
  * «Время летать» in the same language: Trematode lilac (a parasite), Anglerfish dark sea, Flight sky, Shell sand,
- * Ink cloud ink violet, Ambush grass green, Intellect pink; the rest cream.
+ * Ink cloud ink violet, Ambush grass green, Intellect pink; the rest cream. «Континенты» as printed: Neoplasm lilac
+ * (it lives on someone else's animal, like the Parasite), Aedificator sand (with its two red cubes); the rest cream.
  */
 export type HeadTone = 'red' | 'lilac' | 'yellow' | 'blue' | 'cream' | 'sea' | 'sky' | 'sand' | 'ink' | 'grass' | 'pink';
 const TONE: Partial<Record<TraitId, HeadTone>> = {
@@ -26,6 +27,8 @@ const TONE: Partial<Record<TraitId, HeadTone>> = {
   inkCloud: 'ink',
   ambush: 'grass',
   intellect: 'pink',
+  neoplasm: 'lilac',
+  aedificator: 'sand',
 };
 export const headTone = (t: TraitId): HeadTone => TONE[t] ?? 'cream';
 

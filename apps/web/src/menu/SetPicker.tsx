@@ -1,5 +1,5 @@
-// «Части»: which card sets make the deck — the base set (always), the gift cards, «Время летать»; the Continents
-// expansion is announced but not playable yet. Used by the start menu and by the host in the online lobby.
+// «Части»: which card sets make the deck — the base set (always), the gift cards, «Время летать», «Континенты».
+// Used by the start menu and by the host in the online lobby.
 import { SETS, type CardSet } from '@evo/engine';
 import { traitArt } from '../art/print';
 import type { TraitId } from '@evo/engine';
@@ -9,6 +9,7 @@ const PARTS: { set: CardSet; cards: number; art: TraitId; note: string }[] = [
   { set: 'base', cards: 84, art: 'carnivorous', note: 'всегда в колоде' },
   { set: 'gift', cards: 18, art: 'rStrategy', note: 'Пугливое, r-Стратегия, Теплокровность' },
   { set: 'fly', cards: 42, art: 'flight', note: 'Засада, Полёт, Раковина, Удильщик…' },
+  { set: 'continents', cards: 42, art: 'migration', note: 'Лавразия, Гондвана, Океан · по 10 карт' },
 ];
 
 /** Keep only known sets, always with the base one, in the order of the box. */
@@ -54,16 +55,10 @@ export function SetPicker({ sets, onChange, readOnly = false }: { sets: CardSet[
             </button>
           );
         })}
-        <button type="button" className="set-chip soon" disabled title="Дополнение «Континенты» ещё не готово">
-          <span className="set-box" aria-hidden />
-          <span className="set-text">
-            <b>Континенты</b>
-            <small>скоро</small>
-          </span>
-        </button>
       </div>
       <p className="sets-hint">
         В колоде {cardsIn(sets)} карт.
+        {sets.includes('continents') ? ' С Континентами у каждого 10 карт в руке.' : ''}
         {extra ? ' С дополнениями вдвоём-втроём партия длинная — правила советуют играть половиной колоды.' : ''}
       </p>
     </div>

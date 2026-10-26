@@ -1,7 +1,7 @@
 // Full-screen zoom of a hand card (ЭСБМ zoom overlay): the card big, the ways to play it as big buttons.
 import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
+import { CARD_DEFS, LOC_NAMES, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
 import { CardFace, TraitButton } from './Cards';
 import { cancel, select, setGhost } from './select';
@@ -20,6 +20,47 @@ export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; leg
     onDone?.();
     director.send(i);
   };
+  // Continents: a new animal goes to Laurasia or Gondwana, to the left or right end of that row — one row of buttons
+  // per continent, in its colour (hovering one shows the empty slot there)
+  const places = (['laurasia', 'gondwana'] as const)
+    .map((loc) => ({
+      loc,
+      right: legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.loc === loc && i.side === undefined),
+      left: legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.loc === loc && i.side === 'left'),
+    }))
+    .filter((x) => x.right);
+  if (places.length)
+    return (
+      <div className="loc-place" role="group" aria-label="Куда положить животное">
+        <span className="loc-place-title">Животным:</span>
+        {places.map((x) => (
+          <div key={x.loc} className={`loc-place-row loc-${x.loc}`}>
+            {x.left && (
+              <button
+                className={`${className} lp-btn lp-side as-animal left`}
+                title={`${LOC_NAMES[x.loc]}: в начало ряда (слева)`}
+                aria-label={`${LOC_NAMES[x.loc]}, слева`}
+                onPointerEnter={() => setGhost('left', x.loc)}
+                onPointerLeave={() => setGhost(null)}
+                onClick={() => play(x.left!)}
+              >
+                ←
+              </button>
+            )}
+            <button
+              className={`${className} lp-btn lp-main as-animal right`}
+              title={x.left ? `${LOC_NAMES[x.loc]}: в конец ряда (справа)` : `Новое животное — ${LOC_NAMES[x.loc]}`}
+              onPointerEnter={() => setGhost('right', x.loc)}
+              onPointerLeave={() => setGhost(null)}
+              onClick={() => play(x.right!)}
+            >
+              {LOC_NAMES[x.loc]}
+              {x.left ? ' →' : ''}
+            </button>
+          </div>
+        ))}
+      </div>
+    );
   const btn = (i: Intent, end: 'left' | 'right', label: string) => (
     <button
       key={end}
@@ -60,7 +101,10 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
   const sideOk = (side: number) => legal.some((i) => i.t === 'playTrait' && i.cid === cid && i.side === side);
   // a low landscape window: the card on the left, the buttons on the right
   const land = window.innerHeight < 500 && window.innerWidth > window.innerHeight;
-  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190)) / 1.38));
+  // Continents: a row of placing buttons per continent and their title take more room than one row
+  const locRows = new Set(legal.filter((i) => i.t === 'playAnimal' && i.cid === cid && i.loc).map((i) => (i.t === 'playAnimal' ? i.loc : ''))).size;
+  const more = locRows ? 58 * (locRows - 1) + 26 : 0;
+  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190) - more) / 1.38));
   const any = !!asAnimal || def.traits.some((_, s) => sideOk(s));
   return (
     <motion.div className="zoom-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={cancel} onContextMenu={(e) => (e.preventDefault(), cancel())}>

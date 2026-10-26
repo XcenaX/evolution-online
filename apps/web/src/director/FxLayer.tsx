@@ -5,6 +5,7 @@ import { LizardBack, TraitPic } from '../art/print';
 import { DieFace, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
 import { TraitCard } from '../table/Cards';
+import { AnimalCard } from '../table/AnimalCard';
 import { useDirector, type Fx } from './director';
 import { CenterPanel } from './Panels';
 import { rectOf, resolve, screenCenter, type Pt, type Target } from './dom';
@@ -322,6 +323,32 @@ function Pulse({ f }: { f: FxOf<'pulse'> }) {
   );
 }
 
+/** An animal copy (with its trait headers) sliding from where it lay to its new place, bottom centre to bottom centre. */
+function Slide({ f }: { f: FxOf<'slide'> }) {
+  const [to, setTo] = useState<Pt | null>(null);
+  useLayoutEffect(() => {
+    const r = typeof f.to === 'string' ? rectOf(f.to) : null;
+    setTo(r ? { x: r.left + r.width / 2, y: r.bottom } : typeof f.to === 'string' ? resolve(f.to) : f.to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!to) return null;
+  const a = f.from;
+  const lift = Math.min(70, Math.hypot(to.x - a.x, to.y - a.y) * 0.18);
+  return (
+    <motion.div
+      className="fx-slide"
+      style={{ left: 0, top: 0 }}
+      initial={{ x: a.x, y: a.y, scale: 1, opacity: 1 }}
+      animate={{ x: [a.x, (a.x + to.x) / 2, to.x], y: [a.y, (a.y + to.y) / 2 - lift, to.y], scale: [1, 1.06, 1], opacity: [1, 1, 1] }}
+      transition={{ duration: f.ms / 1000, ease: 'easeInOut', times: [0, 0.5, 1] }}
+    >
+      <div className="fx-slide-in" style={{ ['--aw' as string]: `${f.w}px`, ['--art-r' as string]: f.r }}>
+        <AnimalCard a={f.animal} view={f.view} label={f.label} size={f.size} mine={f.mine} still />
+      </div>
+    </motion.div>
+  );
+}
+
 export function FxLayer() {
   const fx = useDirector((s) => s.fx);
   const floaters = fx.filter((f) => f.kind === 'floater');
@@ -349,6 +376,8 @@ export function FxLayer() {
             return <Vanish key={f.id} f={f} />;
           case 'pulse':
             return <Pulse key={f.id} f={f} />;
+          case 'slide':
+            return <Slide key={f.id} f={f} />;
           case 'banner':
           case 'panel':
             return null;

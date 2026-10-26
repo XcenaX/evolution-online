@@ -7,9 +7,10 @@ import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
-import { AnimalCard, type TargetState } from './AnimalCard';
-import { AnimalRow } from './AnimalRow';
-import { playerRows } from './pairs';
+import { AnimalCard, RemnantCard, type TargetState } from './AnimalCard';
+import { PlayerRows } from './AnimalRow';
+import { playerRows, rowCards } from './pairs';
+import { isContinents } from './Banks';
 import { AnimalLoupe } from './AnimalLoupe';
 import { Candles } from './Candles';
 import { CardPreview } from './CardPreview';
@@ -32,6 +33,7 @@ import { TraitBook } from './TraitBook';
 import { AnimalZoom, OppChip, OppSheet, PhoneHeader } from './Phone';
 import './table.css';
 import './fly.css';
+import './continents.css';
 import { SCORE_TIP, liveScore } from './score';
 
 const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -54,6 +56,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const sel = useSel((s) => s.sel);
   const journalOpen = useSel((s) => s.journal);
   const ghost = useSel((s) => s.ghost);
+  const ghostLoc = useSel((s) => s.ghostLoc);
   const vp = useViewport();
   const [resultHidden, setResultHidden] = useState(false);
   const [book, setBook] = useState(false);
@@ -198,7 +201,17 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const stripMe = short ? 29 : 32;
   const stripOf = (aw: number) => (aw >= 136 ? (short ? 26 : 28) : short ? 24 : 25);
   const plateW = 150;
-  const animalsOf = (pid: string) => Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
+  // Continents: a zone splits into three location areas (Laurasia, Gondwana, the Ocean), each with a little padding,
+  // a name band under its row and, when empty, a narrow labelled slot
+  const cont = isContinents(view);
+  const LOC_BAND = cont ? (short ? 18 : 20) : 0;
+  const locExtra = (pid: string, emptyW: number, gap: number) => {
+    if (!cont) return 0;
+    const empty = (['laurasia', 'gondwana', 'ocean'] as const).filter((l) => rowCards(view, pid, l) === 0).length;
+    return 3 * 12 + 2 * gap + empty * emptyW;
+  };
+  const extraOf = (pid: string) => locExtra(pid, 64, 6);
+  const animalsOf = (pid: string) => (cont ? rowCards(view, pid) : Math.max(1, rowCards(view, pid)));
   // header rows above a player's animals: traits, loose pair links and the bridge lane
   const rowsOf = (pid: string) => playerRows(view, pid);
   // the room inside the board: measured once laid out, estimated before
@@ -232,54 +245,57 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     const n = pids.reduce((m, pid) => m + animalsOf(pid), 0);
     // (a few px of slack: rounding never pushes the last animal of a seat onto a second row)
     const rowW = boardW - 28 - 6 - 14 * Math.max(0, pids.length - 1);
-    const inline = !phone && (rowW - pids.length * (plateW + 10)) / Math.max(1, n) - 8 >= 100;
+    const extras = pids.reduce((m, pid) => m + extraOf(pid), 0);
+    const inline = !phone && (rowW - extras - pids.length * (plateW + 10)) / Math.max(1, n) - 8 >= 100;
     const hdrRows = Math.max(0, ...pids.map(rowsOf));
     // a plate on top wants ~360 px for one line; seats with few animals get that much, the rest share what is left;
     // when the cards would get narrower than 100 px, those plates give up width first
     const stacked = (() => {
       let plate = Math.min(360, Math.floor(rowW / Math.max(1, pids.length)));
       let fixed = new Set<string>();
-      let aw = rowW / pids.reduce((m, pid) => m + Math.max(1.4, animalsOf(pid)), 0) - 8;
+      let aw = (rowW - extras) / Math.max(1, pids.reduce((m, pid) => m + Math.max(1.4, animalsOf(pid)), 0)) - 8;
+      // a seat's cards (and its location areas) at card width w
+      const span = (pid: string, w: number) => Math.max(0, animalsOf(pid) * (w + 8) - 8) + extraOf(pid);
       for (let k = 0; k < 4; k++) {
         const free = pids.filter((pid) => !fixed.has(pid));
         const m = free.reduce((x, pid) => x + animalsOf(pid), 0);
         if (!m) break;
-        aw = (rowW - fixed.size * plate + 8 * free.length) / m - 8;
-        const next = new Set(pids.filter((pid) => animalsOf(pid) * (aw + 8) - 8 < plate));
+        aw = (rowW - fixed.size * plate + 8 * free.length - free.reduce((x, pid) => x + extraOf(pid), 0)) / m - 8;
+        const next = new Set(pids.filter((pid) => span(pid, aw) < plate));
         if (next.size === fixed.size) break;
         fixed = next;
       }
       if (aw < 100 && fixed.size) {
-        const freeW = pids.filter((pid) => !fixed.has(pid)).reduce((m, pid) => m + animalsOf(pid) * 108 - 8, 0);
+        const freeW = pids.filter((pid) => !fixed.has(pid)).reduce((m, pid) => m + span(pid, 100), 0);
         plate = Math.max(150, Math.floor((rowW - freeW) / fixed.size));
         aw = 100;
       }
       // the seats as laid out (each as wide as its plate or its cards) must fit the row: else the cards get
       // narrower (down to 86 px), never a second line of animals
-      const total = (w: number) => pids.reduce((m, pid) => m + Math.max(plate, animalsOf(pid) * (w + 8) - 8), 0);
+      const total = (w: number) => pids.reduce((m, pid) => m + Math.max(plate, span(pid, w)), 0);
       while (aw > 86 && total(aw) > rowW) aw -= 1;
       if (total(aw) > rowW) plate = Math.max(150, plate - Math.ceil((total(aw) - rowW) / Math.max(1, pids.length)));
       return { aw, plate };
     })();
     const plateTop = inline ? 0 : short ? 42 : 48;
-    const byW = inline ? (rowW - pids.length * (plateW + 10)) / Math.max(1, n) - 8 : stacked.aw;
-    const cardRoom = rowBudget - plateTop - 26 - 12;
+    const byW = inline ? (rowW - extras - pids.length * (plateW + 10)) / Math.max(1, n) - 8 : stacked.aw;
+    const cardRoom = rowBudget - plateTop - 26 - 12 - LOC_BAND;
     // (a crowded row goes down to 86 px cards: the short trait names still fit; the row never wraps)
     const fit = fitCard(byW, Math.max(cardRoom - hdrRows * stripOf(Math.min(cap, byW)), cardRoom * 0.32), Math.min(100, Math.max(86, Math.floor(byW))), cap);
     // (fitCard may round the width up: never past what the row allows)
     if (!inline) fit.aw = Math.min(fit.aw, Math.max(86, Math.floor(byW)));
     const card = phone ? { aw: 100, r: 0.7 } : fit;
-    const stackRows = rowsFit(rowBudget - plateTop, fit.aw, fit.r, 26, stripOf(fit.aw));
+    const stackRows = rowsFit(rowBudget - plateTop - LOC_BAND, fit.aw, fit.r, 26, stripOf(fit.aw));
     // a seat is exactly as wide as its row of animals (plus the plate on the left), so plates never push it wider
     const zoneW = (pid: string) => {
-      const k = animalsOf(pid);
-      const cards = k * fit.aw + (k - 1) * 8;
+      const k = Math.max(cont ? 0 : 1, animalsOf(pid));
+      const cards = Math.max(0, k * fit.aw + (k - 1) * 8) + extraOf(pid);
       return inline ? plateW + 10 + cards : Math.max(stacked.plate, cards);
     };
     const h = Math.max(
       0,
       ...pids.map((pid) => {
-        const hh = (card.aw - 6) * card.r + 26 + 12 + Math.min(rowsOf(pid), stackRows) * stripOf(card.aw);
+        const hh = (card.aw - 6) * card.r + 26 + 12 + LOC_BAND + Math.min(rowsOf(pid), stackRows) * stripOf(card.aw);
         return inline ? Math.max(112, hh) : plateTop + hh;
       }),
     );
@@ -288,26 +304,27 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const rowLay = seatRows.map(layoutRow);
   const layOf = (pid: string) => rowLay[Math.max(0, seatRows.findIndex((r) => r.includes(pid)))];
   const topH = rowLay.reduce((t, r) => t + r.h, 0) + (gaps / 2) * (rowLay.length - 1);
-  const nMine = Math.max(1, mine?.animals.length ?? 1);
+  const nMine = cont ? rowCards(view, me) : Math.max(1, mine?.animals.length ?? 1);
+  const myExtra = locExtra(me, 96, 10);
   // my animals: everything under the opponents (measured when known), pinned to the bottom, as wide as the row
   // allows (with a little slack at the ends for the ghost slot of a new animal); my plate and the main button stand
   // on the left of the row; a tall stack thins and folds rather than shrinking the cards
   const upper = meas.upper || topH + gaps / 2 + centreH;
   const myRowW = boardW - 28;
-  const byWMine = (w: number) => w / (nMine + 0.5) - 12;
+  const byWMine = (w: number) => (w - myExtra) / (nMine + 0.5) - 12;
   const plateRoom = (short ? 160 : 176) + 16;
   // a very crowded row would squeeze my cards under ~110 px: my plate goes on top of the row instead
   const myPlateTop = !phone && byWMine(myRowW - plateRoom) < 110;
-  const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 62 : 0);
+  const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 62 : 0) - LOC_BAND;
   const myFull = rowsOf(me) * stripMe;
   const myCard = phone
-    ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
+    ? { aw: Math.round(clamp(96, (vp.w - 36 - (cont ? 16 : 0)) / Math.max(1, Math.min(nMine, vp.w > vp.h ? 5 : 3)) - 8, 150)), r: 0.7 }
     : fitCard(byWMine(myPlateTop ? myRowW : myRowW - plateRoom), Math.max(myZoneH - 30 - 10 - myFull, myZoneH * 0.3), 100, 236, 0.92);
   const myStackRows = phone ? Math.max(4, (vp.h * 0.42) / 25) : rowsFit(myZoneH, myCard.aw, myCard.r, 30, stripMe);
   const awMe = myCard.aw;
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
-  const myActions: Intent[] = sel.kind === 'animal' ? actionsOf(sel.id, legal) : [];
+  const myActions: Intent[] = sel.kind === 'animal' ? actionsOf(sel.id, legal, view) : [];
   const st = statusLine({ view, legal, sel, me, idle, current, labels });
   const myStatus = seatStatus(view, me, actor);
   const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
@@ -454,15 +471,17 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                 <div className="my-act">{mainAction}</div>
               </div>
             )}
-            <AnimalRow
+            <PlayerRows
               view={view}
               pid={me}
               className="my-animals"
-              ghost={ghost}
+              ghost={ghost ? { side: ghost, loc: ghostLoc } : null}
               empty={<div className="my-empty">{view.phase === 'development' ? 'У тебя пока нет животных — сыграй карту из руки «животным»' : 'Животных нет'}</div>}
+              emptyLoc={<span className="loc-empty">{view.phase === 'development' ? 'пусто' : 'никого'}</span>}
+              remnant={(r) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="lg" stackRows={myStackRows} />}
               card={(a, pairs, zi) => {
                 const id = a.id;
-                const acts = feedingMine ? actionsOf(id, legal).length > 0 : false;
+                const acts = feedingMine ? actionsOf(id, legal, view).length > 0 : false;
                 return (
                   <AnimalCard
                     key={id}
@@ -518,7 +537,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
             me={me}
             ids={view.players.find((p) => p.id === view.animals[zoomAnimal]!.owner)?.animals ?? [zoomAnimal]}
             start={zoomAnimal}
-            actionsOf={(id) => (feedingMine && view.animals[id]?.owner === me ? actionsOf(id, legal) : null)}
+            actionsOf={(id) => (feedingMine && view.animals[id]?.owner === me ? actionsOf(id, legal, view) : null)}
             onClose={() => setZoomAnimal(null)}
           />
         )}

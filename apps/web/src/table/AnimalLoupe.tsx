@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CARD_DEFS, TRAITS, type PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
-import { attackLine, defenceLine, foodLine, stateLines } from './animalInfo';
+import { attackLine, defenceLine, foodLine, stateLines, traitNote } from './animalInfo';
 import { AnimalCard } from './AnimalCard';
 import { TraitLine } from './Cards';
 import { colorOf } from './layout';
@@ -140,7 +140,7 @@ export function AnimalLoupe({ view, me, except }: { view: PlayerView; me: string
         <div className="aloupe-traits">
           {a.traits.length + links.length === 0 && <div className="aloupe-none">Свойств нет — просто зверь. Ест 1 еду.</div>}
           {[...a.traits].reverse().map((t) => (
-            <TraitLine key={t.cid} trait={t.trait} note={t.trait === 'fatTissue' ? (t.fat ? 'жир запасён' : 'жира нет') : undefined} />
+            <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t)} />
           ))}
           {links.map((l) => {
             const partner = l.a === a.id ? l.b : l.a;
