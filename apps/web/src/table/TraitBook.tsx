@@ -19,7 +19,7 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
   }, [onClose]);
   const all = Object.values(TRAITS);
   // two cards a row on a phone, a sheet of ~200 px cards on a computer
-  const cw = window.innerWidth < 760 ? Math.floor((Math.min(window.innerWidth, 980) - 74) / 2) : 206;
+  const cw = window.innerWidth < 760 ? Math.floor((window.innerWidth - 112) / 2) : 206;
   const groups = (['base', 'gift'] as CardSet[]).map((s) => ({ set: s, list: all.filter((t) => t.set === s), on: sets.includes(s) }));
   return (
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
@@ -38,7 +38,7 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
             <h3>
               {SETS[g.set]} {!g.on && <small>— не в этой партии</small>}
             </h3>
-            <div className="book-grid">
+            <div className="book-grid" style={{ ['--book-cw' as string]: `${cw}px` }}>
               {g.list.map((t) => (
                 <TraitCard key={t.id} trait={t.id} w={cw} />
               ))}

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import type { BotKind } from '@evo/bots';
 import { LizardBack, TraitPic } from '../art/print';
-
 import type { TraitId } from '@evo/engine';
 import './menu.css';
 

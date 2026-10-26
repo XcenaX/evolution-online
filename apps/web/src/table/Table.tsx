@@ -203,11 +203,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const gaps = 16;
   /**
    * A zone's card width and art height ratio: as wide as the row allows, the art lowered from 100:70 down to 1:2
-   * when height is short (a wide card keeps whole trait names), narrower only when even that does not fit.
+   * when height is short (a wide card keeps whole trait names), narrower only when even that does not fit. With
+   * room to spare my animals grow taller (`maxR`), closer to the portrait printed card.
    */
-  const fitCard = (byW: number, artRoom: number, lo: number, hi: number) => {
+  const fitCard = (byW: number, artRoom: number, lo: number, hi: number, maxR = 0.7) => {
     const aw = Math.round(clamp(lo, Math.min(byW, artRoom / 0.5), hi));
-    return { aw, r: Math.round(clamp(0.5, artRoom / (aw - 6), 0.7) * 100) / 100 };
+    return { aw, r: Math.round(clamp(0.5, artRoom / (aw - 6), maxR) * 100) / 100 };
   };
   // opponents along the top: up to ~45 % of the height that is left after the centre
   const topBudget = (avail - centreH - gaps) * 0.45;
@@ -283,7 +284,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const myRoom = avail - upper - gaps / 2 - 30 - 18 - rowsOf(me) * stripMe;
   const myCard = phone
     ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
-    : fitCard((midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0)) - (short ? 160 : 176) - 16) / nMine - 12, myRoom, 120, 236);
+    : fitCard((midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0)) - (short ? 160 : 176) - 16) / nMine - 12, myRoom, 120, 236, 0.92);
   const awMe = myCard.aw;
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
