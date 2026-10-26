@@ -86,7 +86,7 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
     case 'attack': {
       const def = defenceLine(p.target);
       return {
-        title: 'Атака!',
+        title: p.via === 'ambush' ? 'Атака из засады!' : p.via === 'anglerfish' ? 'Удильщик атакует!' : 'Атака!',
         tone: 'hunt',
         sub: `${p.labels[p.predator.id] ?? 'Хищник'} нападает на ${p.labels[p.target.id] ?? 'животное'}`,
         body: (
@@ -101,6 +101,38 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
         foot: <span className={def ? 'cp-def' : ''}>{def ?? 'Защиты нет — спастись нечем'}</span>,
       };
     }
+    case 'ambush':
+      return {
+        title: 'Засада!',
+        tone: 'ambush',
+        sub: `${p.labels[p.target.id] ?? 'Животное'} берёт еду — а ${p.labels[p.predator.id] ?? 'хищник'} уже тут как тут`,
+        body: (
+          <div className="cp-duel">
+            <Mini a={p.predator} p={p} caption="Из засады" />
+            <span className="cp-vs">
+              <TraitPic trait="ambush" className="cp-fangs" />
+            </span>
+            <Mini a={p.target} p={p} caption="Берёт еду" />
+          </div>
+        ),
+        foot: <span>Съест — фишка останется в кормовой базе. Норное и Раковина не спасают</span>,
+      };
+    case 'angler':
+      return {
+        title: 'Удильщик!',
+        tone: 'angler',
+        sub: `${p.labels[p.angler.id] ?? 'Животное'} оказалось Удильщиком и бросается на ${p.labels[p.predator.id] ?? 'хищника'}`,
+        body: (
+          <div className="cp-duel">
+            <Mini a={p.angler} p={p} caption="Удильщик" />
+            <span className="cp-vs">
+              <TraitPic trait="anglerfish" className="cp-fangs" />
+            </span>
+            <Mini a={p.predator} p={p} caption="Был охотником" />
+          </div>
+        ),
+        foot: <span>Атака сорвалась: хищник остаётся голодным и больше в этот ход не охотится</span>,
+      };
     case 'outcome': {
       const t = p.labels[p.target.id] ?? 'животное';
       const res = {
@@ -109,6 +141,8 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
         caught: { title: 'Не убежало', tone: 'hunt', sub: `Выпало ${p.roll}, а нужно 4–6` },
         tail: { title: 'Хвост отброшен!', tone: 'good', sub: `${t} сбрасывает «${p.trait ? TRAITS[p.trait].name : 'свойство'}» и выживает. Хищнику — 1 синяя` },
         mimicry: { title: 'Мимикрия!', tone: 'trait', sub: `Атака переходит с ${t} на ${p.to ? p.labels[p.to.id] : 'другое животное'}` },
+        shell: { title: 'В раковине!', tone: 'good', sub: `${t} прячется: не съедено, но до конца хода не получит еду. Хищник больше не охотится` },
+        ink: { title: 'Чернильное облако!', tone: 'good', sub: `${t} уходит в чернилах. Хищник может попробовать снова в свой следующий ход` },
       }[p.result];
       return {
         ...res,

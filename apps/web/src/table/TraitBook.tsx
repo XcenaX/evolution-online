@@ -11,6 +11,12 @@ const BASICS = [
   'Очки в конце: 2 за животное, 1 за свойство, плюс «+» свойств.',
 ];
 
+/** What a section adds in a word (the sets are named as in the box). */
+const NOTE: Partial<Record<CardSet, string>> = {
+  gift: '18 карт',
+  fly: '42 карты: засада, полёт, раковины, Удильщик',
+};
+
 export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -20,7 +26,7 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
   const all = Object.values(TRAITS);
   // two cards a row on a phone, a sheet of ~200 px cards on a computer
   const cw = window.innerWidth < 760 ? Math.floor((window.innerWidth - 112) / 2) : 206;
-  const groups = (['base', 'gift'] as CardSet[]).map((s) => ({ set: s, list: all.filter((t) => t.set === s), on: sets.includes(s) }));
+  const groups = (['base', 'gift', 'fly'] as CardSet[]).map((s) => ({ set: s, list: all.filter((t) => t.set === s), on: sets.includes(s) }));
   return (
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div className="book panel-parchment" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Справочник свойств">
@@ -36,7 +42,7 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
         {groups.map((g) => (
           <section key={g.set} className={`book-group ${g.on ? '' : 'off'}`}>
             <h3>
-              {SETS[g.set]} {!g.on && <small>— не в этой партии</small>}
+              {SETS[g.set]} {NOTE[g.set] && <small className="book-note">· {NOTE[g.set]}</small>} {!g.on && <small>— не в этой партии</small>}
             </h3>
             <div className="book-grid" style={{ ['--book-cw' as string]: `${cw}px` }}>
               {g.list.map((t) => (

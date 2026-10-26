@@ -1,0 +1,300 @@
+// The bodies of the «ТВОЙ ВЫБОР» panel: the defence (with the «Время летать» reactions — the shell, the ink cloud,
+// turning up an Anglerfish), the Ambush window and the Intellect choice. Every trait choice is a button in the
+// trait's colour with its picture; the ignore choices show the traits of the animal they are about.
+import { useEffect, useState, type ReactNode } from 'react';
+import { TRAITS, pendingAttack, type Cid, type Intent, type PlayerView, type TraitId } from '@evo/engine';
+import { director } from '../director/director';
+import { AnimalCard } from './AnimalCard';
+import { TraitButton } from './Cards';
+import { Avatar } from './players';
+import { cancel } from './select';
+
+export const act = (i: Intent) => {
+  cancel();
+  director.send(i);
+};
+
+/** Which trait to ignore (Intellect, the Anglerfish strike); `null` among the options — a plain button `none`. */
+function IgnorePick(p: { options: (TraitId | null)[]; none: string; onPick(ig: TraitId | null): void }) {
+  return (
+    <>
+      {p.options.map((ig) =>
+        ig ? (
+          <TraitButton key={ig} trait={ig} onClick={() => p.onPick(ig)} data-tip={TRAITS[ig].text}>
+            Игнорировать «{TRAITS[ig].name}»
+          </TraitButton>
+        ) : (
+          <button key="none" className="btn secondary" onClick={() => p.onPick(null)}>
+            {p.none}
+          </button>
+        ),
+      )}
+    </>
+  );
+}
+
+const traitless = (view: PlayerView, id: Cid) => {
+  const a = view.animals[id];
+  return !!a && a.traits.length === 0 && !view.links.some((l) => l.a === id || l.b === id);
+};
+
+type DefendIntent = Extract<Intent, { t: 'defend' }>;
+type Props = { view: PlayerView; legal: Intent[]; me: string; label: (c: Cid) => string; clock: ReactNode };
+
+const ORDER: DefendIntent['choice'][] = ['angler', 'running', 'mimicry', 'shell', 'ink', 'tailLoss', 'accept'];
+
+/** How long «защититься нечем» waits before it answers itself. */
+export const AUTO_MS = 2500;
+
+/** The head of a decision: who attacks whom (two small cards), the kicker, the title and the question. */
+function Head(p: { view: PlayerView; me: string; from?: Cid; to?: Cid; avatar?: string; kicker: string; title: string; prompt: string; label: (c: Cid) => string }) {
+  const a = p.from !== undefined ? p.view.animals[p.from] : undefined;
+  const b = p.to !== undefined ? p.view.animals[p.to] : undefined;
+  return (
+    <div className="dp-head">
+      <div className="dp-identity">
+        {p.avatar && <Avatar v={p.view} pid={p.avatar} size={44} me={p.me} />}
+        <div className="dp-duel">
+          {a && <AnimalCard a={a} view={p.view} label={p.label(a.id)} size="sm" mine={a.owner === p.me} still />}
+          <span className="dp-duel-arrow">➜</span>
+          {b && <AnimalCard a={b} view={p.view} label={p.label(b.id)} size="sm" mine={b.owner === p.me} still />}
+        </div>
+      </div>
+      <div className="dp-text">
+        <div className="dp-turn-label">{p.kicker}</div>
+        <h2 className="dp-action">{p.title}</h2>
+        <div className="dp-prompt">{p.prompt}</div>
+      </div>
+    </div>
+  );
+}
+
+export function Defence(props: Props) {
+  const { view, legal, label } = props;
+  const atk = pendingAttack(view)!;
+  const pred = view.animals[atk.predator];
+  const target = view.animals[atk.target];
+  // the Anglerfish chosen to turn up, whose strike still needs a trait to ignore
+  const [angler, setAngler] = useState<Cid | null>(null);
+  const traitOf = (cid: Cid) => target?.traits.find((x) => x.cid === cid)?.trait ?? view.links.find((l) => l.cid === cid)?.trait;
+  const defs = legal.filter((i): i is DefendIntent => i.t === 'defend');
+  const tails = defs.filter((i): i is Extract<DefendIntent, { choice: 'tailLoss' }> => i.choice === 'tailLoss');
+  const anglerIntents = defs.filter((i): i is Extract<DefendIntent, { choice: 'angler' }> => i.choice === 'angler');
+  const anglers = [...new Set(anglerIntents.map((i) => i.angler))];
+  const accept = defs.find((i) => i.choice === 'accept');
+  const mimic = defs.some((i) => i.choice === 'mimicry');
+  // «Время летать»: an attack on an animal without traits always waits for its owner (so nobody can tell where the
+  // Anglerfish are) — with nothing to do, a compact notice that answers itself after a moment
+  const bluff = (view.sets ?? []).includes('fly') && traitless(view, atk.target);
+  const auto = bluff && !!accept && defs.length === 1;
+  useEffect(() => {
+    if (!auto || !accept) return;
+    const t = setTimeout(() => act(accept), AUTO_MS);
+    return () => clearTimeout(t);
+  }, [auto, accept]);
+  const reveal = (id: Cid) => {
+    const opts = anglerIntents.filter((i) => i.angler === id);
+    if (opts.length === 1) act(opts[0]);
+    else setAngler(id);
+  };
+  const anglerName = (id: Cid) => (id === atk.target ? 'Вскрыть Удильщика!' : anglers.length > 1 ? `Вскрыть Удильщика (${label(id)})` : 'Вскрыть Удильщика');
+  const head = (title: string, prompt: string) => (
+    <Head view={view} me={props.me} from={atk.predator} to={atk.target} avatar={pred?.owner} kicker="Твой выбор" title={title} prompt={prompt} label={label} />
+  );
+  const anglerButtons = anglers.map((id) => (
+    <TraitButton key={`a${id}`} trait="anglerfish" onClick={() => reveal(id)} data-tip={TRAITS.anglerfish.text}>
+      {anglerName(id)}
+    </TraitButton>
+  ));
+
+  // the Anglerfish turns up: which trait of the predator its strike ignores
+  if (angler !== null) {
+    const opts = anglerIntents.filter((i) => i.angler === angler);
+    return (
+      <>
+        {head('Удильщик!', `Удильщик бросается на ${label(atk.predator)}. Какое свойство хищника он не заметит?`)}
+        {props.clock && <div className="dp-countdown">{props.clock}</div>}
+        <div className="dp-buttons">
+          <IgnorePick options={opts.map((i) => i.ignore ?? null)} none="Ничего не игнорировать" onPick={(ig) => act(opts.find((i) => (i.ignore ?? null) === ig)!)} />
+          <button className="btn secondary small" onClick={() => setAngler(null)}>
+            Назад
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  // an animal without traits: the same compact notice whether or not there is an Anglerfish (only its button differs)
+  if (bluff && defs.every((i) => i.choice === 'accept' || i.choice === 'angler')) {
+    const self = anglers.includes(atk.target) && !accept;
+    return (
+      <>
+        {head(
+          self ? 'На Удильщика напали!' : 'На тебя напали',
+          self ? `${label(atk.predator)} атакует твоего Удильщика — пора показаться` : `${label(atk.predator)} атакует ${label(atk.target)} — защититься нечем`,
+        )}
+        <div className="dp-buttons">
+          {anglerButtons}
+          {accept && (
+            <button className={`btn secondary ${auto ? 'dp-auto' : ''}`} onClick={() => act(accept)}>
+              Ясно
+              {auto && <i style={{ animationDuration: `${AUTO_MS}ms` }} />}
+            </button>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {head('На тебя напали!', `${label(atk.predator)} атакует ${label(atk.target)}. Как защищаешься?`)}
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {anglerButtons}
+        {/* the escapes first, then the cards to give up, «Смириться» last */}
+        {[...defs].sort((x, y) => ORDER.indexOf(x.choice) - ORDER.indexOf(y.choice)).map((i, k) => {
+          switch (i.choice) {
+            case 'running':
+              return (
+                <TraitButton key={k} trait="running" onClick={() => act(i)}>
+                  Бежать (4–6 — спасся)
+                </TraitButton>
+              );
+            case 'mimicry':
+              return (
+                <TraitButton key={k} trait="mimicry" onClick={() => act(i)}>
+                  Мимикрия → {label(i.redirect)}
+                </TraitButton>
+              );
+            case 'shell':
+              return (
+                <TraitButton key={k} trait="shell" onClick={() => act(i)} data-tip="Не съедят, но до конца хода оно не получит еду">
+                  Спрятаться в раковину
+                </TraitButton>
+              );
+            case 'ink':
+              return (
+                <TraitButton key={k} trait="inkCloud" onClick={() => act(i)} data-tip="Уйти от хищника (раз за ход)">
+                  Чернильное облако
+                </TraitButton>
+              );
+            case 'tailLoss': {
+              // each choice in the colour and with the picture of the trait it gives up
+              const t = traitOf(i.card) ?? 'tailLoss';
+              return (
+                <TraitButton key={k} trait={t} onClick={() => act(i)} data-tip={TRAITS[t].text}>
+                  Отбросить «{TRAITS[t].name}»
+                </TraitButton>
+              );
+            }
+            case 'accept':
+              return (
+                <button key={k} className="btn secondary" onClick={() => act(i)}>
+                  Смириться
+                </button>
+              );
+            default:
+              return null;
+          }
+        })}
+      </div>
+      {(mimic || tails.length > 0) && (
+        <div className="dp-hint">
+          {mimic ? 'Мимикрия: можно ткнуть в подсвеченное животное на столе. ' : ''}
+          {tails.length > 0 ? 'Отбросив свойство, животное выживет, а хищник получит 1 синюю фишку.' : ''}
+        </div>
+      )}
+    </>
+  );
+}
+
+type AmbushIntent = Extract<Intent, { t: 'ambush' }>;
+
+/** «X берёт еду — напасть Засадой?»: my Ambush predators that may attack it, and a clear «Не нападать». */
+export function Ambush(props: Props) {
+  const { view, legal, label } = props;
+  const [step, setStep] = useState<Cid | null>(null);
+  const d = view.pending?.kind === 'ambush' ? view.pending : null;
+  if (!d) return null;
+  const intents = legal.filter((i): i is AmbushIntent => i.t === 'ambush');
+  const decline = intents.find((i) => i.predator === null);
+  const preds = [...new Set(intents.filter((i) => i.predator !== null).map((i) => i.predator!))];
+  const go = (id: Cid) => {
+    const opts = intents.filter((i) => i.predator === id);
+    if (opts.length === 1) act(opts[0]);
+    else setStep(id);
+  };
+  const owner = view.animals[d.target]?.owner;
+  return (
+    <>
+      <Head
+        view={view}
+        me={props.me}
+        from={step ?? preds[0]}
+        to={d.target}
+        avatar={owner}
+        kicker="Твой выбор · засада"
+        title={step === null ? 'Засада?' : 'Интеллект'}
+        prompt={step === null ? `${label(d.target)} берёт еду — напасть Засадой?` : `Что ${label(step)} не заметит у ${label(d.target)}?`}
+        label={label}
+      />
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {step === null ? (
+          <>
+            {preds.map((id) => (
+              <TraitButton key={id} trait="ambush" onClick={() => go(id)} data-tip={TRAITS.ambush.text}>
+                {preds.length > 1 ? `Напасть: ${label(id)}` : 'Напасть из засады'}
+              </TraitButton>
+            ))}
+            {decline && (
+              <button className="btn secondary" onClick={() => act(decline)}>
+                Не нападать
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <IgnorePick
+              options={intents.filter((i) => i.predator === step).map((i) => i.ignore ?? null)}
+              none="Не тратить Интеллект"
+              onPick={(ig) => act(intents.find((i) => i.predator === step && (i.ignore ?? null) === ig)!)}
+            />
+            <button className="btn secondary small" onClick={() => setStep(null)}>
+              Назад
+            </button>
+          </>
+        )}
+      </div>
+      <div className="dp-hint">Съешь — фишка останется в кормовой базе. Норное и Раковина от засады не спасают.</div>
+    </>
+  );
+}
+
+/** Intellect: the target is picked; which of its traits the predator ignores (or keep Intellect for later). */
+export function IntellectStep(props: Props & { predator: Cid; target: Cid }) {
+  const { view, label } = props;
+  const opts = props.legal.filter((i): i is Extract<Intent, { t: 'attack' }> => i.t === 'attack' && i.predator === props.predator && i.target === props.target);
+  return (
+    <>
+      <Head
+        view={view}
+        me={props.me}
+        from={props.predator}
+        to={props.target}
+        kicker="Твой ход · охота"
+        title="Интеллект"
+        prompt={`Что ${label(props.predator)} не заметит у ${label(props.target)}? Раз за ход`}
+        label={label}
+      />
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        <IgnorePick options={opts.map((i) => i.ignore ?? null)} none="Не тратить Интеллект" onPick={(ig) => act(opts.find((i) => (i.ignore ?? null) === ig)!)} />
+        <button className="btn secondary small" onClick={cancel}>
+          Отмена
+        </button>
+      </div>
+    </>
+  );
+}

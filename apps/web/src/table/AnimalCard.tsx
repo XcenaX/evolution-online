@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { CARD_DEFS, TRAITS, isFed, need, pendingAttack, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
 import { Token } from '../art/bits';
-import { ART_RIGHT, LIZARD, TraitPic, headTone, traitEn } from '../art/print';
+import { ART_RIGHT, LIZARD, SpecBadge, TraitPic, headTone, traitArt, traitEn } from '../art/print';
 import { TRAIT_COLOR, TraitIcon } from '../art/traits';
 import { useDirector } from '../director/director';
 import { CardFace } from './Cards';
@@ -64,8 +64,11 @@ export function AnimalCard(props: {
     if (!e) return false;
     if (e.e === 'attack') return e.target === a.id;
     if (e.e === 'redirected') return e.to === a.id;
+    if (e.e === 'ambush') return e.target === a.id;
     return false;
   });
+  // an Ambush window of mine: the animal taking food wears the crosshair
+  const ambushed = useDirector((s) => live && s.idle && s.legal.some((i) => i.t === 'ambush') && s.view?.pending?.kind === 'ambush' && s.view.pending.target === a.id);
   const labels = useDirector((s) => s.labels);
   const [peek, setPeek] = useState(false);
   // the folded stack unfolded (hover, or a tap on touch)
@@ -90,7 +93,12 @@ export function AnimalCard(props: {
   const shown = mode === 'fold' ? Math.max(0, Math.floor((room - THIN) / THIN + 0.01)) : items.length;
   const back = mine ? CARD_DEFS[view.cards[a.id]] : undefined;
   const lastFilledFat = lessFat ? a.traits.map((t) => (t.trait === 'fatTissue' && t.fat ? t.cid : -1)).filter((c) => c >= 0).pop() : undefined;
-  const attacked = !props.still && (aimed || pendingAttack(view)?.target === a.id);
+  const attacked = !props.still && (aimed || ambushed || pendingAttack(view)?.target === a.id);
+  // «Время летать»: a revealed Anglerfish lies face up (its Carnivore is printed on the card); mine still face down
+  // shows me a hint; flags of the turn
+  const revealed = a.traits.some((t) => t.innate);
+  const secret = mine && !revealed && view.cards[a.id] === 'anglerfish' && a.traits.length === 0 && !view.links.some((l) => l.a === a.id || l.b === a.id);
+  const badge = size === 'sm' ? 12 : 15;
 
   const style: CSSProperties = { ['--pc' as string]: colorOf(view, a.owner) };
   if (props.zi !== undefined) (style as Record<string, string | number>)['--zi'] = props.zi;
@@ -104,6 +112,8 @@ export function AnimalCard(props: {
     mine ? 'mine' : 'theirs',
     fed ? 'fed' : 'hungry',
     a.hibernating ? 'sleeping' : '',
+    a.shelled ? 'shelled' : '',
+    revealed ? 'angler' : '',
     props.target ? `t-${props.target}` : '',
     attacked ? 't-aimed' : '',
     props.selected ? 'selected' : '',
@@ -207,8 +217,22 @@ export function AnimalCard(props: {
             <div className="a-peek">
               <CardFace def={view.cards[a.id]} compact />
             </div>
+          ) : revealed ? (
+            <img className="a-angler" src={traitArt('anglerfish')} alt="Удильщик" draggable={false} />
           ) : (
             <img className="a-liz" src={LIZARD} alt="" draggable={false} />
+          )}
+          {a.shelled && (
+            <span className="a-shell" title="В раковине до конца хода: не атакуется, не получает еду">
+              <img src={traitArt('shell')} alt="" draggable={false} />
+              <b>в раковине</b>
+            </span>
+          )}
+          {secret && !peek && (
+            <span className="a-secret" data-tip="Это твой Удильщик: если нападут на твоё животное без свойств, его можно вскрыть">
+              <img src={traitArt('anglerfish')} alt="" draggable={false} />
+              Удильщик
+            </span>
           )}
           <span className="a-num">{shortNo(props.label)}</span>
           <span className="a-badges">
@@ -221,6 +245,16 @@ export function AnimalCard(props: {
             {a.poisoned && (
               <span className="a-badge poison">
                 <TraitIcon trait="poisonous" size={size === 'sm' ? 12 : 15} color="#c6ff6a" />
+              </span>
+            )}
+            {a.inkUsed && (
+              <span className="a-badge used" data-tip="Чернильное облако уже потрачено в этом ходу">
+                <img src={traitArt('inkCloud')} alt="" width={badge} height={badge} />
+              </span>
+            )}
+            {a.intellectUsed && (
+              <span className="a-badge used" data-tip="Интеллект уже потрачен в этом ходу">
+                <img src={traitArt('intellect')} alt="" width={badge} height={badge} />
               </span>
             )}
           </span>
@@ -335,6 +369,7 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
       {d.food > 0 && <b className="chip-food">+{d.food}</b>}
+      <SpecBadge trait={props.trait} />
       <span className="chip-titles">
         <span className="chip-en">
           {(loose || bridge) && <i>←</i>}
@@ -356,6 +391,8 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string
         </span>
       )}
       <TraitPic trait={props.trait} className="chip-pic" />
+      {/* a Trematode across the gap: +1 for the animal on each side */}
+      {bridge && d.food > 0 && <b className="chip-food right">+{d.food}</b>}
     </div>
   );
 }

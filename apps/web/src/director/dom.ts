@@ -24,6 +24,8 @@ export const at = {
   deck: '[data-deck]',
   bank: '[data-bank]',
   bankToken: '[data-bank] .bank-token:last-child',
+  /** Shell cards waiting in the middle of the table. */
+  shells: '[data-shells]',
   // the middle of the table (the centre itself is in the top bar on a computer)
   center: '[data-stage]',
 };

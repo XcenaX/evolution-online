@@ -1,9 +1,9 @@
 // Feeding: the actions of the selected own animal, as buttons right on top of its card (phones: in the zoom).
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import type { Cid, Intent } from '@evo/engine';
+import { TRAITS, type Cid, type Intent, type TraitId } from '@evo/engine';
 import { Token } from '../art/bits';
-import { director } from '../director/director';
+import { director, useDirector } from '../director/director';
 import { TraitButton } from './Cards';
 import { at, rectOf } from '../director/dom';
 import { cancel, select } from './select';
@@ -11,6 +11,9 @@ import { cancel, select } from './select';
 /** The buttons of one animal's feeding actions; `big` — the phone zoom. `done` runs after a choice. */
 export function ActionButtons({ id, actions, big = false, done }: { id: Cid; actions: Intent[]; big?: boolean; done?: () => void }) {
   const cls = big ? 'btn act' : 'btn small act';
+  const view = useDirector((s) => s.view);
+  // Metamorphose: a second step — which trait card to drop
+  const [meta, setMeta] = useState(false);
   const act = (i: Intent) => {
     cancel();
     done?.();
@@ -27,7 +30,31 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
   const graze = actions.find((i) => i.t === 'graze');
   const hib = actions.find((i) => i.t === 'hibernate');
   const warm = actions.find((i) => i.t === 'homeothermy');
+  const metas = actions.filter((i): i is Extract<Intent, { t: 'metamorphose' }> => i.t === 'metamorphose');
+  const spec = actions.find((i) => i.t === 'specialize');
+  const shell = actions.find((i) => i.t === 'takeShell');
+  const a = view?.animals[id];
+  const specTrait: TraitId = a?.traits.some((t) => t.trait === 'specB') ? 'specB' : 'specA';
+  // a card of this animal: its own trait or a pair card lying beside it
+  const traitOfCard = (cid: Cid): TraitId => a?.traits.find((t) => t.cid === cid)?.trait ?? view?.links.find((l) => l.cid === cid)?.trait ?? 'metamorphose';
   const ic = big ? 20 : 16;
+  if (meta && metas.length)
+    return (
+      <>
+        <span className="action-step">Метаморфоза: что сбросить? (+1 синяя)</span>
+        {metas.map((i) => {
+          const t = traitOfCard(i.card);
+          return (
+            <TraitButton key={i.card} trait={t} className={`${cls} meta-pick`} onClick={() => act(i)} data-tip={TRAITS[t].text}>
+              {TRAITS[t].name}
+            </TraitButton>
+          );
+        })}
+        <button className={`${cls} secondary`} onClick={() => setMeta(false)}>
+          Назад
+        </button>
+      </>
+    );
   return (
     <>
       {actions.length === 0 && <span className="action-none">Этому животному сейчас нечего делать</span>}
@@ -62,6 +89,21 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
           Ещё еда (Теплокровность)
         </TraitButton>
       )}
+      {spec && (
+        <TraitButton trait={specTrait} className={cls} onClick={() => act(spec)} data-tip="Красная фишка не из кормовой базы">
+          Специализация: еда
+        </TraitButton>
+      )}
+      {metas.length > 0 && (
+        <TraitButton trait="metamorphose" className={cls} onClick={() => setMeta(true)} data-tip="Сбросить своё свойство и получить синюю фишку">
+          Метаморфоза…
+        </TraitButton>
+      )}
+      {shell && (
+        <TraitButton trait="shell" className={cls} onClick={() => act(shell)} data-tip="Переложить раковину из центра стола на это животное">
+          Занять раковину
+        </TraitButton>
+      )}
       {hib && (
         <TraitButton trait="hibernation" className={cls} onClick={() => act(hib)}>
           Впасть в спячку
@@ -77,6 +119,16 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
  */
 export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
   const [pos, setPos] = useState<{ l: number; t: number; w: number; h: number } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // a long list of buttons (Metamorphose: which card) grows upwards rather than off the bottom of the window
+  const [lift, setLift] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || !pos) return;
+    const over = el.getBoundingClientRect().bottom + lift - (innerHeight - 6);
+    const next = Math.max(0, Math.round(over));
+    if (Math.abs(next - lift) > 1) setLift(next);
+  });
   useLayoutEffect(() => {
     let raf = 0;
     const tick = () => {
@@ -97,8 +149,9 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
   const left = Math.max(6, Math.min(innerWidth - w - 6, pos.l + pos.w / 2 - w / 2));
   return (
     <motion.div
+      ref={box}
       className="action-pop on-card"
-      style={{ left, top: pos.t + off, width: w, minHeight: pos.h - off }}
+      style={{ left, top: pos.t + off - lift, width: w, minHeight: pos.h - off }}
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       onClick={(e) => e.stopPropagation()}

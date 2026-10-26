@@ -2,11 +2,12 @@
 // and the turn queue (ЭСБМ Center + QueueBar).
 import { Fragment, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { PlayerView } from '@evo/engine';
-import { LizardBack } from '../art/print';
+import type { Intent, PlayerView } from '@evo/engine';
+import { LizardBack, traitArt } from '../art/print';
 import { DieFace, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
-import type { PhaseShown } from '../director/director';
+import { director, useDirector, type PhaseShown } from '../director/director';
+import { cancel, select, useSel } from './select';
 import { colorOf } from './layout';
 import { Avatar, turnQueue, whoName } from './players';
 
@@ -60,6 +61,45 @@ export function QueueBar({ view, me }: { view: PlayerView; me: string }) {
         </Fragment>
       ))}
     </div>
+  );
+}
+
+/**
+ * Shells lying in the middle of the table after their animals died («Время летать»): a small sand card with the
+ * count. On my feeding turn a click picks the animal to take one (a single choice is taken at once).
+ */
+export function Shells({ view }: { view: PlayerView }) {
+  const legal = useDirector((s) => s.legal);
+  const sel = useSel((s) => s.sel);
+  const shells = view.shells ?? [];
+  if (!shells.length) return null;
+  const takes = legal.filter((i): i is Extract<Intent, { t: 'takeShell' }> => i.t === 'takeShell');
+  const can = takes.length > 0;
+  const on = sel.kind === 'shell';
+  return (
+    <button
+      className={`shells ${can ? 'can' : ''} ${on ? 'on' : ''}`}
+      data-shells
+      data-tip={can ? 'Раковина ждёт хозяина: вместо взятия еды переложи её на своё животное' : 'Раковины ждут хозяина: любой может взять одну вместо еды в свой ход'}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!can) return;
+        if (on) return cancel();
+        // one shell card is as good as another: offer the animals for the first one
+        const card = takes[0].card;
+        const mine = takes.filter((i) => i.card === card);
+        if (mine.length === 1) {
+          cancel();
+          director.send(mine[0]);
+        } else select({ kind: 'shell', card });
+      }}
+    >
+      <img src={traitArt('shell')} alt="" draggable={false} />
+      <span className="shells-text">
+        <small>Раковина</small>
+        <b>×{shells.length}</b>
+      </span>
+    </button>
   );
 }
 
@@ -154,6 +194,7 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
             </div>
           </div>
         </div>
+        <Shells view={view} />
         {props.action && <div className="center-act">{props.action}</div>}
         {props.inline && <QueueBar view={view} me={props.me} />}
       </div>
@@ -214,6 +255,7 @@ export function CenterBar({ view, me }: { view: PlayerView; me: string }) {
           </span>
         )}
       </div>
+      <Shells view={view} />
       {items.length > 0 && (
         <div className="tbc-queue" aria-label="Очередь хода">
           <small>Очередь</small>

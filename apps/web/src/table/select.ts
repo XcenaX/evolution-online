@@ -11,7 +11,11 @@ export type Selection =
   /** Feeding: own animal clicked, its actions are shown. */
   | { kind: 'animal'; id: Cid }
   | { kind: 'attack'; predator: Cid }
-  | { kind: 'piracy'; pirate: Cid };
+  /** Intellect: the target is picked, now which of its traits the predator ignores. */
+  | { kind: 'intellect'; predator: Cid; target: Cid }
+  | { kind: 'piracy'; pirate: Cid }
+  /** A Shell from the middle of the table: pick my animal for it. */
+  | { kind: 'shell'; card: Cid };
 
 /**
  * `journal`: the journal drawer is open (closed by default, as in ЭСБМ). `ghost`: a «play as an animal» button is
@@ -34,6 +38,7 @@ export function targetsFor(sel: Selection, legal: Intent[]): Map<Cid, Intent[]> 
     }
     if (sel.kind === 'attack' && i.t === 'attack' && i.predator === sel.predator) add(i.target, i);
     if (sel.kind === 'piracy' && i.t === 'piracy' && i.pirate === sel.pirate) add(i.target, i);
+    if (sel.kind === 'shell' && i.t === 'takeShell' && i.card === sel.card) add(i.animal, i);
   }
   return m;
 }
@@ -47,6 +52,9 @@ export function actionsOf(id: Cid, legal: Intent[]): Intent[] {
       case 'hibernate':
       case 'graze':
       case 'homeothermy':
+      case 'metamorphose':
+      case 'specialize':
+      case 'takeShell':
         return i.animal === id;
       case 'attack':
         return i.predator === id;

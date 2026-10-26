@@ -246,6 +246,36 @@ function Poof({ f }: { f: FxOf<'poof'> }) {
   );
 }
 
+/** Ink cloud: dark violet puffs swell over the animal and drift apart. */
+function InkCloud({ f }: { f: FxOf<'ink'> }) {
+  const pts = usePoints(f.at);
+  if (!pts) return null;
+  const p = pts[0];
+  const d = f.ms / 1000;
+  const puffs = [
+    [0, 0, 46],
+    [-30, -12, 34],
+    [28, -16, 36],
+    [-22, 20, 30],
+    [26, 18, 32],
+    [0, -30, 28],
+  ];
+  return (
+    <div className="fx-ink" style={{ left: p.x, top: p.y }}>
+      {puffs.map(([x, y, r], i) => (
+        <motion.span
+          key={i}
+          className="fx-ink-puff"
+          style={{ width: r * 2, height: r * 2, marginLeft: -r, marginTop: -r }}
+          initial={{ x: 0, y: 0, scale: 0.2, opacity: 0 }}
+          animate={{ x: [0, x, x * 1.8], y: [0, y, y * 1.8 - 14], scale: [0.2, 1.15, 1.5], opacity: [0, 0.95, 0] }}
+          transition={{ duration: d, delay: i * 0.04, times: [0, 0.35, 1], ease: 'easeOut' }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Vanish({ f }: { f: FxOf<'vanish'> }) {
   return (
     <motion.div
@@ -311,6 +341,8 @@ export function FxLayer() {
             return <Showcase key={f.id} f={f} />;
           case 'poof':
             return <Poof key={f.id} f={f} />;
+          case 'ink':
+            return <InkCloud key={f.id} f={f} />;
           case 'bite':
             return <Bite key={f.id} f={f} />;
           case 'vanish':

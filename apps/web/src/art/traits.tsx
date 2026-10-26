@@ -1,6 +1,7 @@
 // Original placeholder icons for the traits (24×24, drawn with currentColor). Not publisher art.
 import type { TraitId } from '@evo/engine';
 import type { ReactNode } from 'react';
+import { traitArt } from './print';
 
 /** Accent colour of a trait: hunting — red, food — amber/green, defence — blue, pair traits — violet. */
 export const TRAIT_COLOR: Record<TraitId, string> = {
@@ -26,18 +27,18 @@ export const TRAIT_COLOR: Record<TraitId, string> = {
   shy: '#8fb3a8',
   rStrategy: '#d1739a',
   homeothermy: '#e0662e',
-  // «Время летать»: placeholder colours until the table gets its own art
+  // «Время летать»: the accents follow the header tones (art/print.tsx)
   viviparous: '#d98aa6',
-  ambush: '#a8402f',
-  intellect: '#6c63c9',
+  ambush: '#3f9a3a',
+  intellect: '#e0609a',
   metamorphose: '#3f9e8f',
-  flight: '#5aa7d9',
-  shell: '#a07c52',
+  flight: '#3b97dd',
+  shell: '#c39a5a',
   specA: '#c98f2a',
   specB: '#9a8f2a',
-  trematode: '#9c3f78',
-  anglerfish: '#2f5d8f',
-  inkCloud: '#3b3f6b',
+  trematode: '#9a6fd0',
+  anglerfish: '#1f4f7a',
+  inkCloud: '#5a4a9a',
   // «Континенты»: placeholder colours until the table gets its own art
   herding: '#8a7a4f',
   migration: '#4f8fa8',
@@ -182,12 +183,11 @@ const ICONS = {
   ),
 } as Record<TraitId, ReactNode>;
 
-// «Время летать»: one placeholder glyph for all of them until they get icons of their own
-const PLACEHOLDER = <circle {...S} cx="12" cy="12" r="7.5" />;
-for (const t of ['viviparous', 'ambush', 'intellect', 'metamorphose', 'flight', 'shell', 'specA', 'specB', 'trematode', 'anglerfish', 'inkCloud'] as const)
-  ICONS[t] = PLACEHOLDER;
+// «Время летать» has no drawn glyphs: these traits show their picture from the rules instead
+const ART_ICON = new Set<TraitId>(['viviparous', 'ambush', 'intellect', 'metamorphose', 'flight', 'shell', 'specA', 'specB', 'trematode', 'anglerfish', 'inkCloud']);
 
 export function TraitIcon({ trait, size = 18, color }: { trait: TraitId; size?: number; color?: string }) {
+  if (ART_ICON.has(trait)) return <img className="trait-icon art" src={traitArt(trait)} width={size} height={size} alt="" draggable={false} style={{ flex: 'none', objectFit: 'contain' }} />;
   return (
     <svg className="trait-icon" width={size} height={size} viewBox="0 0 24 24" style={{ color: color ?? TRAIT_COLOR[trait], flex: 'none' }} aria-hidden>
       {ICONS[trait]}

@@ -42,6 +42,8 @@ export function statusLine(a: {
     const atk = pendingAttack(view)!;
     return { text: `${an(atk.predator)} нападает на твоё животное ${an(atk.target)}! Выбери защиту`, tone: 'must' };
   }
+  if (legal.some((i) => i.t === 'ambush') && view.pending?.kind === 'ambush')
+    return { text: `${an(view.pending.target)} берёт еду — можно напасть из засады`, tone: 'must' };
   if (view.phase === 'development') {
     if (sel.kind === 'trait') {
       const t = CARD_DEFS[view.cards[sel.cid]].traits[sel.side]!;
@@ -56,6 +58,8 @@ export function statusLine(a: {
   const end = legal.find((i) => i.t === 'endTurn');
   if (sel.kind === 'attack') return { text: `Кого атакует ${an(sel.predator)}? Ткни в цель`, tone: 'me' };
   if (sel.kind === 'piracy') return { text: `У кого крадёт ${an(sel.pirate)}? Ткни в цель`, tone: 'me' };
+  if (sel.kind === 'intellect') return { text: `Интеллект: что ${an(sel.predator)} не заметит у ${an(sel.target)}?`, tone: 'me' };
+  if (sel.kind === 'shell') return { text: 'Раковина: ткни в своё животное, которое её займёт (Esc — отмена)', tone: 'me' };
   if (sel.kind === 'animal') return { text: `${an(sel.id)}: выбери действие над карточкой`, tone: 'me' };
   if (!end) return { text: 'Твой ход: нажми на своё животное и возьми еду', tone: 'must' };
   if (view.feeding.mainDone) return { text: 'Еда взята. Можно применить свойства или «Завершить ход»', tone: 'me' };

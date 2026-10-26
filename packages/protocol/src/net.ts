@@ -40,7 +40,7 @@ export interface RoomState {
   seats: SeatInfo[];
   started: boolean;
   finished: boolean;
-  /** Card sets of the game (chosen by the host at the start). */
+  /** Card sets of the game: picked by the host in the lobby (everybody sees them), fixed at the start. */
   sets: CardSet[];
   minSeats: number;
   maxSeats: number;
@@ -88,7 +88,9 @@ export interface C2S {
   'room:addBot': { kind: NetBotKind };
   /** Host: remove a bot or kick a human before the start. */
   'room:remove': { pid: Pid };
-  /** `sets` must include 'base'; defaults to the base set alone. */
+  /** Host, before the start: the card sets of the game (must include 'base'). */
+  'room:sets': { sets: CardSet[] };
+  /** `sets` must include 'base'; defaults to the sets picked in the lobby. */
   'room:start': { sets?: CardSet[] };
   /** Host: turn an absent human seat into a bot (only after the player is gone for a minute). */
   'room:replace': { pid: Pid };
@@ -107,6 +109,7 @@ export interface C2SAck {
   'room:leave': Ack;
   'room:addBot': Ack;
   'room:remove': Ack;
+  'room:sets': Ack;
   'room:start': Ack;
   'room:replace': Ack;
   'game:intent': Ack;

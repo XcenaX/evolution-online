@@ -33,6 +33,8 @@ export type FxSpec =
   | { kind: 'arrow'; from: Target; to: Target; tone: 'attack' | 'mimicry' | 'steal'; ms: number }
   | { kind: 'showcase'; trait: TraitId; from: Pt; to: Target; by: string; pair: boolean; ms: number }
   | { kind: 'poof'; at: Target; ms: number }
+  /** Ink cloud: a dark puff over an animal. */
+  | { kind: 'ink'; at: Target; ms: number }
   /** A food token rising off an animal and fading (food is cleared at the end of a turn). */
   | { kind: 'vanish'; at: Pt; color: 'red' | 'blue'; ms: number }
   | { kind: 'bite'; at: Target; ms: number }
@@ -44,8 +46,19 @@ export type FxSpec =
 export type Panel = { view: PlayerView; me: Pid } & (
   | { t: 'turn'; turn: number; last: boolean; first: Pid }
   | { t: 'food'; dice: number[]; food: number }
-  | { t: 'attack'; predator: Animal; target: Animal; labels: Record<Cid, string> }
-  | { t: 'outcome'; result: 'eaten' | 'escaped' | 'caught' | 'tail' | 'mimicry'; predator?: Animal; target: Animal; to?: Animal; roll?: number; trait?: TraitId; labels: Record<Cid, string> }
+  | { t: 'attack'; predator: Animal; target: Animal; labels: Record<Cid, string>; via?: 'ambush' | 'anglerfish' }
+  | { t: 'ambush'; predator: Animal; target: Animal; labels: Record<Cid, string> }
+  | { t: 'angler'; angler: Animal; predator: Animal; labels: Record<Cid, string> }
+  | {
+      t: 'outcome';
+      result: 'eaten' | 'escaped' | 'caught' | 'tail' | 'mimicry' | 'shell' | 'ink';
+      predator?: Animal;
+      target: Animal;
+      to?: Animal;
+      roll?: number;
+      trait?: TraitId;
+      labels: Record<Cid, string>;
+    }
   | { t: 'extinction'; dead: { animal: Animal; reason: 'hunger' | 'poison' }[]; labels: Record<Cid, string> }
   | { t: 'end'; winners: Pid[] }
 );
@@ -223,7 +236,7 @@ function playNext() {
   const sp = s.speed;
   const beatMs = eventBeatMs(frame.e);
   set({ playing: true, idle: false, legal: [], queued: queue.length, current: frame.e });
-  if (frame.e.e === 'animalPlayed') labelNew(frame.e.by, frame.e.animal, next);
+  if (frame.e.e === 'animalPlayed' || frame.e.e === 'born') labelNew(frame.e.by, frame.e.animal, next);
   pushLog(frame.e, next);
 
   let switched = false;
@@ -372,7 +385,7 @@ export const director = {
     cancelAll();
     const v = final?.view ?? get().view;
     for (const f of queue) {
-      if (f.e.e === 'animalPlayed') labelNew(f.e.by, f.e.animal, f.view);
+      if (f.e.e === 'animalPlayed' || f.e.e === 'born') labelNew(f.e.by, f.e.animal, f.view);
       pushLog(f.e, f.view);
     }
     queue = [];

@@ -60,7 +60,10 @@ export function seatStatus(v: PlayerView, pid: string, actor: string | null): Se
       ? { key: 'winner', label: 'Победа', tip: 'Больше всех очков' }
       : { key: 'out', label: 'Финиш', tip: 'Игра окончена' };
   }
-  if (v.pending && v.pending.who === pid) return { key: 'defend', label: 'Защищается', tip: 'На его животное напали: выбирает защиту' };
+  if (v.pending && v.pending.who === pid)
+    return v.pending.kind === 'ambush'
+      ? { key: 'defend', label: 'В засаде', tip: 'Решает, напасть ли из засады на того, кто берёт еду' }
+      : { key: 'defend', label: 'Защищается', tip: 'На его животное напали: выбирает защиту' };
   if (actor === pid) return { key: 'active', label: 'Ходит', tip: v.phase === 'development' ? 'Выкладывает карты' : 'Кормится или охотится' };
   if (v.phase === 'development' && p?.passed) return { key: 'pass', label: 'Пас', tip: 'В этом ходу больше не выкладывает карты' };
   return { key: 'wait', label: 'Ждёт', tip: 'Ждёт своей очереди' };

@@ -57,6 +57,28 @@ describe('lobby', () => {
     expect((await host2.call('room:start', { sets: ['gift'] })).ok).toBe(false);
   });
 
+  it('shows the sets the host picks in the lobby to everybody and starts with them («Время летать» too)', async () => {
+    const s = await boot();
+    const host = await client(s, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    const guest = await client(s, 'Боб');
+    expect((await guest.join(created.code)).ok).toBe(true);
+    expect((await host.call('room:sets', { sets: ['base', 'gift', 'fly'] })).ok).toBe(true);
+    await until(() => guest.room?.sets.includes('fly') && guest.room.sets.includes('gift'), 'the guest sees the sets');
+    // only the host picks, and only known sets with the base one
+    expect((await guest.call('room:sets', { sets: ['base'] })).ok).toBe(false);
+    expect((await host.call('room:sets', { sets: ['base', 'moon'] as never })).ok).toBe(false);
+    expect((await host.call('room:sets', { sets: ['fly'] })).ok).toBe(false);
+    expect((await host.call('room:sets', { sets: ['base', 'fly'] })).ok).toBe(true);
+    // a start without sets takes the ones picked in the lobby
+    expect((await host.call('room:start', {})).ok).toBe(true);
+    const room = s.built.rooms.get(created.code)!;
+    expect(room.state!.sets).toEqual(['base', 'fly']);
+    expect(cardCount(room.state!)).toBe(84 + 42);
+    expect((await host.call('room:sets', { sets: ['base'] })).ok).toBe(false);
+  });
+
   it('starts a «Континенты» game: 10 cards each, animals in locations', async () => {
     const s = await boot();
     const host = await client(s, 'Алиса');

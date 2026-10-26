@@ -357,13 +357,27 @@ export class Room {
 
   // --- game -------------------------------------------------------------------------------------------------
 
-  start(by: Pid | null, sets: unknown = ['base']) {
-    this.requireHost(by);
-    this.requireLobby();
+  /** Card sets from a client: known ones only, the base set among them. */
+  private parseSets(sets: unknown): CardSet[] {
     const known = Object.keys(SETS);
     if (!Array.isArray(sets) || !sets.includes('base') || sets.some((x) => !known.includes(x)))
       throw new RoomError('bad_request', 'Неизвестный набор карт');
-    this.sets = [...new Set(sets as CardSet[])];
+    return [...new Set(sets as CardSet[])];
+  }
+
+  /** Host picks the card sets in the lobby: everybody in the room sees them before the start. */
+  setSets(by: Pid | null, sets: unknown) {
+    this.requireHost(by);
+    this.requireLobby();
+    this.sets = this.parseSets(sets);
+    this.touch();
+    this.hooks.room(this);
+  }
+
+  start(by: Pid | null, sets: unknown = this.sets) {
+    this.requireHost(by);
+    this.requireLobby();
+    this.sets = this.parseSets(sets);
     if (this.seats.length < MIN_SEATS) throw new RoomError('not_enough_players', `Нужно хотя бы ${MIN_SEATS} игрока`);
     this.seed = randomInt(1, 2 ** 31 - 1);
     const { state, frames } = createGameWithFrames(this.gameOptions());

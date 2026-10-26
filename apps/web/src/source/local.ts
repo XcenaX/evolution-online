@@ -11,6 +11,8 @@ export interface LocalOptions {
   sets?: CardSet[];
   /** Pause before a bot acts, after the table went idle. */
   thinkMs?: number;
+  /** Dev / browser checks: start from this hand-made position (its players must match `me` and the bots). */
+  state?: GameState;
 }
 
 export function localSource(opts: LocalOptions): GameSource {
@@ -18,7 +20,7 @@ export function localSource(opts: LocalOptions): GameSource {
   const rand = botRand(seed);
   const players = [{ id: opts.me.id, name: opts.me.name }, ...opts.bots.map((b, i) => ({ id: `bot${i + 1}`, name: b.name, isBot: true }))];
   const kinds = new Map(opts.bots.map((b, i) => [`bot${i + 1}`, b.kind]));
-  const created = createGameWithFrames({ seed, players, sets: opts.sets });
+  const created = opts.state ? { state: opts.state, frames: [] as Frame[] } : createGameWithFrames({ seed, players, sets: opts.sets });
   let state: GameState = created.state;
   let seq = 0;
   let last: GameUpdate = updateFor(seq, state, created.frames, opts.me.id);

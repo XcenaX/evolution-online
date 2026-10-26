@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_NAME_LENGTH, normalizeRoomCode, type NetBotKind, type RoomState } from '@evo/protocol';
 import type { GameSource } from '../source/types';
 import { onlineSource } from '../source/online';
+import { SetPicker, normalSets } from '../menu/SetPicker';
 import {
   OnlineSession,
   inviteLink,
@@ -33,7 +34,6 @@ export function OnlineLobby({ onGame, onBack }: OnlineLobbyProps) {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [notices, setNotices] = useState<Notice[]>([]);
-  const [gift, setGift] = useState(false);
   const [name, setName] = useState(savedName);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -249,16 +249,23 @@ export function OnlineLobby({ onGame, onBack }: OnlineLobbyProps) {
               + Случайный бот
             </button>
           </div>
-          <label className="olb-check">
-            <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} /> Подарочные карты (+18: Пугливое, r-Стратегия, Теплокровность)
-          </label>
-          <button className="olb-primary" disabled={!ready} onClick={() => act(session?.start(gift ? ['base', 'gift'] : ['base']))}>
+          <div className="olb-sets">
+            <span className="olb-label">Части</span>
+            <SetPicker sets={normalSets(room.sets)} onChange={(sets) => act(session?.setSets(sets))} />
+          </div>
+          <button className="olb-primary" disabled={!ready} onClick={() => act(session?.start())}>
             Начать игру
           </button>
           {!ready && <p className="olb-hint">Нужно хотя бы {room.minSeats} игрока — позовите друга или добавьте бота.</p>}
         </div>
       ) : (
-        <p className="olb-hint">Ждём, пока хозяин начнёт игру…</p>
+        <div className="olb-card">
+          <div className="olb-sets">
+            <span className="olb-label">Части (выбирает хозяин)</span>
+            <SetPicker sets={normalSets(room.sets)} readOnly />
+          </div>
+          <p className="olb-hint">Ждём, пока хозяин начнёт игру…</p>
+        </div>
       )}
 
       {notices.length > 0 && (

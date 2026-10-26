@@ -317,8 +317,12 @@ export class OnlineSession {
   remove(pid: Pid) {
     return this.call('room:remove', { pid });
   }
-  start(sets: CardSet[] = ['base']) {
-    return this.call('room:start', { sets });
+  /** Host: the card sets of the game, shown to everybody in the room. */
+  setSets(sets: CardSet[]) {
+    return this.call('room:sets', { sets });
+  }
+  start(sets?: CardSet[]) {
+    return this.call('room:start', sets ? { sets } : {});
   }
   replace(pid: Pid) {
     return this.call('room:replace', { pid });

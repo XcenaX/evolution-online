@@ -5,6 +5,7 @@ import { TRAITS, type PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
 import { AnimalCard } from './AnimalCard';
 import { colorOf } from './layout';
+import { SetTags } from '../menu/SetPicker';
 
 export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerView; onClose(): void; onRestart?: () => void; onExit(): void }) {
   const r = view.result!;
@@ -19,6 +20,9 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
       <motion.div className="modal gameover panel-wood" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }}>
         <div className="go-title">{won ? 'Твой вид победил!' : `Победа: ${r.winners.map(name).join(', ')}`}</div>
         <div className="go-sub">{won ? 'Естественный отбор на твоей стороне' : 'Эволюция бывает жестока. Ещё партию?'}</div>
+        <div className="go-sets">
+          <SetTags sets={view.sets ?? ['base']} />
+        </div>
         <div className="go-table-wrap">
           <table className="go-table">
             <thead>
@@ -27,7 +31,7 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
                 <th>Игрок</th>
                 <th data-tip="2 очка за каждое выжившее животное">Животные</th>
                 <th data-tip="1 очко за каждое свойство">Свойства</th>
-                <th data-tip="Доп. потребность в еде: Хищник, Большой +1, Паразит +2">Бонус</th>
+                <th data-tip="Доп. потребность в еде: свойства с «+1» / «+2» на шапке (Хищник, Большой, Интеллект, Трематода… Паразит +2)">Бонус</th>
                 <th>Итого</th>
                 <th data-tip="При равенстве очков побеждает тот, у кого больше сброс">Сброс</th>
               </tr>
@@ -85,7 +89,8 @@ function Breakdown({ view, pid, labels, title }: { view: PlayerView; pid: string
           const a = view.animals[id];
           if (!a) return null;
           const links = view.links.filter((l) => l.a === id);
-          const bonus = a.traits.reduce((s, t) => s + TRAITS[t.trait].food, 0);
+          // (a Trematode adds +1 to each animal of its pair)
+          const bonus = a.traits.reduce((s, t) => s + TRAITS[t.trait].food, 0) + (a.pairNeed ?? 0);
           const pts = 2 + a.traits.length + links.length + bonus;
           // the survivor as on the table: its card with every trait named, and what it brought
           return (
