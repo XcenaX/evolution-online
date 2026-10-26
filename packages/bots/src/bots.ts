@@ -1,8 +1,11 @@
 // Bots choose among engine.legalActions(); they never touch the state directly.
 import {
+  CONTINENTS_FOOD,
   TRAITS,
   apply,
+  continentsGame,
   filledFat,
+  foodAt,
   canReceiveFood,
   cardTraits,
   has,
@@ -12,6 +15,7 @@ import {
   type Animal,
   type GameState,
   type Intent,
+  type Loc,
   type Pid,
 } from '@evo/engine';
 
@@ -39,14 +43,24 @@ export const randomBot: Bot = {
   },
 };
 
-const PROTECTION = ['camouflage', 'big', 'swimming', 'burrowing', 'running', 'tailLoss', 'mimicry', 'poisonous', 'flight', 'shell', 'inkCloud'] as const;
+const PROTECTION = ['camouflage', 'big', 'swimming', 'burrowing', 'running', 'tailLoss', 'mimicry', 'poisonous', 'flight', 'shell', 'inkCloud', 'herding', 'cnidocytes'] as const;
 const protectedScore = (a: Animal) => PROTECTION.filter((t) => has(a, t)).length;
+
+/** Average food of a location's bank per turn (Continents). */
+function locFood(s: GameState, loc: Loc): number {
+  const t = CONTINENTS_FOOD[s.players.length];
+  return loc === 'ocean' ? t.ocean : t[loc][0] * 3.5 + t[loc][1];
+}
 
 function expectedFood(s: GameState): number {
   const n = s.players.length;
+  if (continentsGame(s)) return (locFood(s, 'laurasia') + locFood(s, 'gondwana') + locFood(s, 'ocean')) / n;
   const table: Record<number, number> = { 2: 5.5, 3: 7, 4: 9, 5: 12.5, 6: 14.5, 7: 16, 8: 18 };
   return (table[n] ?? 8) / n;
 }
+
+/** Continents: how roomy a location is — its average food per animal living there (one more counted). */
+const roominess = (s: GameState, loc: Loc) => locFood(s, loc) / (1 + Object.values(s.animals).filter((a) => a.loc === loc).length);
 
 function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
   const me = s.players.find((p) => p.id === pid)!;
@@ -55,9 +69,11 @@ function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
   const share = expectedFood(s) + 1;
   if (a.t === 'pass') return me.hand.length <= 1 ? 2.5 : 1;
   if (a.t === 'playAnimal') {
-    if (s.lastTurn) return 0.5;
-    if (mine.length < 2) return 6;
-    return myNeed + 1 <= share + 1 ? 4 : 1.5;
+    // Continents: a roomier continent is better
+    const room = a.loc ? Math.min(1, roominess(s, a.loc) * 0.15) : 0;
+    if (s.lastTurn) return 0.5 + room;
+    if (mine.length < 2) return 6 + room;
+    return (myNeed + 1 <= share + 1 ? 4 : 1.5) + room;
   }
   if (a.t !== 'playTrait') return 0;
   const trait = cardTraits(s, a.cid)[a.side]!;
@@ -77,6 +93,13 @@ function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
   if (trait === 'fatTissue') v += 0.8;
   if (trait === 'cooperation' || trait === 'communication') v += 0.7;
   if (trait === 'scavenger' || trait === 'piracy') v += 0.6;
+  // «Континенты»
+  if (trait === 'neoplasm') return target.traits.length <= 1 ? 5.5 : 4 - target.traits.length * 0.4;
+  if (trait === 'aedificator') v += 1.5;
+  if (trait === 'migration' || trait === 'recombination') v += 0.3;
+  if (trait === 'regeneration') v += 0.8;
+  // Swimming takes the animal to the Ocean: steady food, a point at the end
+  if (trait === 'swimming' && continentsGame(s)) v += roominess(s, 'ocean') > 1 ? 1 : -0.5;
   return v;
 }
 
@@ -127,11 +150,30 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
     case 'attack': {
       const pred = s.animals[a.predator];
       const t = s.animals[a.target];
-      if (isFed(pred) && s.feeding.food > 0) return 0.5;
+      const food = foodAt(s, pred.loc);
+      if (isFed(pred) && food > 0) return 0.5;
       let v = preyScore(s, pid, t, a.ignore);
-      if (s.feeding.food === 0) v += 2;
+      if (food === 0) v += 2;
       return v;
     }
+    case 'migrate': {
+      // worth the whole sub-turn only for a hungry animal whose bank is empty, towards food (or to the Ocean at the end)
+      const an = s.animals[a.animal];
+      const from = foodAt(s, an.loc);
+      const to = foodAt(s, a.to);
+      let v = !isFed(an) && from === 0 && to > 0 ? 2.5 + hunger(s, an) : -1;
+      if (s.lastTurn && a.to === 'ocean' && isFed(an)) v += 2;
+      return v;
+    }
+    case 'follow': {
+      if (a.animal === null) return 1;
+      const d = s.pending as Extract<GameState['pending'], { kind: 'follow' }>;
+      const an = s.animals[a.animal];
+      return !isFed(an) && foodAt(s, d.to) > foodAt(s, d.from) ? 2 : 0;
+    }
+    case 'recombine':
+      // the lookahead sees what the swap does to the food needs; swap only for a reason
+      return -0.5;
     case 'specialize':
       // food out of nowhere: as good as the bank, and the bank stays for the others… and for us
       return 3.3 + hunger(s, s.animals[a.animal]);
@@ -139,7 +181,7 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
       const an = s.animals[a.animal];
       const t = an.traits.find((x) => x.cid === a.card);
       const loss = !t ? 1 : t.trait === 'fatTissue' && t.fat ? 1.5 : (PROTECTION as readonly string[]).includes(t.trait) ? 1.2 : 0.5;
-      return (s.feeding.food === 0 ? 3.5 : 1) + hunger(s, an) * 0.5 - loss;
+      return (foodAt(s, an.loc) === 0 ? 3.5 : 1) + hunger(s, an) * 0.5 - loss;
     }
     case 'takeShell': {
       const an = s.animals[a.animal];
@@ -149,17 +191,18 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
       return 3 + hunger(s, s.animals[a.animal]);
     case 'useFat': {
       const an = s.animals[a.animal];
-      return s.feeding.food === 0 || !canReceiveFood(s, an) ? 3 + a.count : 0.2;
+      return foodAt(s, an.loc) === 0 || !canReceiveFood(s, an) ? 3 + a.count : 0.2;
     }
     case 'piracy':
       return 3.5;
     case 'graze': {
-      const mine = s.players.find((p) => p.id === pid)!.animals.map((id) => s.animals[id]);
+      const loc = s.animals[a.animal].loc;
+      const mine = s.players.find((p) => p.id === pid)!.animals.map((id) => s.animals[id]).filter((an) => an.loc === loc);
       const left = mine.reduce((x, an) => x + Math.max(0, need(an) - an.food), 0);
-      return s.feeding.food > left ? 2.5 : -1;
+      return foodAt(s, loc) > left ? 2.5 : -1;
     }
     case 'hibernate':
-      return s.feeding.food === 0 ? 3 : 0.2;
+      return foodAt(s, s.animals[a.animal].loc) === 0 ? 3 : 0.2;
     case 'endTurn':
       return 1;
     default:
@@ -175,7 +218,8 @@ export function evalState(s: GameState, pid: Pid): number {
     for (const id of p.animals) {
       const a = s.animals[id];
       const n = need(a);
-      if (isFed(a)) pv += 6 + a.traits.length + a.traits.reduce((x, t) => x + TRAITS[t.trait].food, 0);
+      // (an Ocean animal scores one more point at the end)
+      if (isFed(a)) pv += 6 + a.traits.length + a.traits.reduce((x, t) => x + TRAITS[t.trait].food, 0) + (a.loc === 'ocean' ? 1 : 0);
       else pv += (3 * a.food) / n;
       pv += filledFat(a) * 0.8;
       if (a.poisoned) pv -= 9;
