@@ -148,7 +148,7 @@ function ensureLabels(v: PlayerView) {
     for (const id of p.animals)
       if (!labels[id]) {
         counters[p.id] = (counters[p.id] ?? 0) + 1;
-        labels[id] = `${p.name} · ${counters[p.id]}`;
+        labels[id] = `${p.name} · ${v.animals[id]?.no ?? counters[p.id]}`;
         changed = true;
       }
   if (changed) set({ labels });
@@ -157,7 +157,7 @@ function ensureLabels(v: PlayerView) {
 function labelNew(by: string, animal: Cid, v: PlayerView) {
   if (get().labels[animal]) return;
   counters[by] = (counters[by] ?? 0) + 1;
-  set({ labels: { ...get().labels, [animal]: `${nameOf(v, by)} · ${counters[by]}` } });
+  set({ labels: { ...get().labels, [animal]: `${nameOf(v, by)} · ${v.animals[animal]?.no ?? counters[by]}` } });
 }
 
 function pushLog(e: GameEvent, v: PlayerView) {

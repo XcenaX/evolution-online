@@ -14,6 +14,8 @@ export interface TraitOnAnimal {
 export interface Animal {
   id: Cid;
   owner: Pid;
+  /** Owner's running number of this animal (1, 2, …) — a stable name for the table: «Ламарк · 2». */
+  no?: number;
   traits: TraitOnAnimal[];
   /** Red + blue tokens. Yellow tokens live on fat tissue cards. */
   food: number;
@@ -55,6 +57,8 @@ export interface PlayerState {
   discard: Cid[];
   /** Animal ids in the order they were played. */
   animals: Cid[];
+  /** How many animals this player has had so far (numbers new ones). */
+  born?: number;
   passed: boolean;
 }
 

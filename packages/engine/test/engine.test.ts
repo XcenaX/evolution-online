@@ -26,6 +26,7 @@ describe('development', () => {
     const [b1] = hand(s, 'B', ['running']);
     s.players.forEach((p) => (p.passed = false));
     s = run(s, { t: 'playAnimal', by: 'A', cid: a1 }, { t: 'playAnimal', by: 'B', cid: b1 });
+    expect(s.animals[a1].no).toBe(1);
     s = run(s, { t: 'playTrait', by: 'A', cid: t1, side: 1, target: a1 });
     expect(s.animals[a1].traits.map((t) => t.trait)).toEqual(['carnivorous']);
     // B has no cards left and auto-passed; A passes too

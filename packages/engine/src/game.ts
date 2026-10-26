@@ -230,8 +230,7 @@ export function apply(state: GameState, intent: Intent): GameState {
     case 'playAnimal': {
       const p = player(s, intent.by);
       p.hand.splice(p.hand.indexOf(intent.cid), 1);
-      s.animals[intent.cid] = newAnimal(intent.cid, p.id);
-      p.animals.push(intent.cid);
+      addAnimal(s, intent.cid, p.id);
       emit(s, { e: 'animalPlayed', by: p.id, animal: intent.cid });
       nextDeveloper(s, s.current + 1);
       break;
@@ -329,6 +328,13 @@ export function apply(state: GameState, intent: Intent): GameState {
   return s;
 }
 
+function addAnimal(s: GameState, id: Cid, owner: Pid) {
+  const p = player(s, owner);
+  p.born = (p.born ?? 0) + 1;
+  s.animals[id] = { ...newAnimal(id, owner), no: p.born };
+  p.animals.push(id);
+}
+
 function newAnimal(id: Cid, owner: Pid): Animal {
   return {
     id,
@@ -368,8 +374,7 @@ function startTurn(s: GameState) {
   for (const p of breeders)
     for (let k = 0; k < 2 && s.deck.length; k++) {
       const cid = s.deck.shift()!;
-      s.animals[cid] = newAnimal(cid, p.id);
-      p.animals.push(cid);
+      addAnimal(s, cid, p.id);
       emit(s, { e: 'animalPlayed', by: p.id, animal: cid, via: 'rStrategy' });
     }
   emit(s, { e: 'phase', phase: 'development' });
