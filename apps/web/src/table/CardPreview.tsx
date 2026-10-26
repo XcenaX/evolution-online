@@ -28,12 +28,14 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
   if (!def) return null;
   const asAnimal = legal.find((i) => i.t === 'playAnimal' && i.cid === cid);
   const sideOk = (side: number) => legal.some((i) => i.t === 'playTrait' && i.cid === cid && i.side === side);
-  const w = Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190)) / 1.38));
+  // a low landscape window: the card on the left, the buttons on the right
+  const land = window.innerHeight < 500 && window.innerWidth > window.innerHeight;
+  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190)) / 1.38));
   const any = !!asAnimal || def.traits.some((_, s) => sideOk(s));
   return (
     <motion.div className="zoom-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={cancel} onContextMenu={(e) => (e.preventDefault(), cancel())}>
       <motion.div
-        className="zoom-box"
+        className={`zoom-box ${land ? "land" : ""}`}
         initial={{ scale: 0.85, y: 30 }}
         animate={{ scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}

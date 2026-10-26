@@ -776,3 +776,12 @@
 @media (prefers-reduced-motion: reduce) {
   .animal.t-valid .a-art, .animal.actionable .a-art, .aim-mark, .aim-mark svg { animation: none; }
 }
+
+/* phones: long button labels wrap instead of running off the screen */
+.bp-phone .dp-buttons .btn, .zoom-actions .btn { white-space: normal; text-align: center; line-height: 1.15; }
+.bp-phone .dp-buttons .btn { width: 100%; }
+/* a low landscape window: the card zoom puts the card left and the buttons right */
+.zoom-box.land { grid-template-columns: auto minmax(0, 340px); grid-template-rows: auto 1fr auto; align-items: center; column-gap: 16px; }
+.zoom-box.land .zoom-card { grid-row: 1 / span 3; }
+.zoom-box.land .zoom-actions { grid-template-columns: 1fr; width: 100%; }
+.zoom-box.land .zoom-actions .btn { min-height: 42px; padding: 8px 12px; }
