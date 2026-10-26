@@ -213,12 +213,18 @@ export function OppChip(p: {
           ? // Continents: the animals of each location in a little tinted group with its short name
             LOCS.map((loc) => {
               const ids = pl.animals.filter((id) => view.animals[id]?.loc === loc);
-              if (!ids.length) return null;
+              const rems = (view.remnants ?? []).filter((r) => r.owner === pid && r.loc === loc);
+              if (!ids.length && !rems.length) return null;
               return (
                 <span key={loc} className={`mini-loc loc-${loc}`}>
                   <small>{MINI_LOC[loc]}</small>
                   {ids.map((id) => (
                     <MiniAnimal key={id} a={view.animals[id]!} view={view} target={p.targetOf(view.animals[id]!)} onTap={() => p.onAnimal(view.animals[id]!)} />
+                  ))}
+                  {rems.map((r) => (
+                    <span key={`r${r.id}`} className="mini-remnant" data-remnant={r.id} title="Съеденное животное с Регенерацией: отрастёт в вымирание">
+                      <TraitIcon trait="regeneration" size={16} />
+                    </span>
                   ))}
                 </span>
               );

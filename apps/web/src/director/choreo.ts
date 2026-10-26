@@ -425,7 +425,12 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const what = { swimming: 'Водоплавающее', migration: 'Миграция', flight: 'Полёт', suckerfish: 'Прилипала' }[e.via];
       const trait: TraitId = e.via === 'swimming' ? 'swimming' : e.via;
       b.fx({ kind: 'floater', at: r ? { x: r.left + r.width / 2, y: r.top + 20 } : at.animal(e.animal), text: `${what}: ${LOC_TO[e.to]}`, tone: 'trait', trait, ms: 1000 });
-      if (a && el && r && r.width > 0) {
+      if (el && r && r.width > 0 && el.classList.contains('mini')) {
+        // a phone plate's tiny animal: a small card back flies over
+        b.hide(`a${e.animal}`);
+        b.fx({ kind: 'fly', body: 'back', from: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, to: at.animal(e.animal), ms: 800, size: 30, endScale: 1, arc: 30 }, 80);
+        b.reveal(`a${e.animal}`, 900, 'arrive');
+      } else if (a && el && r && r.width > 0) {
         const size = el.classList.contains('sz-lg') ? 'lg' : el.classList.contains('sz-sm') ? 'sm' : 'md';
         const ratio = parseFloat(getComputedStyle(el).getPropertyValue('--art-r')) || 0.7;
         b.hide(`a${e.animal}`);

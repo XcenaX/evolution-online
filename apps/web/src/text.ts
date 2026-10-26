@@ -140,7 +140,7 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
       return { text: `${an(e.animal)}: специализация`, kind: 'food' };
     case 'born':
       return { text: `${an(e.parent)} рождает ${an(e.animal)}${e.last ? ' — колода кончилась, ход последний!' : ''}`, kind: 'play' };
-    // «Континенты» — plain log lines until the table shows these properly
+    // «Континенты»
     case 'aedificator':
       return { text: `${an(e.animal)}: эдификатор, +${e.count} в кормовую базу`, kind: 'food' };
     case 'migration':
