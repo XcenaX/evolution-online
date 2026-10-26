@@ -132,7 +132,8 @@ export interface GameState {
 }
 
 export type Intent =
-  | { t: 'playAnimal'; by: Pid; cid: Cid }
+  /** A new animal goes to the right end of the row, or to the left one with `side: 'left'`. */
+  | { t: 'playAnimal'; by: Pid; cid: Cid; side?: 'left' }
   | { t: 'playTrait'; by: Pid; cid: Cid; side: 0 | 1; target: Cid; target2?: Cid }
   | { t: 'pass'; by: Pid }
   | { t: 'takeFood'; by: Pid; animal: Cid }
@@ -151,7 +152,7 @@ export type GameEvent =
   | { e: 'turnStart'; turn: number; first: Pid; last: boolean }
   | { e: 'phase'; phase: 'development' | 'food' | 'feeding' | 'extinction' }
   /** `via: 'rStrategy'` — born from the deck at the start of the turn, not played from the hand. */
-  | { e: 'animalPlayed'; by: Pid; animal: Cid; via?: 'rStrategy' }
+  | { e: 'animalPlayed'; by: Pid; animal: Cid; via?: 'rStrategy'; side?: 'left' }
   | { e: 'traitPlayed'; by: Pid; trait: TraitId; animal: Cid; animal2?: Cid; cid: Cid }
   | { e: 'passed'; by: Pid }
   | { e: 'foodRolled'; dice: number[]; food: number }

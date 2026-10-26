@@ -151,12 +151,14 @@ function developmentActions(s: GameState, pid: Pid): Intent[] {
   const mine = p.animals.map((id) => s.animals[id]);
   for (const cid of p.hand) {
     out.push({ t: 'playAnimal', by: pid, cid });
+    // pair traits go between neighbours, so where a new animal lies matters
+    if (p.animals.length) out.push({ t: 'playAnimal', by: pid, cid, side: 'left' });
     cardTraits(s, cid).forEach((trait, i) => {
       const side = i as 0 | 1;
       if (TRAITS[trait].pair) {
         for (const a of mine)
           for (const b of mine)
-            if (a.id !== b.id && (trait === 'symbiosis' || a.id < b.id) && canPlayTrait(s, pid, trait, a, b))
+            if (a.id !== b.id && canPlayTrait(s, pid, trait, a, b))
               out.push({ t: 'playTrait', by: pid, cid, side, target: a.id, target2: b.id });
       } else {
         for (const a of all) if (canPlayTrait(s, pid, trait, a)) out.push({ t: 'playTrait', by: pid, cid, side, target: a.id });
@@ -176,6 +178,9 @@ export function canPlayTrait(s: GameState, pid: Pid, trait: TraitId, a: Animal, 
   if (a.owner !== pid && !def.anyOwner) return false;
   if (def.pair) {
     if (!b || b.owner !== pid || a.id === b.id) return false;
+    // a pair card lies between the two animals: they must be neighbours in the row
+    const row = player(s, pid).animals;
+    if (Math.abs(row.indexOf(a.id) - row.indexOf(b.id)) !== 1) return false;
     return !s.links.some((l) => l.trait === trait && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)));
   }
   if (trait !== 'fatTissue' && has(a, trait)) return false;
@@ -230,8 +235,8 @@ export function apply(state: GameState, intent: Intent): GameState {
     case 'playAnimal': {
       const p = player(s, intent.by);
       p.hand.splice(p.hand.indexOf(intent.cid), 1);
-      addAnimal(s, intent.cid, p.id);
-      emit(s, { e: 'animalPlayed', by: p.id, animal: intent.cid });
+      addAnimal(s, intent.cid, p.id, intent.side);
+      emit(s, { e: 'animalPlayed', by: p.id, animal: intent.cid, side: intent.side });
       nextDeveloper(s, s.current + 1);
       break;
     }
@@ -328,11 +333,12 @@ export function apply(state: GameState, intent: Intent): GameState {
   return s;
 }
 
-function addAnimal(s: GameState, id: Cid, owner: Pid) {
+function addAnimal(s: GameState, id: Cid, owner: Pid, side?: 'left') {
   const p = player(s, owner);
   p.born = (p.born ?? 0) + 1;
   s.animals[id] = { ...newAnimal(id, owner), no: p.born };
-  p.animals.push(id);
+  if (side === 'left') p.animals.unshift(id);
+  else p.animals.push(id);
 }
 
 function newAnimal(id: Cid, owner: Pid): Animal {

@@ -354,3 +354,66 @@ describe('gift set', () => {
     expect(targets.length).toBe(2);
   });
 });
+
+describe('neighbours and placement', () => {
+  const pairTargets = (s: GameState, cid: number) =>
+    legalActions(s, 'A')
+      .filter((x) => x.t === 'playTrait' && x.cid === cid)
+      .map((x) => `${(x as { target: number }).target}-${(x as { target2?: number }).target2}`);
+
+  it('a pair trait goes between neighbours only, picked in either order', () => {
+    const s = table(2);
+    const l = animal(s, 'A');
+    const m = animal(s, 'A');
+    const r = animal(s, 'A');
+    const [coop] = hand(s, 'A', ['cooperation+carnivorous']);
+    const pairs = pairTargets(s, coop).filter((p) => !p.endsWith('undefined'));
+    expect(pairs.sort()).toEqual([`${l}-${m}`, `${m}-${l}`, `${m}-${r}`, `${r}-${m}`].sort());
+    expect(pairs).not.toContain(`${l}-${r}`);
+  });
+
+  it('one animal can pair with both neighbours, with the same or different traits', () => {
+    let s = table(2);
+    const l = animal(s, 'A');
+    const m = animal(s, 'A');
+    const r = animal(s, 'A');
+    animal(s, 'B');
+    const [c1, c2, c3] = hand(s, 'A', ['cooperation+carnivorous', 'communication+fatTissue', 'cooperation+carnivorous']);
+    s.players.forEach((p) => (p.passed = false));
+    s = run(s, { t: 'playTrait', by: 'A', cid: c1, side: 0, target: m, target2: l });
+    s.current = 0;
+    s = run(s, { t: 'playTrait', by: 'A', cid: c2, side: 0, target: m, target2: r });
+    s.current = 0;
+    s = run(s, { t: 'playTrait', by: 'A', cid: c3, side: 0, target: r, target2: m });
+    expect(s.links.map((x) => x.trait).sort()).toEqual(['communication', 'cooperation', 'cooperation']);
+  });
+
+  it('after an animal dies its neighbours become neighbours', () => {
+    const s = table(2);
+    const l = animal(s, 'A');
+    const m = animal(s, 'A');
+    const r = animal(s, 'A');
+    s.players[0].animals = s.players[0].animals.filter((id) => id !== m);
+    delete s.animals[m];
+    const [coop] = hand(s, 'A', ['cooperation+carnivorous']);
+    expect(pairTargets(s, coop)).toContain(`${l}-${r}`);
+  });
+
+  it('a new animal goes to the right by default, or to the left', () => {
+    let s = table(2);
+    const first = animal(s, 'A');
+    const [a, b] = hand(s, 'A', ['running', 'mimicry']);
+    const plays = legalActions(s, 'A').filter((x) => x.t === 'playAnimal' && x.cid === a);
+    expect(plays).toHaveLength(2);
+    s = run(s, { t: 'playAnimal', by: 'A', cid: a, side: 'left' });
+    s.current = 0;
+    s = run(s, { t: 'playAnimal', by: 'A', cid: b });
+    expect(s.players[0].animals).toEqual([a, first, b]);
+  });
+
+  it('the first animal has a single placement', () => {
+    const s = table(2);
+    const [a] = hand(s, 'A', ['running']);
+    expect(legalActions(s, 'A').filter((x) => x.t === 'playAnimal' && x.cid === a)).toHaveLength(1);
+  });
+});
