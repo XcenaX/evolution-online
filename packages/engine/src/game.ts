@@ -181,7 +181,8 @@ export function canPlayTrait(s: GameState, pid: Pid, trait: TraitId, a: Animal, 
     // a pair card lies between the two animals: they must be neighbours in the row
     const row = player(s, pid).animals;
     if (Math.abs(row.indexOf(a.id) - row.indexOf(b.id)) !== 1) return false;
-    return !s.links.some((l) => l.trait === trait && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)));
+    // one pair card per pair of neighbours, whatever the trait (Vlad's ruling; the printed rules forbid only the same one)
+    return !s.links.some((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
   }
   if (trait !== 'fatTissue' && has(a, trait)) return false;
   if (trait === 'scavenger' && has(a, 'carnivorous')) return false;
