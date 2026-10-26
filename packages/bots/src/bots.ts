@@ -89,7 +89,7 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
         return 4 - r.traits.length * 0.3;
       }
       if (a.choice === 'tailLoss') {
-        const atk = s.pending!.attack;
+        const atk = (s.pending as Extract<GameState['pending'], { kind: 'defense' }>).attack;
         const victim = s.animals[atk.target];
         const t = victim.traits.find((x) => x.cid === a.card);
         if (!t) return 2.5; // a pair trait

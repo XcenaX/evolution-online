@@ -2,20 +2,27 @@
 import { CARD_DEFS, TRAITS, buildDeck, deckFor, type CardSet, type PairTraitId, type TraitId } from './content';
 import { nextRandom, rollDie, seedFrom, shuffle } from './rng';
 import {
-  canAttack,
+  asRevealed,
+  attackChoices,
+  blockers,
   canHunt,
   canReceiveFood,
   cardTraits,
   filledFat,
+  flyGame,
   has,
+  hasIntellect,
   isFed,
+  isHiddenAngler,
   linksOf,
   need,
   other,
   player,
+  sameLocation,
   seatOf,
+  traitCount,
 } from './rules';
-import type { Animal, Attack, Cid, DefenseOption, GameEvent, GameState, Intent, Pid, ScoreLine, Task } from './types';
+import type { AmbushOption, Animal, Decision, Attack, Cid, DefenseOption, GameEvent, GameState, Intent, Pid, ScoreLine, Task } from './types';
 
 export class IllegalIntent extends Error {}
 
@@ -129,10 +136,17 @@ export function replay(opts: NewGameOptions, intents: Intent[]): GameState {
 export function legalActions(s: GameState, pid: Pid): Intent[] {
   if (s.phase === 'gameOver') return [];
   if (s.pending) {
-    if (s.pending.who !== pid) return [];
-    return s.pending.options.flatMap((o): Intent[] => {
-      if (o.t === 'running' || o.t === 'accept') return [{ t: 'defend', by: pid, choice: o.t }];
+    const d = s.pending;
+    if (d.who !== pid) return [];
+    if (d.kind === 'ambush')
+      return [
+        ...d.options.flatMap((o) => o.ignores.map((ig): Intent => withIgnore({ t: 'ambush', by: pid, predator: o.predator }, ig))),
+        { t: 'ambush', by: pid, predator: null },
+      ];
+    return d.options.flatMap((o): Intent[] => {
+      if (o.t === 'running' || o.t === 'accept' || o.t === 'shell' || o.t === 'ink') return [{ t: 'defend', by: pid, choice: o.t }];
       if (o.t === 'mimicry') return o.targets.map((redirect) => ({ t: 'defend', by: pid, choice: 'mimicry', redirect }));
+      if (o.t === 'angler') return o.ignores.map((ig) => withIgnore({ t: 'defend', by: pid, choice: 'angler', angler: o.angler }, ig));
       return o.cards.map((card) => ({ t: 'defend', by: pid, choice: 'tailLoss', card }));
     });
   }
@@ -142,6 +156,11 @@ export function legalActions(s: GameState, pid: Pid): Intent[] {
   const out = feedingActions(s, pid);
   if (s.feeding.mainDone || !mustTakeFood(s, pid)) out.push({ t: 'endTurn', by: pid });
   return out;
+}
+
+/** Adds `ignore` only when there is one, so intents stay comparable by key. */
+function withIgnore<T extends object>(i: T, ig: TraitId | null | undefined): T & { ignore?: TraitId } {
+  return ig ? { ...i, ignore: ig } : i;
 }
 
 function developmentActions(s: GameState, pid: Pid): Intent[] {
@@ -155,11 +174,16 @@ function developmentActions(s: GameState, pid: Pid): Intent[] {
     if (p.animals.length) out.push({ t: 'playAnimal', by: pid, cid, side: 'left' });
     cardTraits(s, cid).forEach((trait, i) => {
       const side = i as 0 | 1;
-      if (TRAITS[trait].pair) {
-        for (const a of mine)
-          for (const b of mine)
-            if (a.id !== b.id && canPlayTrait(s, pid, trait, a, b))
-              out.push({ t: 'playTrait', by: pid, cid, side, target: a.id, target2: b.id });
+      const def = TRAITS[trait];
+      if (def.animalOnly) return;
+      if (def.pair) {
+        // a hostile pair (Trematode) goes on two neighbours of another player
+        const rows = def.hostile ? s.players.filter((x) => x.id !== pid).map((x) => x.animals.map((id) => s.animals[id])) : [mine];
+        for (const row of rows)
+          for (const a of row)
+            for (const b of row)
+              if (a.id !== b.id && canPlayTrait(s, pid, trait, a, b))
+                out.push({ t: 'playTrait', by: pid, cid, side, target: a.id, target2: b.id });
       } else {
         for (const a of all) if (canPlayTrait(s, pid, trait, a)) out.push({ t: 'playTrait', by: pid, cid, side, target: a.id });
       }
@@ -169,22 +193,29 @@ function developmentActions(s: GameState, pid: Pid): Intent[] {
   return out;
 }
 
+/** A pair card may lie between these two: neighbours in one row, and no pair card between them yet. */
+function freeGap(s: GameState, a: Animal, b?: Animal): boolean {
+  if (!b || a.id === b.id || a.owner !== b.owner) return false;
+  // a pair card lies between the two animals: they must be neighbours in the row
+  const row = player(s, a.owner).animals;
+  if (Math.abs(row.indexOf(a.id) - row.indexOf(b.id)) !== 1) return false;
+  // one pair card per pair of neighbours, whatever the trait (Vlad's ruling; the printed rules forbid only the same one)
+  return !s.links.some((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
+}
+
 export function canPlayTrait(s: GameState, pid: Pid, trait: TraitId, a: Animal, b?: Animal): boolean {
   const def = TRAITS[trait];
+  if (def.animalOnly) return false;
   if (def.hostile) {
-    if (a.owner === pid || has(a, trait)) return false;
-    return true;
+    if (a.owner === pid) return false;
+    if (def.pair) return freeGap(s, a, b);
+    return !has(a, trait);
   }
   if (a.owner !== pid && !def.anyOwner) return false;
-  if (def.pair) {
-    if (!b || b.owner !== pid || a.id === b.id) return false;
-    // a pair card lies between the two animals: they must be neighbours in the row
-    const row = player(s, pid).animals;
-    if (Math.abs(row.indexOf(a.id) - row.indexOf(b.id)) !== 1) return false;
-    // one pair card per pair of neighbours, whatever the trait (Vlad's ruling; the printed rules forbid only the same one)
-    return !s.links.some((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
-  }
+  if (def.pair) return a.owner === pid && freeGap(s, a, b);
   if (trait !== 'fatTissue' && has(a, trait)) return false;
+  // an animal cannot have Specialization of both types
+  if ((trait === 'specA' && has(a, 'specB')) || (trait === 'specB' && has(a, 'specA'))) return false;
   if (trait === 'scavenger' && has(a, 'carnivorous')) return false;
   if (trait === 'carnivorous' && has(a, 'scavenger')) return false;
   return true;
@@ -208,7 +239,17 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
         for (const t of all) if (t.id !== a.id && t.food > 0 && !isFed(t)) out.push({ t: 'piracy', by: pid, pirate: a.id, target: t.id });
     if (f.food > 0) for (const a of mine) if (canReceiveFood(s, a)) out.push({ t: 'takeFood', by: pid, animal: a.id });
     for (const a of mine)
-      if (canHunt(a)) for (const t of all) if (canAttack(s, a, t)) out.push({ t: 'attack', by: pid, predator: a.id, target: t.id });
+      if (canHunt(a))
+        for (const t of all)
+          for (const ig of attackChoices(s, a, t, { intellect: hasIntellect(a) }))
+            out.push(withIgnore({ t: 'attack', by: pid, predator: a.id, target: t.id }, ig));
+    for (const a of mine) {
+      if (!canReceiveFood(s, a)) continue;
+      if (has(a, 'metamorphose')) for (const card of droppable(s, a)) out.push({ t: 'metamorphose', by: pid, animal: a.id, card });
+      const spec = specOf(a);
+      if (spec && !all.some((o) => o.id !== a.id && has(o, spec) && sameLocation(s, a, o))) out.push({ t: 'specialize', by: pid, animal: a.id });
+    }
+    for (const card of s.shells ?? []) for (const a of mine) if (canPlayTrait(s, pid, 'shell', a)) out.push({ t: 'takeShell', by: pid, card, animal: a.id });
     for (const a of mine) {
       const room = need(a) - a.food;
       if (a.hibernating || room <= 0) continue;
@@ -223,6 +264,16 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
   }
   return out;
 }
+
+/** Metamorphose may drop these cards of the animal: its own traits and pair cards that add no food need. */
+function droppable(s: GameState, a: Animal): Cid[] {
+  return [
+    ...a.traits.filter((t) => !t.innate && TRAITS[t.trait].food === 0).map((t) => t.cid),
+    ...linksOf(s, a.id).filter((l) => TRAITS[l.trait].food === 0).map((l) => l.cid),
+  ];
+}
+
+const specOf = (a: Animal): 'specA' | 'specB' | null => (has(a, 'specA') ? 'specA' : has(a, 'specB') ? 'specB' : null);
 
 export const intentKey = (i: Intent): string => JSON.stringify(i, Object.keys(i).sort());
 
@@ -249,6 +300,8 @@ export function apply(state: GameState, intent: Intent): GameState {
       const trait = cardTraits(s, intent.cid)[intent.side]!;
       if (TRAITS[trait].pair) {
         s.links.push({ id: s.nextLinkId++, cid: intent.cid, trait: trait as PairTraitId, a: intent.target, b: intent.target2!, owner: p.id, used: false });
+        const extra = TRAITS[trait].food;
+        if (extra) for (const id of [intent.target, intent.target2!]) s.animals[id].pairNeed = (s.animals[id].pairNeed ?? 0) + extra;
       } else {
         s.animals[intent.target].traits.push({ cid: intent.cid, trait });
       }
@@ -272,16 +325,63 @@ export function apply(state: GameState, intent: Intent): GameState {
       const pred = s.animals[intent.predator];
       pred.carnivoreUsed = true;
       emit(s, { e: 'attack', predator: pred.id, target: intent.target });
-      schedule(s, { k: 'attack', atk: { predator: pred.id, target: intent.target, used: [] } });
+      if (intent.ignore) {
+        pred.intellectUsed = true;
+        emit(s, { e: 'ignored', predator: pred.id, target: intent.target, trait: intent.ignore, via: 'intellect' });
+      }
+      schedule(s, { k: 'attack', atk: withIgnore({ predator: pred.id, target: intent.target, used: [] as Attack['used'] }, intent.ignore) });
+      break;
+    }
+    case 'ambush': {
+      const d = s.pending as Extract<Decision, { kind: 'ambush' }>;
+      s.pending = null;
+      if (intent.predator === null) break;
+      const pred = s.animals[intent.predator];
+      // the Ambush is this predator's hunt for the turn
+      pred.carnivoreUsed = true;
+      emit(s, { e: 'ambush', predator: pred.id, target: d.target });
+      emit(s, { e: 'attack', predator: pred.id, target: d.target, via: 'ambush' });
+      if (intent.ignore) {
+        pred.intellectUsed = true;
+        emit(s, { e: 'ignored', predator: pred.id, target: d.target, trait: intent.ignore, via: 'intellect' });
+      }
+      schedule(s, { k: 'attack', atk: withIgnore({ predator: pred.id, target: d.target, used: [] as Attack['used'], via: 'ambush' as const }, intent.ignore) });
+      break;
+    }
+    case 'metamorphose': {
+      const a = s.animals[intent.animal];
+      const trait = dropCard(s, a, intent.card);
+      emit(s, { e: 'metamorphosed', animal: a.id, trait, card: intent.card });
+      schedule(s, { k: 'gain', animal: a.id, color: 'blue', fromBank: false, via: 'metamorphose' });
+      markMain(s);
+      break;
+    }
+    case 'specialize': {
+      const a = s.animals[intent.animal];
+      const spec = specOf(a)!;
+      emit(s, { e: 'specialized', animal: a.id, trait: spec });
+      // a red token, but not from the bank: Communication stays silent, nobody can ambush it
+      schedule(s, { k: 'gain', animal: a.id, color: 'red', fromBank: false, via: spec });
+      markMain(s);
+      break;
+    }
+    case 'takeShell': {
+      const shells = s.shells!;
+      shells.splice(shells.indexOf(intent.card), 1);
+      s.animals[intent.animal].traits.push({ cid: intent.card, trait: 'shell' });
+      emit(s, { e: 'shellTaken', by: intent.by, card: intent.card, animal: intent.animal });
+      markMain(s);
       break;
     }
     case 'useFat': {
       const a = s.animals[intent.animal];
+      const wasFed = isFed(a);
       let left = intent.count;
       for (const t of a.traits) if (left > 0 && t.trait === 'fatTissue' && t.fat) (t.fat = false), left--;
       a.food += intent.count;
       a.blue += intent.count;
       emit(s, { e: 'fatUsed', animal: a.id, count: intent.count });
+      if (!wasFed && isFed(a)) birth(s, a);
       markMain(s);
       break;
     }
@@ -324,7 +424,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       return s;
     }
     case 'defend': {
-      const atk = s.pending!.attack;
+      const atk = (s.pending as Extract<Decision, { kind: 'defense' }>).attack;
       s.pending = null;
       applyDefense(s, atk, intent);
       break;
@@ -335,12 +435,52 @@ export function apply(state: GameState, intent: Intent): GameState {
   return s;
 }
 
-function addAnimal(s: GameState, id: Cid, owner: Pid, side?: 'left') {
+/** A new animal: at the right end of the row, at the left one, or at a given index (a newborn by its parent). */
+function addAnimal(s: GameState, id: Cid, owner: Pid, side?: 'left' | number) {
   const p = player(s, owner);
   p.born = (p.born ?? 0) + 1;
   s.animals[id] = { ...newAnimal(id, owner), no: p.born };
   if (side === 'left') p.animals.unshift(id);
+  else if (typeof side === 'number') p.animals.splice(side, 0, id);
   else p.animals.push(id);
+}
+
+/** Drop a trait card of the animal (its own trait or a pair card) to the discard; returns the trait. */
+function dropCard(s: GameState, a: Animal, cid: Cid): TraitId {
+  const idx = a.traits.findIndex((t) => t.cid === cid);
+  if (idx >= 0) {
+    const trait = a.traits[idx].trait;
+    a.traits.splice(idx, 1);
+    player(s, a.owner).discard.push(cid);
+    return trait;
+  }
+  const link = s.links.find((l) => l.cid === cid)!;
+  removeLink(s, link.id);
+  return link.trait;
+}
+
+/** Viviparous: once fed, the top card of the deck becomes a new fed animal next to its parent. */
+function birth(s: GameState, parent: Animal) {
+  if (!has(parent, 'viviparous') || parent.vivUsed || !s.deck.length) return;
+  parent.vivUsed = true;
+  const cid = s.deck.shift()!;
+  const row = player(s, parent.owner).animals;
+  const i = row.indexOf(parent.id);
+  const linked = (x: Cid, y: Cid | undefined) => y !== undefined && s.links.some((l) => (l.a === x && l.b === y) || (l.a === y && l.b === x));
+  // to the right of the parent; a pair card there would be torn apart, so then to its left, else at the end of the row
+  const at = !linked(parent.id, row[i + 1]) ? i + 1 : !linked(parent.id, row[i - 1]) ? i : row.length;
+  addAnimal(s, cid, parent.owner, at);
+  // fed this turn: a blue token marks it, as at the table
+  const baby = s.animals[cid];
+  baby.food = 1;
+  baby.blue = 1;
+  // the deck ran out: this turn is the last one, and Hibernation no longer feeds anybody
+  const last = s.deck.length === 0 && !s.lastTurn;
+  if (last) {
+    s.lastTurn = true;
+    for (const a of Object.values(s.animals)) a.hibernating = false;
+  }
+  emit(s, { e: 'born', by: parent.owner, parent: parent.id, animal: cid, ...(last ? { last } : {}) });
 }
 
 function newAnimal(id: Cid, owner: Pid): Animal {
@@ -506,7 +646,8 @@ function giveToken(s: GameState, t: Extract<Task, { k: 'gain' }>) {
   const a = s.animals[t.animal];
   if (!a || !canReceiveFood(s, a)) return;
   let fat = false;
-  if (!isFed(a)) {
+  const wasFed = isFed(a);
+  if (!wasFed) {
     a.food++;
     if (t.color === 'blue') a.blue++;
   } else {
@@ -514,6 +655,7 @@ function giveToken(s: GameState, t: Extract<Task, { k: 'gain' }>) {
     fat = true;
   }
   emit(s, { e: 'food', animal: a.id, color: t.color, fat, via: t.via, from: t.from });
+  if (!wasFed && isFed(a)) birth(s, a);
   // pair traits react one after another, each chain to its end (in the order the pairs were played)
   schedule(s, ...linksOf(s, a.id).map((l): Task => ({ k: 'link', link: l.id, animal: a.id, color: t.color, fromBank: t.fromBank })));
 }
@@ -536,8 +678,26 @@ function fireLink(s: GameState, t: Extract<Task, { k: 'link' }>) {
   }
 }
 
-/** Ambush windows: nobody can ambush yet. */
-function askAmbush(_s: GameState, _t: Extract<Task, { k: 'ambushAsk' }>) {}
+/** Ambush windows: the next player (in the task's order) with an Ambush predator able to attack the animal decides. */
+function askAmbush(s: GameState, t: Extract<Task, { k: 'ambushAsk' }>) {
+  const victim = s.animals[t.animal];
+  if (!victim) return;
+  const seats = [...t.seats];
+  while (seats.length) {
+    const pid = seats.shift()!;
+    const options: AmbushOption[] = player(s, pid)
+      .animals.map((id) => s.animals[id])
+      .filter((a) => has(a, 'ambush') && canHunt(a))
+      .map((a) => ({ predator: a.id, ignores: attackChoices(s, a, victim, { intellect: hasIntellect(a), ambush: true }) }))
+      .filter((o) => o.ignores.length > 0);
+    if (options.length) {
+      // after this player, the rest are asked in turn (if the animal is still there)
+      schedule(s, { k: 'ambushAsk', animal: victim.id, seats });
+      s.pending = { kind: 'ambush', who: pid, target: victim.id, options };
+      return;
+    }
+  }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Attacks
@@ -545,43 +705,73 @@ function askAmbush(_s: GameState, _t: Extract<Task, { k: 'ambushAsk' }>) {}
 function defenseOptions(s: GameState, atk: Attack): DefenseOption[] {
   const t = s.animals[atk.target];
   const pred = s.animals[atk.predator];
+  const ambush = atk.via === 'ambush';
+  // a trait ignored by Intellect does nothing in this attack
+  const usable = (tr: TraitId) => has(t, tr) && atk.ignore !== tr;
   const opts: DefenseOption[] = [];
   let mandatory = false;
-  if (has(t, 'running') && !atk.used.includes('running')) {
+  // Anglerfish: an animal without traits is attacked — a face-down Anglerfish without traits may turn up and strike
+  if (traitCount(s, t) === 0) {
+    const self = isHiddenAngler(s, t);
+    const anglers = self ? [t] : player(s, t.owner).animals.map((id) => s.animals[id]).filter((a) => isHiddenAngler(s, a));
+    for (const ang of anglers) {
+      const ignores = attackChoices(s, asRevealed(ang), pred, { intellect: true });
+      // turning up stops the attack even when the strike itself is impossible
+      opts.push({ t: 'angler', angler: ang.id, ignores: ignores.length ? ignores : [null] });
+    }
+    // attacked itself: it must turn up
+    if (self) mandatory = true;
+  }
+  if (usable('running') && !atk.used.includes('running')) {
     opts.push({ t: 'running' });
     mandatory = true;
   }
-  if (has(t, 'mimicry') && !t.mimicryUsed) {
+  if (usable('mimicry') && !t.mimicryUsed) {
     const targets = player(s, t.owner)
       .animals.filter((id) => id !== t.id)
-      .filter((id) => canAttack(s, pred, s.animals[id]));
+      .filter((id) => blockers(s, pred, s.animals[id], { ambush })?.length === 0);
     if (targets.length) {
       opts.push({ t: 'mimicry', targets });
       mandatory = true;
     }
   }
-  if (has(t, 'tailLoss')) opts.push({ t: 'tailLoss', cards: [...t.traits.map((x) => x.cid), ...linksOf(s, t.id).map((l) => l.cid)] });
+  if (usable('tailLoss'))
+    opts.push({
+      t: 'tailLoss',
+      // a Trematode cannot be dropped by other cards; a revealed Anglerfish's Carnivore is the animal itself
+      cards: [...t.traits.filter((x) => !x.innate).map((x) => x.cid), ...linksOf(s, t.id).filter((l) => l.trait !== 'trematode').map((l) => l.cid)],
+    });
+  if (usable('shell') && !ambush) opts.push({ t: 'shell' });
+  if (usable('inkCloud') && !t.inkUsed) opts.push({ t: 'ink' });
   if (!mandatory) opts.push({ t: 'accept' });
   return opts;
 }
 
+/** With «Время летать» in the deck, an attack on an animal without traits always waits for its owner:
+ *  answering at once only when there is no Anglerfish would tell everybody where the Anglerfish are. */
+const anglerBluff = (s: GameState, t: Animal): boolean => flyGame(s) && traitCount(s, t) === 0;
+
 function resolveAttack(s: GameState, atk: Attack): void {
   const victim = s.animals[atk.target];
+  if (!victim || !s.animals[atk.predator]) return;
   if (has(victim, 'shy')) victim.shyAttacked = true;
   const opts = defenseOptions(s, atk);
-  const owner = s.animals[atk.target].owner;
+  const owner = victim.owner;
   if (opts.length === 1) {
     const o = opts[0];
-    if (o.t === 'accept') return eat(s, atk);
+    if (o.t === 'accept' && !anglerBluff(s, victim)) return eat(s, atk);
     if (o.t === 'running') return applyDefense(s, atk, { t: 'defend', by: owner, choice: 'running' });
     if (o.t === 'mimicry' && o.targets.length === 1)
       return applyDefense(s, atk, { t: 'defend', by: owner, choice: 'mimicry', redirect: o.targets[0] });
+    if (o.t === 'angler' && o.ignores.length === 1)
+      return applyDefense(s, atk, withIgnore({ t: 'defend' as const, by: owner, choice: 'angler' as const, angler: o.angler }, o.ignores[0]));
   }
   s.pending = { kind: 'defense', who: owner, attack: atk, options: opts };
 }
 
 function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend' }>): void {
   const target = s.animals[atk.target];
+  const pred = s.animals[atk.predator];
   switch (d.choice) {
     case 'running': {
       const roll = rollDie(s);
@@ -593,23 +783,42 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
     case 'mimicry': {
       target.mimicryUsed = true;
       emit(s, { e: 'redirected', from: target.id, to: d.redirect });
-      return resolveAttack(s, { predator: atk.predator, target: d.redirect, used: [] });
+      // what Intellect ignored was a trait of the first target: it does not carry over
+      const next: Attack = { predator: atk.predator, target: d.redirect, used: [] };
+      if (atk.via) next.via = atk.via;
+      return resolveAttack(s, next);
     }
     case 'tailLoss': {
-      const idx = target.traits.findIndex((t) => t.cid === d.card);
-      let trait: TraitId;
-      if (idx >= 0) {
-        trait = target.traits[idx].trait;
-        target.traits.splice(idx, 1);
-        player(s, target.owner).discard.push(d.card);
-      } else {
-        const link = s.links.find((l) => l.cid === d.card)!;
-        trait = link.trait;
-        removeLink(s, link.id);
-      }
+      const trait = dropCard(s, target, d.card);
       emit(s, { e: 'tailLost', animal: target.id, trait, card: d.card });
       schedule(s, { k: 'gain', animal: atk.predator, color: 'blue', fromBank: false, from: target.id });
       return;
+    }
+    case 'shell': {
+      // hidden: not eaten, no red/blue tokens till the end of the turn; the predator gets nothing and is done
+      target.shelled = true;
+      pred.carnivoreUsed = true;
+      emit(s, { e: 'shellHidden', animal: target.id, predator: pred.id });
+      return;
+    }
+    case 'ink': {
+      // escaped; the predator may try again in a later sub-turn of this turn
+      target.inkUsed = true;
+      pred.carnivoreUsed = false;
+      emit(s, { e: 'ink', animal: target.id, predator: pred.id });
+      return;
+    }
+    case 'angler': {
+      const ang = s.animals[d.angler];
+      ang.traits.unshift({ cid: ang.id, trait: 'carnivorous', innate: true });
+      emit(s, { e: 'anglerRevealed', animal: ang.id, owner: ang.owner, predator: pred.id });
+      // the attack is off: the predator stays hungry and cannot attack again this turn
+      pred.carnivoreUsed = true;
+      const ignore = d.ignore ?? null;
+      if (!attackChoices(s, ang, pred, { intellect: true }).includes(ignore)) return;
+      emit(s, { e: 'attack', predator: ang.id, target: pred.id, via: 'anglerfish' });
+      if (d.ignore) emit(s, { e: 'ignored', predator: ang.id, target: pred.id, trait: d.ignore, via: 'anglerfish' });
+      return resolveAttack(s, withIgnore({ predator: ang.id, target: pred.id, used: [] as Attack['used'], via: 'anglerfish' as const }, ignore));
     }
     case 'accept':
       return eat(s, atk);
@@ -619,9 +828,10 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
 function eat(s: GameState, atk: Attack) {
   const pred = s.animals[atk.predator];
   const victim = s.animals[atk.target];
-  if (has(victim, 'poisonous')) pred.poisoned = true;
-  killAnimal(s, victim);
+  if (has(victim, 'poisonous') && atk.ignore !== 'poisonous') pred.poisoned = true;
+  const freed = killAnimal(s, victim);
   emit(s, { e: 'eaten', predator: pred.id, victim: victim.id });
+  for (const card of freed) emit(s, { e: 'shellFreed', card, from: victim.id });
   const meal: Task = { k: 'gain', animal: pred.id, color: 'blue', fromBank: false, from: victim.id };
   schedule(s, meal, { ...meal }, { k: 'scavenger', victim: victim.id, start: seatOf(s, pred.owner) });
 }
@@ -630,15 +840,25 @@ function removeLink(s: GameState, linkId: number) {
   const i = s.links.findIndex((l) => l.id === linkId);
   const [l] = s.links.splice(i, 1);
   player(s, l.owner).discard.push(l.cid);
+  const extra = TRAITS[l.trait].food;
+  if (extra) for (const id of [l.a, l.b]) if (s.animals[id]) s.animals[id].pairNeed = (s.animals[id].pairNeed ?? 0) - extra;
 }
 
-function killAnimal(s: GameState, a: Animal) {
+/** Remove a dead animal with its cards. Returns the Shell cards that went to the middle of the table. */
+function killAnimal(s: GameState, a: Animal): Cid[] {
   const p = player(s, a.owner);
+  const freed: Cid[] = [];
   for (const l of linksOf(s, a.id)) removeLink(s, l.id);
-  for (const t of a.traits) p.discard.push(t.cid);
+  for (const t of a.traits) {
+    if (t.innate) continue;
+    // a Shell outlives its animal: it waits in the middle of the table for a new tenant
+    if (t.trait === 'shell') (s.shells ??= []).push(t.cid), freed.push(t.cid);
+    else p.discard.push(t.cid);
+  }
   p.discard.push(a.id);
   p.animals.splice(p.animals.indexOf(a.id), 1);
   delete s.animals[a.id];
+  return freed;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -656,8 +876,9 @@ function extinction(s: GameState): void {
       else if (a.poisoned) dying.push({ a, reason: 'poison' });
     }
   for (const { a, reason } of dying) {
-    killAnimal(s, a);
+    const freed = killAnimal(s, a);
     emit(s, { e: 'died', animal: a.id, owner: a.owner, reason });
+    for (const card of freed) emit(s, { e: 'shellFreed', card, from: a.id });
   }
   if (s.lastTurn) return finish(s);
 
@@ -667,6 +888,7 @@ function extinction(s: GameState): void {
     a.hibernatedLastTurn = a.hibernating;
     a.hibernating = false;
     a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = a.shyAttacked = a.homeoUsed = false;
+    a.intellectUsed = a.inkUsed = a.shelled = a.vivUsed = false;
   }
   // r-strategy animals bring no cards (they breed at the start of the next turn instead)
   const want = s.players.map((p) =>
@@ -710,7 +932,12 @@ export function scoreOf(s: GameState, pid: Pid): ScoreLine {
     traits += a.traits.length;
     for (const t of a.traits) bonus += TRAITS[t.trait].food;
   }
-  traits += s.links.filter((l) => s.animals[l.a]?.owner === pid).length;
+  // a pair card on this player's animals: one card, plus the food it adds to both (Trematode: +1 each)
+  for (const l of s.links)
+    if (s.animals[l.a]?.owner === pid) {
+      traits++;
+      bonus += TRAITS[l.trait].food * 2;
+    }
   const animals = p.animals.length;
   return { pid, animals, traits, bonus, total: animals * 2 + traits + bonus, discard: p.discard.length };
 }
@@ -729,9 +956,9 @@ function finish(s: GameState) {
 
 /** All cards accounted for: deck + hands + discards + table. Used by tests and the simulator. */
 export function cardCount(s: GameState): number {
-  let n = s.deck.length + s.links.length;
+  let n = s.deck.length + s.links.length + (s.shells?.length ?? 0);
   for (const p of s.players) n += p.hand.length + p.discard.length;
-  for (const a of Object.values(s.animals)) n += 1 + a.traits.length;
+  for (const a of Object.values(s.animals)) n += 1 + a.traits.filter((t) => !t.innate).length;
   return n;
 }
 
