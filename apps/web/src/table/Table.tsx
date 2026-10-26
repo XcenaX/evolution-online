@@ -9,6 +9,7 @@ import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { AnimalLoupe } from './AnimalLoupe';
+import { Candles } from './Candles';
 import { CardPreview } from './CardPreview';
 import { NoticeToast, useSourceStatus } from './Clock';
 import { Center } from './Center';
@@ -177,7 +178,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const awTop = (pid: string) => {
     if (phone) return 100;
     const room = inlineTop(pid) ? seatW - plateW - 12 : seatW;
-    return Math.round(clamp(100, room / animalsOf(pid) - 8, 128));
+    return Math.round(clamp(100, room / animalsOf(pid) - 8, sides.top.length <= 1 ? 140 : 128));
   };
   const awSide = (pid: string) => {
     const n = Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
@@ -228,6 +229,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       />
       <div className="table-region tavern-table">
         <div className="tavern-vignette" />
+        <Candles />
         <PairLinks view={view} />
         <main ref={boardRef} className="board" onClick={() => sel.kind === 'animal' && cancel()}>
           <div
@@ -242,6 +244,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
             <Center view={view} phase={phase} me={me} compact={phone || vp.h < 760} action={<MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />} />
             <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} />
           </div>
+          {mine && (
           <section className={`my-zone st-${myStatus.key}`} data-seat={me} style={{ ['--pc' as string]: colorOf(view, me), ['--aw' as string]: `${awMe}px` }}>
             <div className={`my-plate panel-wood st-${myStatus.key}`}>
               {itemOf(me) && <span className={`queue-badge seat-qbadge ${itemOf(me)!.state}`}>{itemOf(me)!.rank}</span>}
@@ -290,14 +293,19 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               )}
             </div>
           </section>
+          )}
           </div>
         </main>
         <div className="tavern-rim" />
       </div>
       <div className="hand-dock">
-        <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch} />
+        {mine ? (
+          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch} />
+        ) : (
+          <div className="hand-spectator">Ты смотришь партию со стороны</div>
+        )}
       </div>
-      <AttackArrow view={view} />
+      {!legal.some((i) => i.t === "defend") && <AttackArrow view={view} />}
       <FxLayer />
       <AnimalLoupe view={view} me={me} except={sel.kind === 'animal' ? sel.id : undefined} />
       <AnimatePresence>{journalOpen && <Journal key="j" onClose={() => useSel.setState({ journal: false })} />}</AnimatePresence>

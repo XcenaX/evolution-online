@@ -46,11 +46,8 @@ export function MainAction(p: { view: PlayerView; legal: Intent[]; sel: Selectio
         Завершить ход
       </button>
     );
-  return (
-    <button className="btn big main-act" disabled>
-      Возьми еду
-    </button>
-  );
+  // food must be taken first: the status line says how, a dead button would only distract
+  return null;
 }
 
 /** The panel over the centre: defence, or which animal to pick for the chosen card / predator. */

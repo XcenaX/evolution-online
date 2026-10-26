@@ -32,7 +32,7 @@ export function CardFace({ def, compact = false, w }: { def: string; compact?: b
   const d = CARD_DEFS[def];
   if (!d) return <CardBack className="card-back-svg" />;
   // small cards (a shrunk hand) show the names only
-  const text = !compact && (!w || w >= 100);
+  const text = !compact && (!w || w >= 90);
   return (
     <div className={`card-face ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
       <TraitHalf trait={d.traits[0]} text={text} />
