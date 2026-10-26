@@ -6,6 +6,7 @@ import { TraitIcon } from '../art/traits';
 import { director, useDirector } from '../director/director';
 import { describe } from '../text';
 import { AnimalCard } from './AnimalCard';
+import { ClockBar, type MoveClock } from './Clock';
 import { cancel, type Selection } from './select';
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   sel: Selection;
   me: string;
   idle: boolean;
+  /** Online: whose move clock is running. */
+  clock?: MoveClock | null;
   onShowResult(): void;
 }
 
@@ -32,6 +35,8 @@ export function DecisionPanel(p: Props) {
   let hint: ReactNode = '';
   let buttons: ReactNode = null;
   let key = 'wait';
+  // the clock runs after the animations, so it is shown only when the table has caught up
+  const clockEl = idle && p.clock && view.phase !== 'gameOver' ? <ClockBar clock={p.clock} mine={p.clock.pid === p.me} /> : null;
 
   if (!idle) {
     tone = 'watch';
@@ -51,7 +56,7 @@ export function DecisionPanel(p: Props) {
     if (view.pending) hint = `${name(view.pending.who)} решает, как защищаться…`;
     else hint = `${view.phase === 'development' ? 'Развитие' : 'Питание'}: ходит ${name(view.players[view.current].id)}…`;
   } else if (legal.some((i) => i.t === 'defend')) {
-    return <DefensePanel view={view} legal={legal} label={label} act={act} />;
+    return <DefensePanel view={view} legal={legal} label={label} act={act} clock={clockEl} />;
   } else if (view.phase === 'development') {
     tone = 'me';
     const pass = legal.find((i) => i.t === 'pass');
@@ -144,6 +149,7 @@ export function DecisionPanel(p: Props) {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={key} className="dp-row" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
           <div className="dp-hint">{hint}</div>
+          {clockEl}
           {buttons && <div className="dp-buttons">{buttons}</div>}
         </motion.div>
       </AnimatePresence>
@@ -161,7 +167,8 @@ function WatchLine({ e, view }: { e: GameEvent; view: PlayerView }) {
   return <span className="dp-watch">{line?.text ?? '…'}</span>;
 }
 
-function DefensePanel({ view, legal, label, act }: { view: PlayerView; legal: Intent[]; label: (c: Cid) => string; act: (i: Intent) => void }) {
+function DefensePanel(props: { view: PlayerView; legal: Intent[]; label: (c: Cid) => string; act: (i: Intent) => void; clock: ReactNode }) {
+  const { view, legal, label, act } = props;
   const atk = view.pending!.attack;
   const pred = view.animals[atk.predator];
   const target = view.animals[atk.target];
@@ -182,6 +189,7 @@ function DefensePanel({ view, legal, label, act }: { view: PlayerView; legal: In
             <b>{label(atk.predator)}</b> нападает на <b>{label(atk.target)}</b>! Как защищаемся?
             {mimic && <span className="dp-note"> Мимикрия: можно нажать на подсвеченное животное.</span>}
           </div>
+          {props.clock}
           <div className="dp-buttons wrap">
             {defs.map((i, k) => {
               if (i.choice === 'running')

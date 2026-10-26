@@ -245,6 +245,22 @@ function Poof({ f }: { f: FxOf<'poof'> }) {
   );
 }
 
+function Vanish({ f }: { f: FxOf<'vanish'> }) {
+  return (
+    <motion.div
+      className="fx-fly fx-fly-token"
+      style={{ left: f.at.x, top: f.at.y }}
+      initial={{ y: 0, opacity: 1, scale: 1 }}
+      animate={{ y: -34, opacity: [1, 1, 0], scale: [1, 1.15, 0.6] }}
+      transition={{ duration: f.ms / 1000, ease: 'easeOut', times: [0, 0.35, 1] }}
+    >
+      <div className="fx-center">
+        <Token color={f.color} size={15} />
+      </div>
+    </motion.div>
+  );
+}
+
 function Bite({ f }: { f: FxOf<'bite'> }) {
   const p = typeof f.at === 'string' ? resolve(f.at) : f.at;
   const d = f.ms / 1000;
@@ -296,6 +312,8 @@ export function FxLayer() {
             return <Poof key={f.id} f={f} />;
           case 'bite':
             return <Bite key={f.id} f={f} />;
+          case 'vanish':
+            return <Vanish key={f.id} f={f} />;
           case 'pulse':
             return <Pulse key={f.id} f={f} />;
           case 'banner':

@@ -33,6 +33,8 @@ export type FxSpec =
   | { kind: 'arrow'; from: Target; to: Target; tone: 'attack' | 'mimicry' | 'steal'; ms: number }
   | { kind: 'showcase'; trait: TraitId; from: Pt; to: Target; by: string; pair: boolean; ms: number }
   | { kind: 'poof'; at: Target; ms: number }
+  /** A food token rising off an animal and fading (food is cleared at the end of a turn). */
+  | { kind: 'vanish'; at: Pt; color: 'red' | 'blue'; ms: number }
   | { kind: 'bite'; at: Target; ms: number }
   | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number };
 
@@ -72,8 +74,6 @@ export interface DirectorState {
   marks: Record<string, Mark>;
   /** Things already in the view but not to be shown yet (`a<cid>` animal, `h<cid>` hand card). */
   hidden: Record<string, true>;
-  /** Colours of the tokens on an animal as far as we saw them arrive (the engine keeps only the count). */
-  foodColors: Record<Cid, ('red' | 'blue')[]>;
   error: string | null;
 }
 
@@ -102,7 +102,6 @@ const initial = (): Omit<DirectorState, 'speed'> => ({
   fx: [],
   marks: {},
   hidden: {},
-  foodColors: {},
   error: null,
 });
 
@@ -171,40 +170,6 @@ function pushLog(e: GameEvent, v: PlayerView) {
 
 const phaseOfView = (v: PlayerView): PhaseShown => (v.phase === 'gameOver' ? 'gameOver' : v.phase);
 
-/** Track token colours on animals for the frame's event (applied when the view switches). */
-function trackFood(e: GameEvent, next: PlayerView) {
-  const fc = { ...get().foodColors };
-  switch (e.e) {
-    case 'turnStart':
-      set({ foodColors: {} });
-      return;
-    case 'food':
-      if (!e.fat) fc[e.animal] = [...(fc[e.animal] ?? []), e.color];
-      break;
-    case 'fatUsed':
-      fc[e.animal] = [...(fc[e.animal] ?? []), ...Array<'blue'>(e.count).fill('blue')];
-      break;
-    case 'stolen': {
-      const arr = [...(fc[e.from] ?? [])];
-      // a pirate takes a blue one first if it can (the colour does not matter for the rules)
-      const i = arr.lastIndexOf('blue');
-      if (i >= 0) arr.splice(i, 1);
-      else arr.pop();
-      fc[e.from] = arr;
-      break;
-    }
-    default:
-      break;
-  }
-  // keep the arrays in line with the real counts
-  for (const k of Object.keys(fc)) {
-    const a = next.animals[Number(k)];
-    if (!a) delete fc[Number(k)];
-    else if (fc[Number(k)].length > a.food) fc[Number(k)] = fc[Number(k)].slice(0, a.food);
-  }
-  set({ foodColors: fc });
-}
-
 // ------------------------------------------------------------------------------------------ frame builder (used by choreo)
 
 export interface Beat {
@@ -253,7 +218,6 @@ function playNext() {
   const doSwitch = () => {
     if (switched) return;
     switched = true;
-    trackFood(frame.e, next);
     const e = frame.e;
     const phase: PhaseShown | null =
       e.e === 'phase' ? e.phase : e.e === 'gameOver' ? 'gameOver' : null;
@@ -366,12 +330,20 @@ export const director = {
     if (!source || !s.idle || !s.legal.length) return;
     sent = true;
     set({ legal: [] });
-    try {
-      source.send(intent);
-    } catch (err) {
+    const seqAtSend = lastSeq;
+    const refused = (err: unknown) => {
+      // nothing new arrived since: give the buttons back
+      if (!sent || lastSeq !== seqAtSend) return;
       sent = false;
-      set({ legal: final?.legal ?? [], error: 'Так нельзя' });
+      set({ legal: final?.legal ?? [], error: typeof err === 'string' && err ? err : 'Так нельзя' });
       console.warn(err);
+    };
+    try {
+      const r = source.send(intent);
+      // online: the server answers; a refusal would otherwise leave the table without buttons
+      if (r) r.catch(refused);
+    } catch (err) {
+      refused(err);
     }
   },
   setSpeed(speed: Speed) {
@@ -390,7 +362,6 @@ export const director = {
     for (const f of queue) {
       if (f.e.e === 'animalPlayed') labelNew(f.e.by, f.e.animal, f.view);
       pushLog(f.e, f.view);
-      trackFood(f.e, f.view);
     }
     queue = [];
     set({ fx: [] });

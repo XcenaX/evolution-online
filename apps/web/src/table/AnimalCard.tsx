@@ -27,12 +27,16 @@ export function AnimalCard(props: {
   const hidden = useDirector((s) => !!s.hidden[`a${a.id}`]);
   const lessFood = useDirector((s) => !!s.hidden[`f${a.id}`]);
   const lessFat = useDirector((s) => !!s.hidden[`y${a.id}`]);
-  const colors = useDirector((s) => s.foodColors[a.id]);
+  // a blue token still in flight (`fb`) is not shown yet either
+  const lessBlue = useDirector((s) => !!s.hidden[`fb${a.id}`]);
   const labels = useDirector((s) => s.labels);
   const [peek, setPeek] = useState(false);
 
   const n = need(a);
   const food = Math.max(0, a.food - (lessFood ? 1 : 0));
+  const blue = Math.min(food, Math.max(0, a.blue - (lessFood && lessBlue ? 1 : 0)));
+  // red tokens first, then blue ones (the engine counts both)
+  const colorAt = (i: number) => (i < food - blue ? 'red' : 'blue');
   const fed = isFed(a);
   const links = view.links.filter((l) => l.a === a.id || l.b === a.id);
   const back = mine ? CARD_DEFS[view.cards[a.id]] : undefined;
@@ -94,7 +98,7 @@ export function AnimalCard(props: {
       </div>
       <div className="a-food" data-tip={`Еда ${food} из ${n}`}>
         {Array.from({ length: Math.max(n, food) }, (_, i) =>
-          i < food ? <Token key={i} color={colors?.[i] ?? 'red'} size={compact ? 10 : 15} /> : <Token key={i} color="red" empty size={compact ? 10 : 15} />,
+          i < food ? <Token key={i} color={colorAt(i)} size={compact ? 10 : 15} /> : <Token key={i} color="red" empty size={compact ? 10 : 15} />,
         )}
       </div>
       <div className="a-traits">
@@ -106,8 +110,7 @@ export function AnimalCard(props: {
               key={t.cid}
               cid={t.cid}
               trait={t.trait}
-              compact={compact || !mine}
-              big={!compact && !mine}
+              compact={compact}
               tip={`${d.name}${d.food ? ` (+${d.food} к еде)` : ''}\n${d.text}`}
               extra={t.trait === 'fatTissue' ? <span data-fat={filled ? 'full' : 'empty'}>{filled ? <Token color="yellow" size={compact ? 9 : 13} /> : <Token color="yellow" empty size={compact ? 9 : 13} />}</span> : null}
             />
@@ -122,8 +125,7 @@ export function AnimalCard(props: {
               key={`l${l.id}`}
               cid={l.cid}
               trait={l.trait}
-              compact={compact || !mine}
-              big={!compact && !mine}
+              compact={compact}
               pair={`${shortLabel(labels[partner] ?? '')}`}
               tip={`${d.name}${role} — в паре с ${labels[partner] ?? 'животным'}\n${d.text}`}
             />
@@ -134,7 +136,7 @@ export function AnimalCard(props: {
   );
 }
 
-function TraitChip(props: { big?: boolean; cid: Cid; trait: keyof typeof TRAITS; compact: boolean; tip: string; extra?: ReactNode; pair?: string }) {
+function TraitChip(props: { cid: Cid; trait: keyof typeof TRAITS; compact: boolean; tip: string; extra?: ReactNode; pair?: string }) {
   const mark = useDirector((s) => s.marks[`t${props.cid}`]);
   const d = TRAITS[props.trait];
   return (
@@ -144,7 +146,7 @@ function TraitChip(props: { big?: boolean; cid: Cid; trait: keyof typeof TRAITS;
       data-tip={props.tip}
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
-      <TraitIcon trait={props.trait} size={props.big ? 16 : props.compact ? 13 : 16} />
+      <TraitIcon trait={props.trait} size={props.compact ? 13 : 16} />
       {!props.compact && <span className="chip-name">{d.name}</span>}
       {d.food > 0 && <b className="chip-food">+{d.food}</b>}
       {props.pair !== undefined && <span className="chip-pair">⇄{props.pair}</span>}

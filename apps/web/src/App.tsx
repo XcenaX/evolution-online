@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { localSource } from './source/local';
 import type { GameSource } from './source/types';
 import { OnlineLobby, roomFromUrl } from './online/OnlineLobby';
+import { setUrlRoom } from './online/session';
 import { StartMenu, type BotSetup } from './menu/StartMenu';
 import { Table } from './table/Table';
 import { director } from './director/director';
@@ -26,7 +27,11 @@ export function App() {
     if (import.meta.env.DEV) Object.assign(window, { __evoPlay: (source: GameSource) => setScreen({ kind: 'table', source }) });
   }, []);
   const leave = () => {
-    if (screen.kind === 'table') screen.source.close();
+    if (screen.kind === 'table') {
+      screen.source.close();
+      // the invite address would seat us straight back at this table on «Онлайн»; the lobby offers to return instead
+      if (screen.source.mode === 'online') setUrlRoom(null);
+    }
     director.reset();
     setScreen({ kind: 'menu' });
   };

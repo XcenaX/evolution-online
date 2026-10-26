@@ -322,8 +322,9 @@ export class OnlineSession {
   replace(pid: Pid) {
     return this.call('room:replace', { pid });
   }
+  /** Resolves with the server's answer (a refused move must give the player their buttons back). */
   sendIntent(intent: Intent) {
-    this.socket.emit('game:intent', { intent });
+    return this.call('game:intent', { intent });
   }
 
   get you(): Pid | null {

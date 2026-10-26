@@ -228,6 +228,26 @@ describe('game', () => {
     expect(o.ok && o.you === null).toBe(true);
   });
 
+  it('tells a player who comes back whose clock is running', async () => {
+    const s = await boot();
+    const host = await client(s, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    await host.call('room:addBot', { kind: 'heuristic' });
+    await host.call('room:start', {});
+    const pid = host.pid!;
+    await until(() => host.last?.legal.length && host.room?.turn?.pid === pid, 'my move with a clock');
+    // nobody left at the table: the game (and the clock) waits
+    host.close();
+    await until(() => s.built.rooms.get(created.code)!.presence() === 0, 'table empty');
+    const again = await client(s, 'Алиса', host.token);
+    expect((await again.join(created.code)).ok).toBe(true);
+    // the room state sent on return must already carry the restarted clock
+    const turn = await until(() => again.room?.turn, 'clock after return', 1000);
+    expect(turn.pid).toBe(pid);
+    expect(turn.deadlineAt).toBeGreaterThan(Date.now());
+  });
+
   it('plays for a human who does not answer, then for the rest of the game', async () => {
     const s = await boot({ timing: { turnMs: 120, defenseMs: 120, awayTurnMs: 120, awayDefenseMs: 120, autoAfter: 2 } });
     const host = await client(s, 'Соня');

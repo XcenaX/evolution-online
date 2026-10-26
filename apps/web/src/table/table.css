@@ -137,8 +137,18 @@
 .my-animals .animal { width: var(--aw); }
 .animal.compact { --aw: 64px; gap: 2px; }
 .seat .animal.large { --aw: 100px; }
-.seat .animal.large .a-traits { flex-direction: row; flex-wrap: wrap; gap: 3px; justify-content: center; }
-.seat .animal.large .chip { padding: 2px 3px; }
+/* one or two opponents: their traits are named like mine */
+.seat .animal.large .chip { padding: 1px 4px; font-size: 11px; }
+/* up to five players on a desktop: opponents' animals a little larger, the centre has room for it */
+.bp-desk.few-opps .animal.compact { --aw: 78px; }
+.bp-desk.few-opps .animal.compact .chip .trait-icon { width: 15px; height: 15px; }
+.bp-desk.few-opps .animal.compact .a-food .token { width: 12px; height: 12px; }
+.bp-desk.few-opps .seat.side { width: 260px; max-width: 260px; }
+/* low desktop screens: my animals smaller so the opponents stay in sight */
+@media (max-height: 820px) {
+  .bp-desk .my-animals { --aw: 100px; padding-top: 10px; min-height: 96px; }
+  .bp-desk .my-animals.many { --aw: 88px; }
+}
 .a-art {
   position: relative; aspect-ratio: 100 / 70; border-radius: 9px; overflow: hidden;
   border: 2px solid #f1e6c8; background: #333;
@@ -230,6 +240,9 @@
 @keyframes m-fatflip { 0% { filter: none; transform: none; } 50% { filter: hue-rotate(170deg) saturate(1.6); transform: scale(1.5); } 100% { filter: hue-rotate(170deg) saturate(1.6); transform: scale(0.2); opacity: 0; } }
 .animal.m-stomp { animation: m-stomp 0.5s ease-in-out; }
 @keyframes m-stomp { 0%, 100% { transform: none; } 30% { transform: translateY(-10px); } 50% { transform: translateY(2px) scaleY(0.9); } 70% { transform: translateY(-5px); } }
+.animal.m-hungry .a-art { animation: m-hungry 0.65s ease-in-out infinite; filter: saturate(0.6); }
+.animal.m-hungry .a-food .token.empty circle { stroke: #ff6a4a; stroke-opacity: 1; }
+@keyframes m-hungry { 0%, 100% { box-shadow: 0 0 0 2px #ff5a3a, 0 0 10px #ff3a1a; } 50% { box-shadow: 0 0 0 3px #ff5a3a, 0 0 22px 4px #ff3a1a; } }
 .animal.m-glow .a-art { box-shadow: 0 0 0 3px #b48cff, 0 0 22px 6px #b48cff; }
 .chip.m-tearing { animation: m-tear 0.65s ease-in forwards; }
 @keyframes m-tear { 0% { transform: none; } 30% { transform: rotate(-6deg) translateX(-3px); } 100% { transform: rotate(18deg) translate(16px, 12px); opacity: 0.1; } }
@@ -352,6 +365,25 @@
   position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 95;
   padding: 8px 18px; border-radius: 12px; background: #7a1f12; border: 1px solid #ff8a6a; box-shadow: var(--shadow);
 }
+/* online: room notices, lost connection, the move clock */
+.notice-toast, .conn-lost {
+  position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 94; max-width: calc(100vw - 24px);
+  padding: 7px 16px; border-radius: 12px; font-size: 14px; text-align: center;
+  background: rgba(16, 30, 18, 0.95); border: 1px solid #f3df9e88; box-shadow: var(--shadow);
+  animation: notice-in 0.25s ease-out;
+}
+.conn-lost { top: 96px; background: #5a1a10; border-color: #ff8a6a; }
+@keyframes notice-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+.clock { display: flex; align-items: center; gap: 6px; flex: 0 1 150px; min-width: 96px; font-size: 13px; color: var(--text-dim); }
+.clock.mine { color: var(--text); }
+.clock-bar { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.clock-fill { display: block; height: 100%; background: linear-gradient(90deg, #6fcf5a, #ffd23a); transition: width 0.25s linear; }
+.clock.warn .clock-fill { background: linear-gradient(90deg, #ffd23a, #ff9a3a); }
+.clock.crit .clock-fill { background: linear-gradient(90deg, #ff9a3a, #ff4a3a); }
+.clock.crit.mine .clock-label { color: #ff9a8a; font-weight: 700; }
+.clock-label { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.bp-phone .clock { flex-basis: 96px; min-width: 76px; font-size: 12px; }
+.bp-phone .clock-ico { display: none; }
 
 /* ---------- tooltip ---------- */
 .tip {
