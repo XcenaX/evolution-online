@@ -82,13 +82,14 @@
 .loc-place-row .btn.lp-side { flex: none; width: 46px; padding-left: 0; padding-right: 0; font-size: 17px; }
 .loc-place-row .btn.lp-main { flex: 1 1 auto; }
 .zoom-actions .loc-place { flex-basis: 100%; }
+.zoom-actions .loc-place-title { justify-self: center; padding: 2px 10px; border-radius: 8px; font-size: 13px; background: rgba(20, 11, 4, 0.92); }
 .zoom-actions .loc-place-row .btn.lp-btn { padding: 10px 14px; font-size: 16px; }
 .zoom-actions .loc-place-row .btn.lp-side { width: 60px; }
 /* the ghost slot inside a location row */
 .ghost-slot.inflow { flex: none; }
 
 /* a destination button (Migration: «В Океан»): the location's colours */
-.btn.loc-btn {
+.btn.loc-btn, .btn.act.loc-btn:not(.food):not(.trait-btn) {
   color: var(--loc-deep); border-color: var(--loc-edge); text-shadow: none; background: linear-gradient(180deg, var(--loc-band1), var(--loc-band2));
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.55), 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
