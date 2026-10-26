@@ -1,25 +1,56 @@
-// Card faces: a hand card (one or two trait halves with name, food and text), a big trait card for showcases.
+// Card faces as printed (rules scans, the traits sheet): a cream card with a dark green frame; each trait has its
+// header (the «+N» plate, the English title in caps, the Russian name) in the trait's print colour, the picture
+// from the rules in the middle and the text under it. A two-trait card shows the second trait as the bottom half
+// with its own header (upright here, not upside down as in the box), split by «или».
 // Sizes scale with `--cw` (the card width), so the same face reads in the hand, enlarged and in the zoom.
+import type { ReactNode } from 'react';
 import { CARD_DEFS, TRAITS, type TraitId } from '@evo/engine';
-import { CardBack } from '../art/animals';
-import { TRAIT_COLOR, TraitIcon } from '../art/traits';
+import { ART_RIGHT, LizardBack, TraitPic, headTone, traitEn } from '../art/print';
 import { traitLabel } from '../text';
 
-export function TraitHalf({ trait, text = true }: { trait: TraitId; text?: boolean }) {
+/** The header of a printed trait card. */
+export function CardHead({ trait, className }: { trait: TraitId; className?: string }) {
   const d = TRAITS[trait];
   return (
-    <div className="half" style={{ ['--tc' as string]: TRAIT_COLOR[trait] }}>
-      <div className="half-head">
-        <span className="half-icon">
-          <TraitIcon trait={trait} size={24} />
+    <div className={`pc-head tone-${headTone(trait)} ${className ?? ''}`}>
+      {d.food > 0 && <b className="pc-plus">+{d.food}</b>}
+      <span className="pc-titles">
+        <span className="pc-en">
+          {d.pair && <i className="pc-arrow">←</i>}
+          {traitEn(trait)}
+          {d.pair && <i className="pc-arrow">→</i>}
         </span>
-        <span className={`half-name ${d.name.length >= 13 ? 'long' : ''}`}>{traitLabel(trait)}</span>
-        {d.food > 0 && <span className="half-food">+{d.food}</span>}
-      </div>
+        <span className={`pc-ru ${d.name.length >= 13 ? 'long' : ''}`}>{traitLabel(trait)}</span>
+      </span>
+      {ART_RIGHT[trait] && <TraitPic trait={trait} className="pc-head-pic" />}
+    </div>
+  );
+}
+
+function Tags({ trait }: { trait: TraitId }) {
+  const d = TRAITS[trait];
+  return (
+    <>
+      {d.pair && <b className="pc-tag">на пару · </b>}
+      {d.hostile && <b className="pc-tag">на чужое · </b>}
+      {d.anyOwner && <b className="pc-tag">на любое · </b>}
+    </>
+  );
+}
+
+export function TraitHalf({ trait, text = true, art = true }: { trait: TraitId; text?: boolean; art?: boolean }) {
+  const d = TRAITS[trait];
+  return (
+    <div className={`pc-half tone-${headTone(trait)}`}>
+      <CardHead trait={trait} />
+      {art && (
+        <div className="pc-art">
+          <TraitPic trait={trait} />
+        </div>
+      )}
       {text && (
-        <div className="half-text">
-          {d.pair && <b className="half-tag">⇄ пара · </b>}
-          {d.hostile && <b className="half-tag">на чужое · </b>}
+        <div className="pc-text">
+          <Tags trait={trait} />
           {d.text}
         </div>
       )}
@@ -30,33 +61,66 @@ export function TraitHalf({ trait, text = true }: { trait: TraitId; text?: boole
 /** A card from the hand, face up. `def` = card def id; `w` — width in px (sets the scale). */
 export function CardFace({ def, compact = false, w }: { def: string; compact?: boolean; w?: number }) {
   const d = CARD_DEFS[def];
-  if (!d) return <CardBack className="card-back-svg" />;
-  // small cards (a shrunk hand) show the names only
-  const text = !compact && (!w || w >= 90);
+  if (!d) return <LizardBack className="pc-back" />;
+  // small cards (a shrunk hand) show the headers and pictures only; a two-trait card needs a little more room
+  const two = d.traits.length > 1;
+  const text = !compact && (!w || w >= (two ? 120 : 90));
+  const size = w && w >= 180 ? 'big' : w && w >= 124 ? 'md' : 'sm';
   return (
-    <div className={`card-face ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''} ${w && w >= 180 ? 'big' : w && w >= 124 ? 'md' : ''}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
-      <TraitHalf trait={d.traits[0]} text={text} />
-      {d.traits[1] && <TraitHalf trait={d.traits[1]} text={text} />}
+    <div className={`pc ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''} ${size}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
+      <TraitHalf trait={d.traits[0]} text={text} art={!compact} />
+      {d.traits[1] && (
+        <>
+          <div className="pc-or">
+            <span>или</span>
+          </div>
+          <TraitHalf trait={d.traits[1]} text={text} art={false} />
+        </>
+      )}
     </div>
   );
 }
 
-/** Big readable card of one trait: icon, name, food, text. */
-export function BigTrait({ trait, caption }: { trait: TraitId; caption?: string }) {
+/**
+ * A trait in a list (the loupe, an expanded seat, the phone zoom): a little printed card — the picture, the name in
+ * the header colour with the English title, «+N», a note (pair partner, fat), and the text.
+ */
+export function TraitLine({ trait, note }: { trait: TraitId; note?: ReactNode }) {
   const d = TRAITS[trait];
   return (
-    <div className="big-trait" style={{ ['--tc' as string]: TRAIT_COLOR[trait] }}>
-      {caption && <div className="big-trait-cap">{caption}</div>}
-      <div className="big-trait-icon">
-        <TraitIcon trait={trait} size={56} />
+    <div className={`tline tone-${headTone(trait)}`}>
+      <TraitPic trait={trait} className="tline-pic" />
+      <div className="tline-body">
+        <div className="tline-head">
+          {d.food > 0 && <b className="tline-plus">+{d.food}</b>}
+          <b className="tline-name">{d.name}</b>
+          <small className="tline-en">{traitEn(trait)}</small>
+          {note && <span className="tline-note">{note}</span>}
+        </div>
+        <p className="tline-text">{d.text}</p>
       </div>
-      <div className="big-trait-name">{d.name}</div>
-      <div className="big-trait-tags">
-        {d.food > 0 && <span className="tag food">+{d.food} к еде</span>}
-        {d.pair && <span className="tag pair">парное</span>}
-        {d.hostile && <span className="tag hostile">на чужое</span>}
+    </div>
+  );
+}
+
+/** One trait as a printed card (showcase of a played trait, the reference): header, picture, the full text. */
+export function TraitCard({ trait, caption, w = 200 }: { trait: TraitId; caption?: string; w?: number }) {
+  const d = TRAITS[trait];
+  return (
+    <div className="trait-card" style={{ ['--cw' as string]: `${w}px`, width: w }}>
+      {caption && <div className="trait-card-cap">{caption}</div>}
+      <div className={`pc one solo ${w >= 180 ? 'big' : w >= 124 ? 'md' : ''}`}>
+        <div className={`pc-half tone-${headTone(trait)}`}>
+          <CardHead trait={trait} />
+          <div className="pc-art">
+            <TraitPic trait={trait} />
+          </div>
+          <div className="pc-text">
+            <Tags trait={trait} />
+            {d.text}
+          </div>
+        </div>
       </div>
-      <div className="big-trait-text">{d.text}</div>
     </div>
   );
 }

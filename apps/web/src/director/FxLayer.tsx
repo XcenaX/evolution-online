@@ -1,10 +1,10 @@
 // Everything that flies, floats and flashes over the table. Positions are resolved when an effect mounts.
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CardBack } from '../art/animals';
+import { LizardBack, TraitPic } from '../art/print';
 import { DieFace, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
-import { BigTrait } from '../table/Cards';
+import { TraitCard } from '../table/Cards';
 import { useDirector, type Fx } from './director';
 import { CenterPanel } from './Panels';
 import { rectOf, resolve, screenCenter, type Pt, type Target } from './dom';
@@ -34,13 +34,13 @@ function Flight({ f }: { f: FxOf<'fly'> }) {
   else if (f.body === 'trait' && f.trait)
     body = (
       <div className="fly-trait" style={{ width: size }}>
-        <TraitIcon trait={f.trait} size={size * 0.5} />
+        <TraitPic trait={f.trait} />
       </div>
     );
   else
     body = (
       <div className="fly-back" style={{ width: size, height: size * 1.4 }}>
-        <CardBack className="card-back-svg" />
+        <LizardBack />
       </div>
     );
   const s1 = f.endScale ?? 1;
@@ -216,7 +216,7 @@ function Showcase({ f }: { f: FxOf<'showcase'> }) {
       transition={{ duration: d, times: [0, 0.18, 0.7, 1], ease: 'easeInOut' }}
     >
       <div className="fx-center">
-        <BigTrait trait={f.trait} caption={`${f.by}: ${f.pair ? 'парное свойство' : 'свойство'}`} />
+        <TraitCard trait={f.trait} caption={`${f.by}: ${f.pair ? 'парное свойство' : 'свойство'}`} />
       </div>
     </motion.div>
   );

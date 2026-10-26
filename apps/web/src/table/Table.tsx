@@ -7,7 +7,7 @@ import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
-import { AnimalCard, type TargetState } from './AnimalCard';
+import { AnimalCard, stackRows, type TargetState } from './AnimalCard';
 import { AnimalLoupe } from './AnimalLoupe';
 import { Candles } from './Candles';
 import { CardPreview } from './CardPreview';
@@ -188,26 +188,27 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // the centre in one row below 960 px of height
   const cc = !phone && vp.h < 960;
   const dockH = handN === 0 ? 40 : tucked ? 60 : Math.round(cardW * 1.38) + (phone ? 12 : short ? 28 : 34);
-  const stripTop = short ? 23 : 25;
-  const stripMe = short ? 25 : 28;
+  // trait headers above the animals (CSS --sh: md 28 / lg 32, short tables 26 / 29)
+  const stripTop = short ? 26 : 28;
+  const stripMe = short ? 29 : 32;
   const sideW = sides.left.length + sides.right.length ? Math.round(clamp(230, boardW * 0.2, 330)) : 0;
   const midW = boardW - sideW * (sides.left.length && sides.right.length ? 2 : sides.left.length || sides.right.length ? 1 : 0);
   const plateW = 150;
   const animalsOf = (pid: string) => Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
-  // strips under an animal: its traits and pair links
-  const rowsOf = (pid: string) =>
-    Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => (view.animals[id]?.traits.length ?? 0) + view.links.filter((l) => l.a === id || l.b === id).length));
+  // header rows above an animal: its traits and pair lanes
+  const rowsOf = (pid: string) => Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => stackRows(view, id)));
   // the room inside the board: measured once laid out, estimated before
   const avail = meas.avail || vp.h - 54 - dockH - (short ? 16 : 28) - (short ? 12 : 22);
   const centreH = cc ? 70 : 112;
   const gaps = 16;
   /**
    * A zone's card width and art height ratio: as wide as the row allows, the art lowered from 100:70 down to 1:2
-   * when height is short (a wide card keeps whole trait names), narrower only when even that does not fit.
+   * when height is short (a wide card keeps whole trait names), narrower only when even that does not fit. With
+   * room to spare my animals grow taller (`maxR`), closer to the portrait printed card.
    */
-  const fitCard = (byW: number, artRoom: number, lo: number, hi: number) => {
+  const fitCard = (byW: number, artRoom: number, lo: number, hi: number, maxR = 0.7) => {
     const aw = Math.round(clamp(lo, Math.min(byW, artRoom / 0.5), hi));
-    return { aw, r: Math.round(clamp(0.5, artRoom / (aw - 6), 0.7) * 100) / 100 };
+    return { aw, r: Math.round(clamp(0.5, artRoom / (aw - 6), maxR) * 100) / 100 };
   };
   // opponents along the top: up to ~45 % of the height that is left after the centre
   const topBudget = (avail - centreH - gaps) * 0.45;
@@ -283,7 +284,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const myRoom = avail - upper - gaps / 2 - 30 - 18 - rowsOf(me) * stripMe;
   const myCard = phone
     ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
-    : fitCard((midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0)) - (short ? 160 : 176) - 16) / nMine - 12, myRoom, 120, 236);
+    : fitCard((midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0)) - (short ? 160 : 176) - 16) / nMine - 12, myRoom, 120, 236, 0.92);
   const awMe = myCard.aw;
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;

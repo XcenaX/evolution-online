@@ -2,13 +2,14 @@
 // mini strip of their animals (tap → a sheet with everything), bottom sheets and the full-screen animal zoom.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { TRAITS, need, type Animal, type Cid, type Intent, type PlayerView } from '@evo/engine';
-import { AnimalArt } from '../art/animals';
-import { TRAIT_COLOR, TraitIcon } from '../art/traits';
+import { need, type Animal, type Cid, type Intent, type PlayerView } from '@evo/engine';
+import { LIZARD } from '../art/print';
+import { TraitIcon } from '../art/traits';
 import { director, useDirector, type PhaseShown, type Speed } from '../director/director';
 import { ActionButtons } from './ActionPopover';
 import { attackLine, defenceLine, foodLine, stateLines } from './animalInfo';
 import { AnimalCard, type TargetState } from './AnimalCard';
+import { TraitLine } from './Cards';
 import { PHASE_SHORT } from './Center';
 import { colorOf } from './layout';
 import { inviteLink } from '../online/session';
@@ -161,7 +162,7 @@ function MiniAnimal({ a, view, target, onTap }: { a: Animal; view: PlayerView; t
       }}
     >
       <span className="a-art">
-        <AnimalArt cid={a.id} className="a-svg" />
+        <img className="a-liz" src={LIZARD} alt="" draggable={false} />
         <span className="mini-food a-food">
           {a.hibernating ? '✓' : `${Math.min(a.food, need(a))}/${need(a)}`}
         </span>
@@ -259,24 +260,11 @@ export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: st
           <b className="azoom-name">{labels[id] ?? 'Животное'}</b>
           <div className="aloupe-food">{foodLine(a)}</div>
           <div className="aloupe-states">{stateLines(a).join(' · ')}</div>
-          {links.map((l) => (
-            <div key={`l${l.id}`} className="aloupe-trait" style={{ ['--tc' as string]: TRAIT_COLOR[l.trait] }}>
-              <TraitIcon trait={l.trait} size={18} />
-              <div>
-                <b>{TRAITS[l.trait].name}</b> <span className="aloupe-tag">⇄ {labels[l.a === id ? l.b : l.a] ?? ''}</span>
-                <p>{TRAITS[l.trait].text}</p>
-              </div>
-            </div>
+          {[...a.traits].reverse().map((t) => (
+            <TraitLine key={t.cid} trait={t.trait} note={t.trait === 'fatTissue' ? (t.fat ? 'жир запасён' : 'жира нет') : undefined} />
           ))}
-          {a.traits.map((t) => (
-            <div key={t.cid} className="aloupe-trait" style={{ ['--tc' as string]: TRAIT_COLOR[t.trait] }}>
-              <TraitIcon trait={t.trait} size={18} />
-              <div>
-                <b>{TRAITS[t.trait].name}</b>
-                {TRAITS[t.trait].food > 0 && <span className="aloupe-food-tag">+{TRAITS[t.trait].food}</span>}
-                <p>{TRAITS[t.trait].text}</p>
-              </div>
-            </div>
+          {links.map((l) => (
+            <TraitLine key={`l${l.id}`} trait={l.trait} note={`⇄ ${labels[l.a === id ? l.b : l.a] ?? ''}`} />
           ))}
           <div className="aloupe-attack">{attackLine(a, p.view)}</div>
           {def && <div className="aloupe-defence">{def}</div>}

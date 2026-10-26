@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { FOOD_TABLE, TRAITS, type Animal } from '@evo/engine';
 import { DieFace } from '../art/bits';
+import { TraitPic } from '../art/print';
 import { TraitIcon } from '../art/traits';
 import { AnimalCard } from '../table/AnimalCard';
 import { defenceLine } from '../table/animalInfo';
@@ -92,7 +93,7 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
           <div className="cp-duel">
             <Mini a={p.predator} p={p} caption="Хищник" />
             <span className="cp-vs">
-              <TraitIcon trait="carnivorous" size={40} color="#ff5a4a" />
+              <TraitPic trait="carnivorous" className="cp-fangs" />
             </span>
             <Mini a={p.target} p={p} caption="Жертва" />
           </div>

@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PlayerView } from '@evo/engine';
-import { CardBack } from '../art/animals';
+import { LizardBack } from '../art/print';
 import { DieFace, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
 import type { PhaseShown } from '../director/director';
@@ -87,11 +87,11 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
                 <>
                   {view.deckCount > 12 && (
                     <span className="pile-under">
-                      <CardBack className="card-back-svg" />
+                      <LizardBack />
                     </span>
                   )}
                   <span className="pile-top">
-                    <CardBack className="card-back-svg" />
+                    <LizardBack />
                   </span>
                 </>
               ) : (
@@ -108,7 +108,7 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
               <div className="pile-card">
                 {mine.discardCount > 0 ? (
                   <span className="pile-top">
-                    <CardBack className="card-back-svg" />
+                    <LizardBack />
                   </span>
                 ) : (
                   <span className="pile-hole" />

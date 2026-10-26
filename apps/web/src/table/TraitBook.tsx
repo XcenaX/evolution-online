@@ -1,8 +1,9 @@
-// «?»: the reference of every trait — icon, name, extra food, pair / hostile marks and the full text.
+// «?»: the reference of every trait, laid out like the printed traits sheet: each trait as its card — the header
+// in its print colour (EN + RU, «+N»), the picture from the rules and the full text.
 import { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { SETS, TRAITS, type CardSet, type TraitDef } from '@evo/engine';
-import { TRAIT_COLOR, TraitIcon } from '../art/traits';
+import { SETS, TRAITS, type CardSet } from '@evo/engine';
+import { TraitCard } from './Cards';
 
 const BASICS = [
   'Животное без свойств ест 1 еду. Каждое свойство с «+1» / «+2» добавляет к этому.',
@@ -17,6 +18,8 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
   const all = Object.values(TRAITS);
+  // two cards a row on a phone, a sheet of ~200 px cards on a computer
+  const cw = window.innerWidth < 760 ? Math.floor((window.innerWidth - 112) / 2) : 206;
   const groups = (['base', 'gift'] as CardSet[]).map((s) => ({ set: s, list: all.filter((t) => t.set === s), on: sets.includes(s) }));
   return (
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
@@ -35,34 +38,14 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
             <h3>
               {SETS[g.set]} {!g.on && <small>— не в этой партии</small>}
             </h3>
-            <div className="book-grid">
+            <div className="book-grid" style={{ ['--book-cw' as string]: `${cw}px` }}>
               {g.list.map((t) => (
-                <Entry key={t.id} t={t} />
+                <TraitCard key={t.id} trait={t.id} w={cw} />
               ))}
             </div>
           </section>
         ))}
       </motion.div>
     </motion.div>
-  );
-}
-
-function Entry({ t }: { t: TraitDef }) {
-  return (
-    <div className="book-entry" style={{ ['--tc' as string]: TRAIT_COLOR[t.id] }}>
-      <span className="book-icon">
-        <TraitIcon trait={t.id} size={26} />
-      </span>
-      <div>
-        <div className="book-name">
-          {t.name}
-          {t.food > 0 && <span className="book-food">+{t.food} еды</span>}
-          {t.pair && <span className="book-tag">парное</span>}
-          {t.hostile && <span className="book-tag">на чужое</span>}
-          {t.anyOwner && <span className="book-tag">на любое</span>}
-        </div>
-        <div className="book-text">{t.text}</div>
-      </div>
-    </div>
   );
 }
