@@ -6,7 +6,7 @@
 // covers the left half of the lane). A stack taller than its room first thins its headers to one line, then folds
 // the oldest into «+N ещё» (hover / tap unfolds it; the loupe always shows everything). Hover opens the loupe.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { CARD_DEFS, TRAITS, isFed, need, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
+import { CARD_DEFS, TRAITS, isFed, need, pendingAttack, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
 import { Token } from '../art/bits';
 import { ART_RIGHT, LIZARD, TraitPic, headTone, traitEn } from '../art/print';
 import { TRAIT_COLOR, TraitIcon } from '../art/traits';
@@ -90,7 +90,7 @@ export function AnimalCard(props: {
   const shown = mode === 'fold' ? Math.max(0, Math.floor((room - THIN) / THIN + 0.01)) : items.length;
   const back = mine ? CARD_DEFS[view.cards[a.id]] : undefined;
   const lastFilledFat = lessFat ? a.traits.map((t) => (t.trait === 'fatTissue' && t.fat ? t.cid : -1)).filter((c) => c >= 0).pop() : undefined;
-  const attacked = !props.still && (aimed || (!!view.pending && view.pending.attack.target === a.id));
+  const attacked = !props.still && (aimed || pendingAttack(view)?.target === a.id);
 
   const style: CSSProperties = { ['--pc' as string]: colorOf(view, a.owner) };
   if (props.zi !== undefined) (style as Record<string, string | number>)['--zi'] = props.zi;

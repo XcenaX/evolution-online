@@ -39,7 +39,7 @@ export const randomBot: Bot = {
   },
 };
 
-const PROTECTION = ['camouflage', 'big', 'swimming', 'burrowing', 'running', 'tailLoss', 'mimicry', 'poisonous'] as const;
+const PROTECTION = ['camouflage', 'big', 'swimming', 'burrowing', 'running', 'tailLoss', 'mimicry', 'poisonous', 'flight', 'shell', 'inkCloud'] as const;
 const protectedScore = (a: Animal) => PROTECTION.filter((t) => has(a, t)).length;
 
 function expectedFood(s: GameState): number {
@@ -65,6 +65,11 @@ function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
   const extra = TRAITS[trait].food;
   let v = 1.5 + (s.lastTurn ? 1.5 + extra : 0); // traits are points
   if (trait === 'parasite') return 6 + target.traits.length * 0.3;
+  // a Trematode burdens two of their animals at once
+  if (trait === 'trematode') return 6.5;
+  if (trait === 'intellect' || trait === 'ambush') v += has(target, 'carnivorous') ? 1.5 : -1;
+  if (trait === 'specA' || trait === 'specB' || trait === 'viviparous') v += 0.6;
+  if (trait === 'metamorphose') v += 0.3;
   if (extra > 0 && myNeed + extra > share + 1) v -= 2;
   if ((PROTECTION as readonly string[]).includes(trait)) v += protectedScore(target) === 0 ? 2.5 : 0.5;
   if (trait === 'carnivorous') v += mine.some((x) => has(x, 'carnivorous')) ? 0 : 2;
@@ -80,16 +85,37 @@ function hunger(s: GameState, a: Animal): number {
   return need(a) - a.food + 1;
 }
 
+/** How tempting a victim is for one of our predators (`ignore`: the trait Intellect switches off). */
+function preyScore(s: GameState, pid: Pid, target: Animal, ignore?: string): number {
+  let v = target.owner === pid ? -3 : 4 + target.traits.length * 0.4;
+  if (has(target, 'poisonous') && ignore !== 'poisonous') v -= 5;
+  if (has(target, 'running') && ignore !== 'running') v -= 1.5;
+  if (has(target, 'tailLoss') && ignore !== 'tailLoss') v -= 1;
+  if (has(target, 'inkCloud') && !target.inkUsed && ignore !== 'inkCloud') v -= 1.5;
+  if (has(target, 'shell') && ignore !== 'shell') v -= 1.5;
+  return v;
+}
+
 function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
   switch (a.t) {
+    case 'ambush': {
+      if (a.predator === null) return 1;
+      const d = s.pending as Extract<GameState['pending'], { kind: 'ambush' }>;
+      // eating out of turn costs nothing but the predator's hunt
+      return preyScore(s, pid, s.animals[d.target], a.ignore) + 1;
+    }
     case 'defend':
+      // a face-down Anglerfish turns the hunt around
+      if (a.choice === 'angler') return 6;
+      if (a.choice === 'ink') return 5.5;
+      if (a.choice === 'shell') return 4.5;
       if (a.choice === 'running') return 5;
       if (a.choice === 'mimicry') {
         const r = s.animals[a.redirect];
         return 4 - r.traits.length * 0.3;
       }
       if (a.choice === 'tailLoss') {
-        const atk = s.pending!.attack;
+        const atk = (s.pending as Extract<GameState['pending'], { kind: 'defense' }>).attack;
         const victim = s.animals[atk.target];
         const t = victim.traits.find((x) => x.cid === a.card);
         if (!t) return 2.5; // a pair trait
@@ -102,12 +128,22 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
       const pred = s.animals[a.predator];
       const t = s.animals[a.target];
       if (isFed(pred) && s.feeding.food > 0) return 0.5;
-      let v = t.owner === pid ? -3 : 4 + t.traits.length * 0.4;
-      if (has(t, 'poisonous')) v -= 5;
-      if (has(t, 'running')) v -= 1.5;
-      if (has(t, 'tailLoss')) v -= 1;
+      let v = preyScore(s, pid, t, a.ignore);
       if (s.feeding.food === 0) v += 2;
       return v;
+    }
+    case 'specialize':
+      // food out of nowhere: as good as the bank, and the bank stays for the others… and for us
+      return 3.3 + hunger(s, s.animals[a.animal]);
+    case 'metamorphose': {
+      const an = s.animals[a.animal];
+      const t = an.traits.find((x) => x.cid === a.card);
+      const loss = !t ? 1 : t.trait === 'fatTissue' && t.fat ? 1.5 : (PROTECTION as readonly string[]).includes(t.trait) ? 1.2 : 0.5;
+      return (s.feeding.food === 0 ? 3.5 : 1) + hunger(s, an) * 0.5 - loss;
+    }
+    case 'takeShell': {
+      const an = s.animals[a.animal];
+      return protectedScore(an) === 0 ? 2.8 : 1.5;
     }
     case 'takeFood':
       return 3 + hunger(s, s.animals[a.animal]);

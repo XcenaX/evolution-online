@@ -94,6 +94,27 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
       return null;
     case 'gameOver':
       return { text: `Игра окончена! Победа: ${e.winners.map(who).join(', ')}`, kind: 'end' };
+    // «Время летать» — plain log lines until the table shows these properly
+    case 'ambush':
+      return { text: `Засада! ${an(e.predator)} подстерегает ${an(e.target)}`, kind: 'hunt' };
+    case 'ignored':
+      return { text: `${an(e.predator)} не замечает «${traitName(e.trait)}» у ${an(e.target)}`, kind: 'hunt' };
+    case 'anglerRevealed':
+      return { text: `${an(e.animal)} — это Удильщик!`, kind: 'hunt' };
+    case 'shellHidden':
+      return { text: `${an(e.animal)} прячется в раковину`, kind: 'hunt' };
+    case 'ink':
+      return { text: `${an(e.animal)} выпускает чернила и уходит`, kind: 'hunt' };
+    case 'shellFreed':
+      return { text: 'Раковина остаётся в центре стола', kind: 'info' };
+    case 'shellTaken':
+      return { text: `${an(e.animal)} занимает раковину`, kind: 'play' };
+    case 'metamorphosed':
+      return { text: `${an(e.animal)}: метаморфоза, сброшено «${traitName(e.trait)}»`, kind: 'food' };
+    case 'specialized':
+      return { text: `${an(e.animal)}: специализация`, kind: 'food' };
+    case 'born':
+      return { text: `${an(e.parent)} рождает ${an(e.animal)}${e.last ? ' — колода кончилась, ход последний!' : ''}`, kind: 'play' };
   }
 }
 

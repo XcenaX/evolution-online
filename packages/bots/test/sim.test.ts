@@ -11,4 +11,14 @@ describe('bot tournament smoke', () => {
       expect(run.state.result!.winners.length).toBeGreaterThan(0);
     }
   });
+
+  it('plays with the gift set and «Время летать» too', () => {
+    for (let g = 0; g < 18; g++) {
+      const n = 2 + (g % 5);
+      const sets = g % 2 ? (['base', 'fly'] as const) : (['base', 'gift', 'fly'] as const);
+      const run = playGame(2000 + g, Array.from({ length: n }, (_, i) => (i % 2 ? 'random' : 'heuristic')), { check: true, sets: [...sets] });
+      expect(run.error).toBeUndefined();
+      expect(run.state.phase).toBe('gameOver');
+    }
+  });
 });

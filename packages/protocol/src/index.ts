@@ -55,6 +55,17 @@ export function eventBeatMs(e: GameEvent): number {
     case 'dealt': return 700;
     case 'endTurn': return 200;
     case 'gameOver': return 3000;
+    // «Время летать»
+    case 'ambush': return 1200;
+    case 'ignored': return 1300;
+    case 'anglerRevealed': return 2000;
+    case 'shellHidden': return 1700;
+    case 'ink': return 1700;
+    case 'shellFreed': return 900;
+    case 'shellTaken': return 1100;
+    case 'metamorphosed': return 1200;
+    case 'specialized': return 900;
+    case 'born': return e.last ? 2200 : 1300;
   }
 }
 

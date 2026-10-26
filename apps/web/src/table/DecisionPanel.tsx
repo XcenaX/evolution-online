@@ -2,7 +2,7 @@
 // centre (Пас / Завершить ход). What to do in general is said by the status line of the top bar.
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
+import { CARD_DEFS, TRAITS, pendingAttack, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { TraitIcon } from '../art/traits';
 import { director, useDirector } from '../director/director';
 import { AnimalCard } from './AnimalCard';
@@ -145,7 +145,7 @@ function Slim(p: { icon: ReactNode; kicker: string; title: string; prompt: strin
 
 function Defence(props: { view: PlayerView; legal: Intent[]; me: string; label: (c: Cid) => string; clock: ReactNode }) {
   const { view, legal, label } = props;
-  const atk = view.pending!.attack;
+  const atk = pendingAttack(view)!;
   const pred = view.animals[atk.predator];
   const target = view.animals[atk.target];
   const traitOf = (cid: Cid) => target?.traits.find((x) => x.cid === cid)?.trait ?? view.links.find((l) => l.cid === cid)?.trait;

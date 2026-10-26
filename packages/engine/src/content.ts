@@ -23,13 +23,25 @@ export type TraitId =
   // gift set
   | 'shy'
   | 'rStrategy'
-  | 'homeothermy';
+  | 'homeothermy'
+  // «Время летать» (Time to Fly)
+  | 'viviparous'
+  | 'ambush'
+  | 'intellect'
+  | 'metamorphose'
+  | 'flight'
+  | 'shell'
+  | 'specA'
+  | 'specB'
+  | 'trematode'
+  | 'anglerfish'
+  | 'inkCloud';
 
-export type PairTraitId = 'symbiosis' | 'communication' | 'cooperation';
+export type PairTraitId = 'symbiosis' | 'communication' | 'cooperation' | 'trematode';
 
-export type CardSet = 'base' | 'gift';
+export type CardSet = 'base' | 'gift' | 'fly';
 
-export const SETS: Record<CardSet, string> = { base: 'Базовый набор', gift: 'Подарочные карты' };
+export const SETS: Record<CardSet, string> = { base: 'Базовый набор', gift: 'Подарочные карты', fly: 'Время летать' };
 
 export interface TraitDef {
   id: TraitId;
@@ -42,6 +54,8 @@ export interface TraitDef {
   hostile?: boolean;
   /** Can be played on any player's animal. */
   anyOwner?: boolean;
+  /** The card can only be played as an animal (Anglerfish). */
+  animalOnly?: boolean;
   set: CardSet;
   text: string;
 }
@@ -69,6 +83,17 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   shy: { id: 'shy', name: 'Пугливое', en: 'Shy', food: 0, set: 'gift', text: 'После нападения хищники до конца хода его не трогают.' },
   rStrategy: { id: 'rStrategy', name: 'r-Стратегия', en: 'r-Strategy', food: 0, set: 'gift', anyOwner: true, text: 'Можно сыграть на любое животное. Карт за него не дают — в начале хода рождаются два новых животных.' },
   homeothermy: { id: 'homeothermy', name: 'Теплокровность', en: 'Homeothermy', food: 0, set: 'gift', text: 'Каждый свой ход в питании может взять ещё одну красную фишку.' },
+  viviparous: { id: 'viviparous', name: 'Живорождение', en: 'Viviparous', food: 0, set: 'fly', text: 'Став накормленным, рождает новое животное — верхнюю карту колоды. Оно сытое в этот ход.' },
+  ambush: { id: 'ambush', name: 'Засада', en: 'Ambush', food: 0, set: 'fly', text: 'Хищник нападает на животное, когда то берёт красную фишку из базы. Съел — фишка остаётся в базе.' },
+  intellect: { id: 'intellect', name: 'Интеллект', en: 'Intellect', food: 0, set: 'fly', text: 'Раз за ход хищник игнорирует одно свойство жертвы.' },
+  metamorphose: { id: 'metamorphose', name: 'Метаморфоза', en: 'Metamorphose', food: 0, set: 'fly', text: 'Вместо взятия еды сбрасывает своё свойство (не повышающее потребность) и получает синюю.' },
+  flight: { id: 'flight', name: 'Полёт', en: 'Flight', food: 0, set: 'fly', text: 'Не атакуется хищником, у которого столько же или больше свойств.' },
+  shell: { id: 'shell', name: 'Раковина', en: 'Shell', food: 0, set: 'fly', text: 'При атаке прячется: не съедено, но до конца хода не получает еду. После смерти раковина ждёт нового хозяина.' },
+  specA: { id: 'specA', name: 'Специализация А', en: 'Specialization A', food: 0, set: 'fly', text: 'Вместо взятия еды получает красную фишку не из базы — если на столе нет другой Специализации А.' },
+  specB: { id: 'specB', name: 'Специализация Б', en: 'Specialization B', food: 0, set: 'fly', text: 'Вместо взятия еды получает красную фишку не из базы — если на столе нет другой Специализации Б.' },
+  trematode: { id: 'trematode', name: 'Трематода', en: 'Trematode', food: 1, pair: true, hostile: true, set: 'fly', text: 'Паразит на паре соседних животных другого игрока: +1 к потребности каждого. Не сбрасывается.' },
+  anglerfish: { id: 'anglerfish', name: 'Удильщик', en: 'Anglerfish', food: 0, animalOnly: true, set: 'fly', text: 'Только животное. Когда нападают на ваше животное без свойств — вскройте и атакуйте хищника.' },
+  inkCloud: { id: 'inkCloud', name: 'Чернильное облако', en: 'Ink cloud', food: 0, set: 'fly', text: 'Раз за ход при атаке уходит от хищника. Хищник может напасть снова в следующий свой ход.' },
 };
 
 /** A physical card: one or two trait sides. */
@@ -112,7 +137,28 @@ export const DECK_GIFT: [number, CardDef][] = [
   [3, card('shy', 'carnivorous')],
 ];
 
-export const DECKS: Record<CardSet, [number, CardDef][]> = { base: DECK_BASE, gift: DECK_GIFT };
+/** «Время летать», 42 cards (composition from ivan-work/evolution-web Deck_TimeToFly; check against the box). */
+export const DECK_FLY: [number, CardDef][] = [
+  [2, card('flight', 'carnivorous')],
+  [2, card('flight', 'specA')],
+  [2, card('flight', 'specB')],
+  [2, card('intellect', 'fatTissue')],
+  [2, card('intellect', 'specA')],
+  [2, card('ambush', 'specB')],
+  [2, card('ambush', 'swimming')],
+  [4, card('anglerfish')],
+  [4, card('inkCloud')],
+  [4, card('shell')],
+  [2, card('metamorphose', 'carnivorous')],
+  [2, card('metamorphose', 'specA')],
+  [2, card('viviparous', 'specB')],
+  [2, card('viviparous', 'swimming')],
+  [4, card('trematode', 'communication')],
+  [2, card('trematode', 'cooperation')],
+  [2, card('trematode', 'fatTissue')],
+];
+
+export const DECKS: Record<CardSet, [number, CardDef][]> = { base: DECK_BASE, gift: DECK_GIFT, fly: DECK_FLY };
 
 export const deckFor = (sets: CardSet[]): [number, CardDef][] => sets.flatMap((s) => DECKS[s]);
 

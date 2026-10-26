@@ -39,8 +39,23 @@ export function animal(s: GameState, owner: string, traits: TraitId[] = []): Cid
   return id;
 }
 
-export function link(s: GameState, trait: PairTraitId, a: Cid, b: Cid): void {
-  s.links.push({ id: s.nextLinkId++, cid: take(s), trait, a, b, owner: s.animals[a].owner, used: false });
+/** A pair card between `a` and `b`; `owner` played it (defaults to the animals' owner — a Trematode comes from someone else). */
+export function link(s: GameState, trait: PairTraitId, a: Cid, b: Cid, owner = s.animals[a].owner): void {
+  s.links.push({ id: s.nextLinkId++, cid: take(s), trait, a, b, owner, used: false });
+  if (trait === 'trematode') for (const id of [a, b]) s.animals[id].pairNeed = (s.animals[id].pairNeed ?? 0) + 1;
+}
+
+/** Play with the «Время летать» cards (matters for the hidden Anglerfish). */
+export function fly(s: GameState): GameState {
+  s.sets = ['base', 'fly'];
+  return s;
+}
+
+/** A face-down Anglerfish of `owner`. */
+export function angler(s: GameState, owner: string): Cid {
+  const id = animal(s, owner);
+  s.cards[id] = 'anglerfish';
+  return id;
 }
 
 /** Give cards from the deck to a hand: returns their cids. */

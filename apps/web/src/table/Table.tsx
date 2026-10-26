@@ -2,7 +2,7 @@
 // my animals at the bottom) and my hand in the dark dock under it. Takes any GameSource.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import type { Animal, Cid, Intent } from '@evo/engine';
+import { pendingAttack, type Animal, type Cid, type Intent } from '@evo/engine';
 import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
@@ -155,7 +155,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const targetOf = (a: Animal): TargetState => {
     if (!targetMode) return undefined;
     // defence: the attacker and its target stay in full colour
-    if (view.pending && (a.id === view.pending.attack.predator || a.id === view.pending.attack.target)) return undefined;
+    const atk = pendingAttack(view);
+    if (atk && (a.id === atk.predator || a.id === atk.target)) return undefined;
     if (sel.kind === 'trait' && sel.first === a.id) return 'first';
     if ((sel.kind === 'attack' && sel.predator === a.id) || (sel.kind === 'piracy' && sel.pirate === a.id)) return 'first';
     return targets.has(a.id) ? 'valid' : 'dim';

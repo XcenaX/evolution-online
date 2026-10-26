@@ -18,6 +18,7 @@ export function viewFor(s: GameState, me: Pid | null, opts: { log?: boolean } = 
     if (a.owner === me || s.phase === 'gameOver') show(a.id);
   }
   for (const l of s.links) show(l.cid);
+  for (const cid of s.shells ?? []) show(cid);
   const players = s.players.map((p) => {
     const mine = p.id === me;
     if (mine) {
@@ -28,5 +29,8 @@ export function viewFor(s: GameState, me: Pid | null, opts: { log?: boolean } = 
   });
   // no seed or RNG state: with the engine in hand they would reveal every hidden card
   const { cards: _c, deck, rng: _r, seed: _s, players: _p, log, ...rest } = s;
-  return { ...structuredClone(rest), log: opts.log === false ? [] : [...log], me, deckCount: deck.length, cards: visible, players };
+  const out = { ...structuredClone(rest), log: opts.log === false ? [] : [...log], me, deckCount: deck.length, cards: visible, players };
+  // only the defender may know which of their face-down animals are Anglerfish
+  if (out.pending?.kind === 'defense' && out.pending.who !== me) out.pending.options = out.pending.options.filter((o) => o.t !== 'angler');
+  return out;
 }
