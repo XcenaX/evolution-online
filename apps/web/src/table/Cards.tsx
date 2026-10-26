@@ -3,7 +3,7 @@
 // from the rules in the middle and the text under it. A two-trait card shows the second trait as the bottom half
 // with its own header (upright here, not upside down as in the box), split by «или».
 // Sizes scale with `--cw` (the card width), so the same face reads in the hand, enlarged and in the zoom.
-import type { ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { CARD_DEFS, TRAITS, type TraitId } from '@evo/engine';
 import { ART_RIGHT, LizardBack, TraitPic, headTone, traitEn } from '../art/print';
 import { traitLabel } from '../text';
@@ -100,6 +100,20 @@ export function TraitLine({ trait, note }: { trait: TraitId; note?: ReactNode })
         <p className="tline-text">{d.text}</p>
       </div>
     </div>
+  );
+}
+
+/**
+ * A button that stands for a trait (play it, drop it, use it): the trait's picture and its card colour, the same
+ * colour language as the headers — Хищник red, Паразит lilac, Жировой запас yellow, Водоплавающее light blue, the
+ * rest cream with green text. Same size as a plain button of the same class.
+ */
+export function TraitButton({ trait, className = 'btn', children, ...rest }: { trait: TraitId; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button {...rest} className={`${className} trait-btn tone-${headTone(trait)}`}>
+      <TraitPic trait={trait} className="btn-pic" />
+      <span className="btn-label">{children}</span>
+    </button>
   );
 }
 

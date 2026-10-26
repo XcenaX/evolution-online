@@ -6,6 +6,8 @@ import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/
 import { TraitIcon } from '../art/traits';
 import { director, useDirector } from '../director/director';
 import { AnimalCard } from './AnimalCard';
+import { TraitButton } from './Cards';
+import { TraitPic } from '../art/print';
 import { ClockBar, type MoveClock } from './Clock';
 import { Avatar } from './players';
 import { cancel, type Selection } from './select';
@@ -77,14 +79,14 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
           ? 'Выбери любое животное'
           : 'Выбери своё животное';
     body = (
-      <Slim icon={<TraitIcon trait={t} size={34} />} kicker="Твой ход · свойство" title={`«${d.name}»`} prompt={what} note={d.text} clock={clockEl} />
+      <Slim icon={<TraitPic trait={t} className="dp-pic" />} kicker="Твой ход · свойство" title={`«${d.name}»`} prompt={what} note={d.text} clock={clockEl} />
     );
   } else if (idle && legal.length && (sel.kind === 'attack' || sel.kind === 'piracy')) {
     key = sel.kind;
     const who = sel.kind === 'attack' ? sel.predator : sel.pirate;
     body = (
       <Slim
-        icon={<TraitIcon trait={sel.kind === 'attack' ? 'carnivorous' : 'piracy'} size={34} />}
+        icon={<TraitPic trait={sel.kind === 'attack' ? 'carnivorous' : 'piracy'} className="dp-pic" />}
         kicker="Твой ход · питание"
         title={sel.kind === 'attack' ? 'Охота!' : 'Пиратство'}
         prompt={sel.kind === 'attack' ? `Кого атакует ${label(who)}? Цели — в рамке «под прицелом»` : `У кого крадёт ${label(who)}? Цели — в рамке «под прицелом»`}
@@ -174,9 +176,9 @@ function Defence(props: { view: PlayerView; legal: Intent[]; me: string; label: 
         {defs.map((i, k) => {
           if (i.choice === 'running')
             return (
-              <button key={k} className="btn" onClick={() => act(i)}>
-                <TraitIcon trait="running" size={20} color="currentColor" /> Бежать (4–6 — спасся)
-              </button>
+              <TraitButton key={k} trait="running" onClick={() => act(i)}>
+                Бежать (4–6 — спасся)
+              </TraitButton>
             );
           if (i.choice === 'mimicry')
             return (
@@ -185,11 +187,12 @@ function Defence(props: { view: PlayerView; legal: Intent[]; me: string; label: 
               </button>
             );
           if (i.choice === 'tailLoss') {
-            const t = traitOf(i.card);
+            // each choice in the colour and with the picture of the trait it gives up
+            const t = traitOf(i.card) ?? 'tailLoss';
             return (
-              <button key={k} className="btn" onClick={() => act(i)} data-tip={t ? TRAITS[t].text : undefined}>
-                <TraitIcon trait="tailLoss" size={20} color="currentColor" /> Отбросить «{t ? TRAITS[t].name : '?'}»
-              </button>
+              <TraitButton key={k} trait={t} onClick={() => act(i)} data-tip={TRAITS[t].text}>
+                Отбросить «{TRAITS[t].name}»
+              </TraitButton>
             );
           }
           if (i.choice === 'accept')

@@ -1,9 +1,9 @@
 // One animal on the table, as in the box: the animal card (the printed back with the green lizard, the same for
 // every animal; food cubes and «1/3» on it, number and states in the corners) with its trait cards tucked under it,
 // their headers sticking out ABOVE the animal — the stack grows upwards, the newest trait on top. Owner identity is
-// the coloured backing around the whole stack. Right above the card lies the bridge lane: a pair card between this
-// animal and its right neighbour lies there across the gap, overlapping both cards (the left neighbour's pair cards
-// cover the left half of the lane). A stack taller than its room first thins its headers to one line, then folds
+// the coloured backing around the whole stack. Right above the card lies the bridge lane: the pair card between this
+// animal and its right neighbour lies there across the gap, overlapping both cards (the left neighbour's pair card
+// covers the left half of the lane). A stack taller than its room first thins its headers to one line, then folds
 // the oldest into «+N ещё» (hover / tap unfolds it; the loupe always shows everything). Hover opens the loupe.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { CARD_DEFS, TRAITS, isFed, need, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
@@ -79,8 +79,9 @@ export function AnimalCard(props: {
   // red tokens first, then blue ones (the engine counts both)
   const colorAt = (i: number) => (i < food - blue ? 'red' : 'blue');
   const fed = isFed(a);
-  const pairs = props.pairs ?? { gapL: [], gapR: [], loose: view.links.filter((l) => l.a === a.id || l.b === a.id) };
-  const lane = Math.max(pairs.gapL.length, pairs.gapR.length);
+  const pairs: AnimalPairs = props.pairs ?? { loose: view.links.filter((l) => l.a === a.id || l.b === a.id) };
+  // one pair card at most on each side: the lane is one header row
+  const lane = pairs.left || pairs.right ? 1 : 0;
   // from the top down: the traits, newest first, then the loose pair links
   const items: StackItem[] = [...[...a.traits].reverse().map((t) => ({ k: 'trait' as const, t })), ...pairs.loose.map((l) => ({ k: 'loose' as const, l }))];
   const room = (props.stackRows ?? Infinity) - lane;
@@ -196,10 +197,8 @@ export function AnimalCard(props: {
         </div>
       )}
       {lane > 0 && (
-        <div className="a-lane" style={{ height: `calc(var(--sh) * ${lane})` }}>
-          {pairs.gapR.map((l, k) => (
-            <TraitStrip key={`b${l.id}`} cid={l.cid} link={l.id} trait={l.trait} size={size} bridge={k} bare={props.still} />
-          ))}
+        <div className="a-lane">
+          {pairs.right && <TraitStrip key={`b${pairs.right.id}`} cid={pairs.right.cid} link={pairs.right.id} trait={pairs.right.trait} size={size} bridge bare={props.still} />}
         </div>
       )}
       <div className="a-art">
@@ -319,13 +318,13 @@ const PIC_W: Record<Size, number> = { lg: 34, md: 30, sm: 26 };
 /**
  * One tucked trait card: its header sticking out above the animal, as printed — the trait's colour, «+N» on the
  * left, the English title in small caps over the Russian name, the trait's picture on the right. `thin`: one line,
- * the Russian name only (a crowded stack). `bridge`: a pair card lying across the gap to the right neighbour, the
- * k-th from the card up. `pair`: a loose pair link (not neighbours), with the partner's number.
+ * the Russian name only (a crowded stack). `bridge`: the pair card lying across the gap to the right neighbour.
+ * `pair`: a loose pair link (not neighbours), with the partner's number.
  */
-function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string; link?: number; bridge?: number; thin?: boolean; fat?: 'full' | 'empty'; tok?: number; bare?: boolean }) {
+function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string; link?: number; bridge?: boolean; thin?: boolean; fat?: 'full' | 'empty'; tok?: number; bare?: boolean }) {
   const mark = useDirector((s) => (props.bare ? undefined : s.marks[`t${props.cid}`]));
   const d = TRAITS[props.trait];
-  const bridge = props.bridge !== undefined;
+  const bridge = !!props.bridge;
   const loose = props.pair !== undefined;
   const [nameRef, name] = useFitName(d.name, traitShort(props.trait), loose ? 0 : PIC_W[props.size]);
   return (
@@ -333,7 +332,7 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string
       className={`chip tone-${headTone(props.trait)} ${loose ? 'pair' : ''} ${bridge ? 'bridge' : ''} ${props.thin ? 'thin' : ''} ${name.tight ? 'tight' : ''} ${ART_RIGHT[props.trait] ? 'pic-badge' : ''} ${mark ? `m-${mark.cls}` : ''}`}
       data-trait={props.bare ? undefined : props.cid}
       data-link={props.bare ? undefined : props.link}
-      style={{ ['--tc' as string]: TRAIT_COLOR[props.trait], ...(bridge ? { bottom: `calc(var(--sh) * ${props.bridge})` } : {}) }}
+      style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
     >
       {d.food > 0 && <b className="chip-food">+{d.food}</b>}
       <span className="chip-titles">

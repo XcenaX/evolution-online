@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
-import { CardFace, CardHead } from './Cards';
+import { CardFace, CardHead, TraitButton } from './Cards';
 import { AnimalButtons, chooseSide } from './CardPreview';
 import { select } from './select';
 
@@ -176,8 +176,9 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
         {sides
           .filter((s) => s.ok)
           .map((s) => (
-            <button
+            <TraitButton
               key={s.side}
+              trait={s.t}
               className="btn hpeek-btn"
               onClick={() => {
                 p.onDone();
@@ -185,7 +186,7 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
               }}
             >
               Как «{TRAITS[s.t].name}»
-            </button>
+            </TraitButton>
           ))}
         <button className="btn secondary small hpeek-zoom" onClick={p.onZoom}>
           Крупно

@@ -3,8 +3,8 @@ import { useLayoutEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import type { Cid, Intent } from '@evo/engine';
 import { Token } from '../art/bits';
-import { TraitIcon } from '../art/traits';
 import { director } from '../director/director';
+import { TraitButton } from './Cards';
 import { at, rectOf } from '../director/dom';
 import { cancel, select } from './select';
 
@@ -36,35 +36,36 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
           <Token color="red" size={ic + 2} /> Взять еду
         </button>
       )}
+      {/* actions of a trait wear its picture and card colour */}
       {attack && (
-        <button className={`${cls} hunt`} onClick={() => pick('attack')}>
-          <TraitIcon trait="carnivorous" size={ic} color="currentColor" /> Атаковать…
-        </button>
+        <TraitButton trait="carnivorous" className={cls} onClick={() => pick('attack')}>
+          Атаковать…
+        </TraitButton>
       )}
       {fats.map((i) => (
-        <button key={i.count} className={`${cls} fat`} onClick={() => act(i)}>
+        <TraitButton key={i.count} trait="fatTissue" className={cls} onClick={() => act(i)}>
           <Token color="yellow" size={ic} /> Жир ×{i.count}
-        </button>
+        </TraitButton>
       ))}
       {piracy && (
-        <button className={cls} onClick={() => pick('piracy')}>
-          <TraitIcon trait="piracy" size={ic} color="currentColor" /> Пиратство…
-        </button>
+        <TraitButton trait="piracy" className={cls} onClick={() => pick('piracy')}>
+          Пиратство…
+        </TraitButton>
       )}
       {graze && (
-        <button className={cls} onClick={() => act(graze)}>
-          <TraitIcon trait="grazing" size={ic} color="currentColor" /> Топотун: уничтожить фишку
-        </button>
+        <TraitButton trait="grazing" className={cls} onClick={() => act(graze)}>
+          Топотун: уничтожить фишку
+        </TraitButton>
       )}
       {warm && (
-        <button className={`${cls} food`} onClick={() => act(warm)}>
-          <TraitIcon trait="homeothermy" size={ic} color="currentColor" /> Ещё еда (Теплокровность)
-        </button>
+        <TraitButton trait="homeothermy" className={cls} onClick={() => act(warm)}>
+          Ещё еда (Теплокровность)
+        </TraitButton>
       )}
       {hib && (
-        <button className={cls} onClick={() => act(hib)}>
-          <TraitIcon trait="hibernation" size={ic} color="currentColor" /> Впасть в спячку
-        </button>
+        <TraitButton trait="hibernation" className={cls} onClick={() => act(hib)}>
+          Впасть в спячку
+        </TraitButton>
       )}
     </>
   );

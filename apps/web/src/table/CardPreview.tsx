@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
-import { CardFace } from './Cards';
+import { CardFace, TraitButton } from './Cards';
 import { cancel, select, setGhost } from './select';
 
 /**
@@ -98,9 +98,9 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
           <AnimalButtons cid={cid} legal={legal} className="btn" />
           {def.traits.map((t, side) =>
             sideOk(side) ? (
-              <button key={side} className="btn" onClick={() => chooseSide(cid, side as 0 | 1, legal)}>
+              <TraitButton key={side} trait={t} className="btn" onClick={() => chooseSide(cid, side as 0 | 1, legal)}>
                 Как «{TRAITS[t].name}»
-              </button>
+              </TraitButton>
             ) : null,
           )}
           <button className="btn secondary" onClick={cancel}>

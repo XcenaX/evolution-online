@@ -284,8 +284,8 @@
 }
 .chip.pair .chip-pic { display: none; }
 /* the bridge lane right above the card: a pair card lies across the gap to the right neighbour, centred on it and
-   overlapping both cards like the printed «COMMUNICATION» card between two lizards; several stack up there */
-.a-lane { position: relative; z-index: 3; flex: none; }
+   overlapping both cards like the printed «COMMUNICATION» card between two lizards (one per gap) */
+.a-lane { position: relative; z-index: 3; flex: none; height: var(--sh); }
 /* where no pair card lies, the lane is a shaded recess of the backing (the cards' edges under it) */
 .a-lane::before {
   content: ''; position: absolute; inset: 0 3px; border-radius: 6px 6px 0 0;
@@ -293,7 +293,7 @@
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
 }
 .chip.bridge {
-  position: absolute; z-index: 4; left: calc(var(--aw, 104px) / 2 + var(--row-gap, 8px) / 2 + 3px); width: calc(var(--aw, 104px) - 6px);
+  position: absolute; z-index: 4; bottom: 0; left: calc(var(--aw, 104px) / 2 + var(--row-gap, 8px) / 2 + 3px); width: calc(var(--aw, 104px) - 6px);
   border: 2px solid var(--card-ink); border-bottom: 0; border-radius: 8px 8px 0 0;
   box-shadow: 0 -2px 7px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
@@ -458,6 +458,7 @@
 }
 .dp-head { display: flex; align-items: center; gap: 16px; }
 .dp-icon { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: #f2e3bd; box-shadow: 0 0 0 3px #b38b48, 0 3px 8px #000a; }
+.dp-icon .dp-pic { width: 74%; height: 74%; object-fit: contain; }
 .dp-identity { display: flex; align-items: center; gap: 10px; flex: none; }
 .dp-duel { display: flex; align-items: center; gap: 6px; --aw: 86px; --art-r: 0.7; }
 .dp-duel .animal { pointer-events: none; }
@@ -498,9 +499,21 @@
 }
 .action-pop.on-card .btn.act { justify-content: center; padding: 6px 8px; white-space: normal; line-height: 1.1; }
 .btn.act { font-size: 14px; padding: 7px 14px; }
-.btn.act.hunt { background: linear-gradient(180deg, #a3221a, #6a0f0a 55%, #3e0705); }
-.btn.act.fat { background: linear-gradient(180deg, #fff2a0, var(--yellow) 50%, #c98a0b); color: #2a1200; border-color: #6f5428; text-shadow: none; }
-.btn.act:not(.food):not(.hunt):not(.fat) { background: linear-gradient(180deg, #5a3d22, #38230f 55%, #24150a); }
+.btn.act:not(.food):not(.trait-btn) { background: linear-gradient(180deg, #5a3d22, #38230f 55%, #24150a); }
+
+/* a button standing for a trait: its picture and card colour, as on the headers (cream with green text by default) */
+.btn.trait-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-shadow: none;
+  color: #0e4a22; border: 2px solid #0b5a2a; background: linear-gradient(180deg, #f8fbf1, #e1e9d2);
+  box-shadow: 0 3px 0 #083a1c, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.btn.trait-btn .btn-pic { flex: none; height: 1.55em; width: auto; max-width: 2.6em; margin: -4px 0; object-fit: contain; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.5)); }
+.btn.trait-btn .btn-label { min-width: 0; }
+.btn.trait-btn.tone-red { color: #fff; border-color: #7a0a0f; background: linear-gradient(180deg, #f2444b, #cf1820); box-shadow: 0 3px 0 #5a0508, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.btn.trait-btn.tone-red .btn-pic { border-radius: 3px; filter: none; }
+.btn.trait-btn.tone-lilac { color: #4d1f72; border-color: #6d3f94; background: linear-gradient(180deg, #efe9fa, #d3c5ee); box-shadow: 0 3px 0 #3e1f5c, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
+.btn.trait-btn.tone-yellow { color: #7a240c; border-color: #9a6c12; background: linear-gradient(180deg, #fffbc0, #f6e45c); box-shadow: 0 3px 0 #6a4a0a, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
+.btn.trait-btn.tone-blue { color: #0f4677; border-color: #2a6ea8; background: linear-gradient(180deg, #e6f5fd, #b2d9f2); box-shadow: 0 3px 0 #17466e, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.8); }
 .action-none { font-size: 14px; color: var(--text-dim); padding: 4px; }
 
 /* ================================================================ hand dock */
