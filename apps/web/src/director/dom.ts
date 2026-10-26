@@ -24,7 +24,8 @@ export const at = {
   deck: '[data-deck]',
   bank: '[data-bank]',
   bankToken: '[data-bank] .bank-token:last-child',
-  center: '[data-center]',
+  // the middle of the table (the centre itself is in the top bar on a computer)
+  center: '[data-stage]',
 };
 
 /** First matching element that is actually laid out (phones hide some duplicates). */

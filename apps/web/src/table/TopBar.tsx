@@ -1,14 +1,11 @@
-// Top bar (ЭСБМ TopBar): «Ход N · Фаза», the big status line, mini plates of the players with ★, the trait
-// reference «?», the ⚙ menu (playback speed), exit with a confirmation and the big yellow «ЖУРНАЛ».
+// Top bar (ЭСБМ TopBar): «Ход N · Фаза», the centre of the table (piles, food bank, queue), the trait reference
+// «?», the ⚙ menu (playback speed), exit with a confirmation and the big yellow «ЖУРНАЛ».
+// (The status line and the move clock live at the top of my zone; the players' scores on their plates.)
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { PlayerView } from '@evo/engine';
 import { director, useDirector, type PhaseShown, type Speed } from '../director/director';
 import { PHASE_SHORT } from './Center';
-import { ClockBar, type MoveClock } from './Clock';
-import { colorOf } from './layout';
-import { Avatar, whoName } from './players';
-import { liveScore } from './score';
 import type { Status } from './status';
 import { inviteLink } from '../online/session';
 
@@ -99,7 +96,8 @@ export function TopBar(props: {
   status: Status;
   me: string;
   phone: boolean;
-  clock?: MoveClock | null;
+  /** The centre of the table: piles, food bank, queue. */
+  center?: ReactNode;
   /** Online: the room code. */
   code?: string;
   journalOpen: boolean;
@@ -108,37 +106,17 @@ export function TopBar(props: {
   onBook(): void;
   onExit(): void;
 }) {
-  const { view, me } = props;
+  const { view } = props;
   const ph = PHASE_SHORT[props.phase];
   return (
     <header className={`topbar panel-wood ${props.phone ? 'narrow' : ''}`}>
       {props.code && !props.phone && <TableCode code={props.code} />}
-      <div className={`tb-status tone-${props.status.tone}`} role="status" aria-live="polite">
-        <div className="tb-round">
-          <span>Ход {view.turn}</span>
-          <span>{ph}</span>
-        </div>
-        <div className="tb-phase">{props.status.text}</div>
-        {props.clock && view.phase !== 'gameOver' && (
-          <div className="tb-timer">
-            <ClockBar clock={props.clock} mine={props.clock.pid === me} />
-          </div>
-        )}
+      <div className="tb-round">
+        <span>Ход {view.turn}</span>
+        <span>{ph}</span>
       </div>
+      {props.center}
       <span className="spacer" />
-      {!props.phone && (
-        <div className="tb-medals" aria-label="Очки игроков">
-          <span className="tb-medals-title" data-tip="Очки, если все животные доживут до конца">
-            ★<small>очки</small>
-          </span>
-          {view.players.map((p) => (
-            <span key={p.id} className={`tb-medal ${p.id === me ? 'me' : ''}`} style={{ ['--pc' as string]: colorOf(view, p.id) }} data-tip={`${whoName(view, p.id, me)}: ${liveScore(view, p.id)} очков`}>
-              <Avatar v={view} pid={p.id} size={26} me={me} />
-              <span className="tb-medal-n">{liveScore(view, p.id)}</span>
-            </span>
-          ))}
-        </div>
-      )}
       <button className="tb-icon" onClick={props.onBook} title="Справочник свойств">
         ?
       </button>

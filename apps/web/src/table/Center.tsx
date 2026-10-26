@@ -63,18 +63,15 @@ export function QueueBar({ view, me }: { view: PlayerView; me: string }) {
   );
 }
 
-/**
- * `inline`: the queue goes into the same row (it wraps under only when the row is full); `column`: everything
- * stacks up in the left column of the table.
- */
-export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; inline?: boolean; column?: boolean; action?: ReactNode }) {
+/** The centre on the table (phones): `inline` puts the queue into the same row (it wraps under when the row is full). */
+export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; inline?: boolean; action?: ReactNode }) {
   const { view, phase } = props;
   const food = view.feeding.food;
   const feedingLike = phase === 'feeding' || phase === 'food' || phase === 'extinction';
   const shown = Math.min(food, 24);
   const mine = view.players.find((p) => p.id === props.me);
   return (
-    <div className={`center ${props.compact ? 'compact' : ''} ${props.column ? 'col' : ''}`} data-center>
+    <div className={`center ${props.compact ? 'compact' : ''}`}>
       <div className="center-row">
         <div className="center-head">
           <div className="center-title">{PHASE_TITLE[phase]}</div>
@@ -161,6 +158,74 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
         {props.inline && <QueueBar view={view} me={props.me} />}
       </div>
       {!props.inline && <QueueBar view={view} me={props.me} />}
+    </div>
+  );
+}
+
+/**
+ * The centre in the top bar (a computer): the deck and my discard, the food bank with its cubes and dice, and the
+ * turn queue — where the status line used to be, so the whole table is free for the animals.
+ */
+export function CenterBar({ view, me }: { view: PlayerView; me: string }) {
+  const food = view.feeding.food;
+  const mine = view.players.find((p) => p.id === me);
+  const feedingLike = view.phase === 'feeding';
+  const shown = Math.min(food, 14);
+  const items = turnQueue(view);
+  return (
+    <div className="tb-center">
+      <div className="tbc-piles">
+        <span className="tbc-pile" data-deck data-tip={`В колоде ${view.deckCount} карт`}>
+          <span className="tbc-card">{view.deckCount > 0 ? <LizardBack /> : <span className="pile-hole" />}</span>
+          <span className="tbc-pile-text">
+            <small>Колода</small>
+            <b>{view.deckCount}</b>
+          </span>
+        </span>
+        {mine && (
+          <span className="tbc-pile" data-discard={me} data-tip="Твой сброс: при равных очках побеждает тот, у кого он больше">
+            <span className="tbc-card">{mine.discardCount > 0 ? <LizardBack /> : <span className="pile-hole" />}</span>
+            <span className="tbc-pile-text">
+              <small>Сброс</small>
+              <b>{mine.discardCount}</b>
+            </span>
+          </span>
+        )}
+      </div>
+      <div className={`tbc-bank bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
+        <small className="tbc-bank-title">Кормовая база</small>
+        <span className="bank-tokens">
+          <AnimatePresence>
+            {Array.from({ length: shown }, (_, i) => (
+              <motion.span key={i} className="bank-token" initial={{ scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0, opacity: 0 }} transition={{ delay: Math.min(0.5, i * 0.03), type: 'spring', stiffness: 420, damping: 20 }}>
+                <Token color="red" size={13} />
+              </motion.span>
+            ))}
+          </AnimatePresence>
+          {food === 0 && <span className="bank-empty">{feedingLike ? 'пусто' : 'в питание'}</span>}
+          {food > shown && <span className="tbc-more">+{food - shown}</span>}
+        </span>
+        <b className="bank-count">{food}</b>
+        {feedingLike && view.feeding.dice.length > 0 && (
+          <span className="bank-dice" data-tip={`Кубики: ${view.feeding.dice.join(' + ')}`}>
+            {view.feeding.dice.map((d, i) => (
+              <DieFace key={i} value={d} size={13} />
+            ))}
+          </span>
+        )}
+      </div>
+      {items.length > 0 && (
+        <div className="tbc-queue" aria-label="Очередь хода">
+          <small>Очередь</small>
+          {items.map((it) => (
+            <span key={it.pid} className={`tbc-q ${it.state} ${it.pid === me ? 'me' : ''}`} style={{ ['--pc' as string]: colorOf(view, it.pid) }} data-tip={`${it.rank}. ${whoName(view, it.pid, me)}: ${it.state === 'active' ? 'ходит сейчас' : it.state === 'done' ? 'пас' : 'ждёт'}`}>
+              <Avatar v={view} pid={it.pid} size={24} me={me} />
+              <span className="queue-rank">{it.rank}</span>
+              {it.state === 'active' && <span className="tbc-q-name">{it.pid === me ? 'ты' : whoName(view, it.pid, me)}</span>}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
