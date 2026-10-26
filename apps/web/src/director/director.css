@@ -105,7 +105,7 @@
 .cp-plus, .cp-total { font-family: var(--font-display); font-weight: 400; font-size: 40px; color: var(--yellow); text-shadow: 0 2px 0 #000; }
 .cp-total { font-size: 54px; }
 .cp-formula { font-family: var(--font-display); font-size: 17px; color: #ffe27a; }
-.cp-duel { display: flex; align-items: flex-start; justify-content: center; gap: 18px; --aw: 150px; text-align: left; }
+.cp-duel { display: flex; align-items: flex-start; justify-content: center; gap: 18px; --aw: 150px; --art-r: 0.7; text-align: left; }
 .cp-duel .cp-vs { align-self: center; }
 .cp-duel.small { --aw: 130px; }
 .cp-duel .a-traits .chip { font-size: 13px; }

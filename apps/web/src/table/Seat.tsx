@@ -47,6 +47,10 @@ export function Seat(props: {
   onAnimal: (a: Animal) => void;
   /** Width of each animal card in px. */
   aw: number;
+  /** Art height / width (0.5…0.7): lower when the row is short of height. */
+  artR?: number;
+  /** Exact width of the seat (top row): its animals in one row. */
+  zoneW?: number;
   /** Plate above the animals (side seats, phones) instead of to the left. */
   stacked?: boolean;
   pickLabel?: string;
@@ -61,7 +65,7 @@ export function Seat(props: {
   // narrow cards use the short trait names (the loupe has the full ones)
   const size = props.aw >= 136 ? 'md' : 'sm';
   return (
-    <div className={`seat-zone ${props.stacked ? 'stacked' : ''} st-${st.key}`} data-seat={pid} style={{ ['--pc' as string]: color, ['--aw' as string]: `${props.aw}px` }}>
+    <div className={`seat-zone ${props.stacked ? 'stacked' : ''} st-${st.key}`} data-seat={pid} style={{ ['--pc' as string]: color, ['--aw' as string]: `${props.aw}px`, ['--art-r' as string]: props.artR ?? 0.7, width: props.zoneW, flex: props.zoneW ? '0 1 auto' : undefined }}>
       <div
         ref={plateRef}
         className={`t-seat panel-wood st-${st.key} ${open ? 'expanded' : ''}`}

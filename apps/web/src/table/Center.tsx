@@ -63,7 +63,8 @@ export function QueueBar({ view, me }: { view: PlayerView; me: string }) {
   );
 }
 
-export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; action?: ReactNode }) {
+/** `inline`: short windows put the queue into the same row (it wraps under only when the row is full). */
+export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; inline?: boolean; action?: ReactNode }) {
   const { view, phase } = props;
   const food = view.feeding.food;
   const feedingLike = phase === 'feeding' || phase === 'food' || phase === 'extinction';
@@ -154,8 +155,9 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
           </div>
         </div>
         {props.action && <div className="center-act">{props.action}</div>}
+        {props.inline && <QueueBar view={view} me={props.me} />}
       </div>
-      <QueueBar view={view} me={props.me} />
+      {!props.inline && <QueueBar view={view} me={props.me} />}
     </div>
   );
 }

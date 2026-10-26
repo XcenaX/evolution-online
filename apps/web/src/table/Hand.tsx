@@ -8,7 +8,7 @@ import { CardFace } from './Cards';
 import { chooseSide } from './CardPreview';
 import { cancel, select } from './select';
 
-export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean; row?: boolean }) {
+export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean; row?: boolean; tucked?: boolean }) {
   const { view, cardW, legal } = props;
   const me = view.players.find((p) => p.id === props.me);
   const hidden = useDirector((s) => s.hidden);
@@ -66,7 +66,7 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
       </div>
     );
   return (
-    <div className="hand" ref={ref} style={{ height: n ? cardH + 8 : 30 }} data-seat-hand={props.me}>
+    <div className={`hand ${props.tucked ? 'tucked' : ''}`} ref={ref} style={{ height: props.tucked ? undefined : n ? cardH + 8 : 30 }} data-seat-hand={props.me}>
       {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто — новые карты придут в конце хода'}</div>}
       {cards.map((cid, i) => {
         const def = CARD_DEFS[view.cards[cid]];
