@@ -4,8 +4,8 @@ import { useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import type { Animal, PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
-import { AnimalCard, type TargetState } from './AnimalCard';
-import { AnimalRow } from './AnimalRow';
+import { AnimalCard, RemnantCard, type TargetState } from './AnimalCard';
+import { PlayerRows } from './AnimalRow';
 import { colorOf } from './layout';
 import { Avatar, seatStatus, type QueueItem } from './players';
 import { SCORE_TIP, liveScore } from './score';
@@ -103,11 +103,13 @@ export function Seat(props: {
           {st.label}
         </div>
       </div>
-      <AnimalRow
+      <PlayerRows
         view={view}
         pid={pid}
         className="seat-animals"
         empty={<span className="seat-empty">Пока пусто</span>}
+        emptyLoc={<span className="loc-empty" />}
+        remnant={(r) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size={size} stackRows={props.stackRows} />}
         card={(a, pairs, zi) => (
           <AnimalCard
             key={a.id}

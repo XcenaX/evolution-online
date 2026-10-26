@@ -40,7 +40,8 @@ export function eventBeatMs(e: GameEvent): number {
     case 'animalPlayed': return 900;
     case 'traitPlayed': return 1100;
     case 'passed': return 450;
-    case 'foodRolled': return 2600;
+    // Continents: three rolls, one per location, in the panel
+    case 'foodRolled': return e.banks ? 3200 : 2600;
     case 'food': return 650;
     case 'fatUsed': return 900;
     case 'grazed': return 850;

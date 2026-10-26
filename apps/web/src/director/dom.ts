@@ -24,6 +24,13 @@ export const at = {
   deck: '[data-deck]',
   bank: '[data-bank]',
   bankToken: '[data-bank] .bank-token:last-child',
+  /** Continents: the bank of a location and its last cube. */
+  bankAt: (loc: string) => `[data-bank-loc="${loc}"]`,
+  bankTokenAt: (loc: string) => `[data-bank-loc="${loc}"] .bank-token:last-child`,
+  /** Continents: a player's location area. */
+  locArea: (pid: string, loc: string) => `[data-loc-area="${esc(pid)}:${loc}"]`,
+  /** Regeneration: the trait cards of an eaten animal waiting in its row. */
+  remnant: (cid: Cid) => `[data-remnant="${cid}"]`,
   /** Shell cards waiting in the middle of the table. */
   shells: '[data-shells]',
   // the middle of the table (the centre itself is in the top bar on a computer)

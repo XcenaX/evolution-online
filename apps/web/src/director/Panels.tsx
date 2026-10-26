@@ -3,8 +3,9 @@
 // event's beat (protocol eventBeatMs) and can be skipped.
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { FOOD_TABLE, TRAITS, type Animal } from '@evo/engine';
-import { DieFace } from '../art/bits';
+import { FOOD_TABLE, LOCS, LOC_NAMES, TRAITS, type Animal } from '@evo/engine';
+import { DieFace, Token } from '../art/bits';
+import { bankRule } from '../table/Banks';
 import { TraitPic } from '../art/print';
 import { TraitIcon } from '../art/traits';
 import { AnimalCard } from '../table/AnimalCard';
@@ -57,6 +58,47 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
     }
     case 'food': {
       const n = p.view.players.length;
+      if (p.banks) {
+        // Continents: one roll per location — Laurasia's coloured die, Gondwana's white ones, the Ocean's fixed tokens
+        const banks = p.banks;
+        const line = LOCS.map((loc) => `${LOC_NAMES[loc]} ${loc === 'ocean' ? banks.ocean : `${bankRule(n, loc).text} = ${banks[loc]}`}`).join(', ');
+        return {
+          title: 'Кормовая база',
+          tone: 'food',
+          sub: 'У каждой локации свой корм: еду берут только из банка своей локации',
+          body: (
+            <div className="cp-banks">
+              {LOCS.map((loc, k) => {
+                const dice = loc === 'ocean' ? [] : (p.diceAt?.[loc] ?? []);
+                const bonus = bankRule(n, loc).bonus;
+                return (
+                  <div key={loc} className={`cp-bank loc-${loc}`}>
+                    <div className="cp-bank-name">{LOC_NAMES[loc]}</div>
+                    <div className="cp-bank-roll">
+                      {dice.map((d, i) => (
+                        <motion.span key={i} initial={{ rotate: -540, y: -40, scale: 0.3 }} animate={{ rotate: 0, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: k * 0.25 + i * 0.1, ease: 'easeOut' }}>
+                          <DieFace value={d} size={44} tone={loc === 'laurasia' ? 'red' : 'light'} />
+                        </motion.span>
+                      ))}
+                      {loc !== 'ocean' && bonus > 0 && <span className="cp-plus">+ {bonus}</span>}
+                      {loc === 'ocean' && <span className="cp-bank-fixed">всегда</span>}
+                    </div>
+                    <motion.b className="cp-bank-total" initial={{ opacity: 0, scale: 2 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.8 + k * 0.25 }}>
+                      {banks[loc]}
+                      <Token color="red" size={22} />
+                    </motion.b>
+                  </div>
+                );
+              })}
+            </div>
+          ),
+          foot: (
+            <span className="cp-formula">
+              {n} {plural(n, 'игрок', 'игрока', 'игроков')}: {line}
+            </span>
+          ),
+        };
+      }
       const [k, bonus] = FOOD_TABLE[n] ?? [p.dice.length, p.food - p.dice.reduce((s, d) => s + d, 0)];
       return {
         title: 'Кормовая база',

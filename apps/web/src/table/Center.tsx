@@ -10,6 +10,7 @@ import { director, useDirector, type PhaseShown } from '../director/director';
 import { cancel, select, useSel } from './select';
 import { colorOf } from './layout';
 import { Avatar, turnQueue, whoName } from './players';
+import { Banks, isContinents } from './Banks';
 
 export const PHASE_TITLE: Record<PhaseShown, string> = {
   development: 'Фаза развития',
@@ -162,6 +163,9 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
           )}
         </div>
 
+        {isContinents(view) ? (
+          <Banks view={view} size="phone" />
+        ) : (
         <div className={`bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
           <div className="bank-title">Кормовая база</div>
           <div className="bank-body">
@@ -194,6 +198,7 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
             </div>
           </div>
         </div>
+        )}
         <Shells view={view} />
         {props.action && <div className="center-act">{props.action}</div>}
         {props.inline && <QueueBar view={view} me={props.me} />}
@@ -233,6 +238,9 @@ export function CenterBar({ view, me }: { view: PlayerView; me: string }) {
           </span>
         )}
       </div>
+      {isContinents(view) ? (
+        <Banks view={view} size="bar" />
+      ) : (
       <div className={`tbc-bank bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
         <small className="tbc-bank-title">Кормовая база</small>
         <span className="bank-tokens">
@@ -255,6 +263,7 @@ export function CenterBar({ view, me }: { view: PlayerView; me: string }) {
           </span>
         )}
       </div>
+      )}
       <Shells view={view} />
       {items.length > 0 && (
         <div className="tbc-queue" aria-label="Очередь хода">

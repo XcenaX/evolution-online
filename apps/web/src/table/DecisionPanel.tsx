@@ -6,7 +6,7 @@ import { CARD_DEFS, TRAITS, pendingAttack, type Cid, type Intent, type PlayerVie
 import { useDirector } from '../director/director';
 import { TraitPic } from '../art/print';
 import { ClockBar, type MoveClock } from './Clock';
-import { Ambush, Defence, IntellectStep, act } from './Decisions';
+import { Ambush, Defence, Follow, IntellectStep, Regenerate, act } from './Decisions';
 import { cancel, type Selection } from './select';
 
 /** The big button in the centre of the table. */
@@ -19,7 +19,7 @@ export function MainAction(p: { view: PlayerView; legal: Intent[]; sel: Selectio
         Итоги
       </button>
     );
-  if (!legal.length || legal.some((i) => i.t === 'defend' || i.t === 'ambush')) return null;
+  if (!legal.length || legal.some((i) => i.t === 'defend' || i.t === 'ambush' || i.t === 'follow' || i.t === 'regenerate')) return null;
   if (sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'animal' || sel.kind === 'shell' || sel.kind === 'intellect')
     return (
       <button className="btn secondary big" onClick={cancel}>
@@ -59,6 +59,12 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
   } else if (idle && legal.some((i) => i.t === 'ambush')) {
     key = `ambush-${view.pending?.kind === 'ambush' ? view.pending.target : ''}`;
     body = <Ambush key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.some((i) => i.t === 'follow')) {
+    key = `follow-${view.pending?.kind === 'follow' ? view.pending.migrant : ''}`;
+    body = <Follow key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.some((i) => i.t === 'regenerate')) {
+    key = `regen-${view.pending?.kind === 'regenerate' ? view.pending.remnant : ''}`;
+    body = <Regenerate key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
   } else if (idle && legal.length && sel.kind === 'intellect') {
     key = `intellect-${sel.predator}-${sel.target}`;
     body = <IntellectStep view={view} legal={legal} me={p.me} label={label} clock={clockEl} predator={sel.predator} target={sel.target} />;
@@ -102,7 +108,7 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
         {body && (
           <motion.div
             key={key}
-            className={`dp decision-panel ${/^(defence|ambush|intellect)/.test(key) ? '' : 'slim'}`}
+            className={`dp decision-panel ${/^(defence|ambush|intellect|follow|regen)/.test(key) ? '' : 'slim'}`}
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.97 }}

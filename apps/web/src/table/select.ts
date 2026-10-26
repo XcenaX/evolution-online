@@ -1,6 +1,6 @@
 // What the player is in the middle of choosing, and which animals are valid targets for it.
 import { create } from 'zustand';
-import type { Cid, Intent } from '@evo/engine';
+import type { Cid, Intent, Loc, PlayerView } from '@evo/engine';
 
 export type Selection =
   | { kind: 'none' }
@@ -21,8 +21,9 @@ export type Selection =
  * `journal`: the journal drawer is open (closed by default, as in ЭСБМ). `ghost`: a «play as an animal» button is
  * hovered — my row shows the empty slot at that end.
  */
-export const useSel = create<{ sel: Selection; journal: boolean; ghost: 'left' | 'right' | null }>(() => ({ sel: { kind: 'none' }, journal: false, ghost: null }));
-export const setGhost = (ghost: 'left' | 'right' | null) => useSel.setState({ ghost });
+export const useSel = create<{ sel: Selection; journal: boolean; ghost: 'left' | 'right' | null; ghostLoc: Loc | null }>(() => ({ sel: { kind: 'none' }, journal: false, ghost: null, ghostLoc: null }));
+/** `loc` — Continents: the location whose row gets the ghost slot. */
+export const setGhost = (ghost: 'left' | 'right' | null, loc: Loc | null = null) => useSel.setState({ ghost, ghostLoc: ghost ? loc : null });
 export const select = (sel: Selection) => useSel.setState({ sel });
 export const cancel = () => useSel.setState({ sel: { kind: 'none' } });
 
@@ -43,10 +44,16 @@ export function targetsFor(sel: Selection, legal: Intent[]): Map<Cid, Intent[]> 
   return m;
 }
 
-/** Intents of the feeding phase that belong to one of my animals. */
-export function actionsOf(id: Cid, legal: Intent[]): Intent[] {
+/** Intents of the feeding phase that belong to one of my animals (`view`: for Recombination, whose pair it is). */
+export function actionsOf(id: Cid, legal: Intent[], view?: PlayerView | null): Intent[] {
   return legal.filter((i) => {
     switch (i.t) {
+      case 'migrate':
+        return i.animal === id;
+      case 'recombine': {
+        const l = view?.links.find((x) => x.cid === i.card);
+        return !!l && (l.a === id || l.b === id);
+      }
       case 'takeFood':
       case 'useFat':
       case 'hibernate':

@@ -6,7 +6,7 @@
 // covers the left half of the lane). A stack taller than its room first thins its headers to one line, then folds
 // the oldest into «+N ещё» (hover / tap unfolds it; the loupe always shows everything). Hover opens the loupe.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { CARD_DEFS, TRAITS, isFed, need, pendingAttack, type Animal, type Cid, type PlayerView, type TraitId } from '@evo/engine';
+import { CARD_DEFS, LOC_NAMES, TRAITS, has, isFed, isOff, need, pendingAttack, type Animal, type Cid, type PlayerView, type Remnant, type TraitId } from '@evo/engine';
 import { Token } from '../art/bits';
 import { ART_RIGHT, LIZARD, SpecBadge, TraitPic, headTone, traitArt, traitEn } from '../art/print';
 import { TRAIT_COLOR, TraitIcon } from '../art/traits';
@@ -113,6 +113,7 @@ export function AnimalCard(props: {
     fed ? 'fed' : 'hungry',
     a.hibernating ? 'sleeping' : '',
     a.shelled ? 'shelled' : '',
+    a.paralysed ? 'paralysed' : '',
     revealed ? 'angler' : '',
     props.target ? `t-${props.target}` : '',
     attacked ? 't-aimed' : '',
@@ -147,13 +148,18 @@ export function AnimalCard(props: {
           fat={t.trait === 'fatTissue' ? (filled ? 'full' : 'empty') : undefined}
           tok={tok - 3}
           bare={bare}
+          off={isOff(a, t.cid) || !!a.paralysed}
+          tumour={isOff(a, t.cid)}
+          herd={t.trait === 'herding' ? herd : undefined}
         />
       );
     }
     const l = it.l;
     const partner = l.a === a.id ? l.b : l.a;
-    return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} size={size} thin={thin} pair={shortNo(labels[partner] ?? '')} bare={bare} />;
+    return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} size={size} thin={thin} pair={shortNo(labels[partner] ?? '')} bare={bare} off={linkOff(view, l)} />;
   };
+  // Herding: how many herding animals and predators share its location (all players)
+  const herd = a.traits.some((t) => t.trait === 'herding') ? herdOf(view, a) : undefined;
   const tok = size === 'lg' ? 22 : size === 'md' ? 18 : 15;
 
   return (
@@ -208,7 +214,7 @@ export function AnimalCard(props: {
       )}
       {lane > 0 && (
         <div className="a-lane">
-          {pairs.right && <TraitStrip key={`b${pairs.right.id}`} cid={pairs.right.cid} link={pairs.right.id} trait={pairs.right.trait} size={size} bridge bare={props.still} />}
+          {pairs.right && <TraitStrip key={`b${pairs.right.id}`} cid={pairs.right.cid} link={pairs.right.id} trait={pairs.right.trait} size={size} bridge bare={props.still} off={linkOff(view, pairs.right)} />}
         </div>
       )}
       <div className="a-art">
@@ -226,6 +232,12 @@ export function AnimalCard(props: {
             <span className="a-shell" title="В раковине до конца хода: не атакуется, не получает еду">
               <img src={traitArt('shell')} alt="" draggable={false} />
               <b>в раковине</b>
+            </span>
+          )}
+          {a.paralysed && (
+            <span className="a-para" data-tip="Стрекательные клетки: до начала следующего хода все свойства не действуют, потребность — 1">
+              <img src={traitArt('cnidocytes')} alt="" draggable={false} />
+              паралич
             </span>
           )}
           {secret && !peek && (
@@ -355,7 +367,24 @@ const PIC_W: Record<Size, number> = { lg: 34, md: 30, sm: 26 };
  * the Russian name only (a crowded stack). `bridge`: the pair card lying across the gap to the right neighbour.
  * `pair`: a loose pair link (not neighbours), with the partner's number.
  */
-function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string; link?: number; bridge?: boolean; thin?: boolean; fat?: 'full' | 'empty'; tok?: number; bare?: boolean }) {
+export function TraitStrip(props: {
+  cid: Cid;
+  trait: TraitId;
+  size: Size;
+  pair?: string;
+  link?: number;
+  bridge?: boolean;
+  thin?: boolean;
+  fat?: 'full' | 'empty';
+  tok?: number;
+  bare?: boolean;
+  /** Does not work now (under a Neoplasm, or the animal is paralysed). */
+  off?: boolean;
+  /** Switched off by a Neoplasm lying under it (marked «опухоль»). */
+  tumour?: boolean;
+  /** Herding: herding animals vs predators in the location. */
+  herd?: { herd: number; preds: number; loc: string };
+}) {
   const mark = useDirector((s) => (props.bare ? undefined : s.marks[`t${props.cid}`]));
   const d = TRAITS[props.trait];
   const bridge = !!props.bridge;
@@ -363,7 +392,7 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string
   const [nameRef, name] = useFitName(d.name, traitShort(props.trait), loose ? 0 : PIC_W[props.size]);
   return (
     <div
-      className={`chip tone-${headTone(props.trait)} ${loose ? 'pair' : ''} ${bridge ? 'bridge' : ''} ${props.thin ? 'thin' : ''} ${name.tight ? 'tight' : ''} ${ART_RIGHT[props.trait] ? 'pic-badge' : ''} ${mark ? `m-${mark.cls}` : ''}`}
+      className={`chip tone-${headTone(props.trait)} ${loose ? 'pair' : ''} ${bridge ? 'bridge' : ''} ${props.thin ? 'thin' : ''} ${name.tight ? 'tight' : ''} ${ART_RIGHT[props.trait] ? 'pic-badge' : ''} ${props.off ? 'off' : ''} ${props.tumour ? 'tumour' : ''} ${mark ? `m-${mark.cls}` : ''}`}
       data-trait={props.bare ? undefined : props.cid}
       data-link={props.bare ? undefined : props.link}
       style={{ ['--tc' as string]: TRAIT_COLOR[props.trait] }}
@@ -385,6 +414,14 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string
           ⇄{props.pair}
         </span>
       )}
+      {props.herd && (
+        <span
+          className={`chip-herd ${props.herd.herd >= props.herd.preds ? 'safe' : ''}`}
+          data-tip={`Стадных ${props.herd.loc}: ${props.herd.herd}, хищников: ${props.herd.preds} — ${props.herd.herd >= props.herd.preds ? 'не атакуется' : 'хищников больше, защиты нет'}`}
+        >
+          {props.herd.herd}:{props.herd.preds}
+        </span>
+      )}
       {props.fat && (
         <span className="chip-fat" data-fat={props.bare ? undefined : props.fat}>
           {props.fat === 'full' ? <Token color="yellow" size={props.tok ?? 13} /> : <Token color="yellow" empty size={props.tok ?? 13} />}
@@ -393,6 +430,53 @@ function TraitStrip(props: { cid: Cid; trait: TraitId; size: Size; pair?: string
       <TraitPic trait={props.trait} className="chip-pic" />
       {/* a Trematode across the gap: +1 for the animal on each side */}
       {bridge && d.food > 0 && <b className="chip-food right">+{d.food}</b>}
+    </div>
+  );
+}
+
+/** A pair card does not work while one of its animals is paralysed (Cnidocytes). */
+const linkOff = (view: PlayerView, l: Link) => !!view.animals[l.a]?.paralysed || !!view.animals[l.b]?.paralysed;
+
+const LOC_IN_SHORT: Record<string, string> = { laurasia: 'в Лавразии', gondwana: 'в Гондване', ocean: 'в Океане' };
+
+/** Herding: herding animals and predators (working traits) in the animal's location, all players. */
+function herdOf(view: PlayerView, a: Animal) {
+  let herd = 0;
+  let preds = 0;
+  for (const o of Object.values(view.animals)) {
+    if (!o || o.loc !== a.loc) continue;
+    if (has(o, 'herding')) herd++;
+    if (has(o, 'carnivorous')) preds++;
+  }
+  return { herd, preds, loc: a.loc ? LOC_IN_SHORT[a.loc] : 'здесь' };
+}
+
+/**
+ * Regeneration: an eaten animal's trait cards still lying in its row, waiting for a new animal card (put under them
+ * at the extinction). Their headers as on an animal; under them an empty dashed place where the animal was.
+ */
+export function RemnantCard({ r, view, label, size = 'md', stackRows }: { r: Remnant; view: PlayerView; label: string; size?: Size; stackRows?: number }) {
+  const items = [...r.traits].reverse();
+  const room = stackRows ?? Infinity;
+  const mode = items.length <= room + 0.01 ? 'full' : 'thin';
+  return (
+    <div className={`animal remnant sz-${size}`} data-remnant={r.id} style={{ ['--pc' as string]: colorOf(view, r.owner) }} data-tip={`Съеденное животное ${label} с Регенерацией: в фазу вымирания под эти свойства ляжет новое животное`}>
+      <div className="a-traits">
+        {items.map((t) => (
+          <TraitStrip key={t.cid} cid={t.cid} trait={t.trait} size={size} thin={mode !== 'full'} />
+        ))}
+      </div>
+      <div className="a-art">
+        <div className="a-pic">
+          <img className="a-liz" src={LIZARD} alt="" draggable={false} />
+          <span className="a-num">{shortNo(label)}</span>
+          <span className="remnant-note">
+            <img src={traitArt('regeneration')} alt="" draggable={false} />
+            съеден — отрастёт
+          </span>
+        </div>
+        <div className="a-food remnant-food">{r.loc ? LOC_NAMES[r.loc] : ''}</div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // Full-screen zoom of a hand card (ЭСБМ zoom overlay): the card big, the ways to play it as big buttons.
 import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
+import { CARD_DEFS, LOC_NAMES, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
 import { CardFace, TraitButton } from './Cards';
 import { cancel, select, setGhost } from './select';
@@ -20,6 +20,34 @@ export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; leg
     onDone?.();
     director.send(i);
   };
+  // Continents: a new animal goes to Laurasia or Gondwana, to the left or right end of that row — one row of buttons
+  // per continent, in its colour (hovering one shows the empty slot there)
+  const places = (['laurasia', 'gondwana'] as const)
+    .map((loc) => ({
+      loc,
+      right: legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.loc === loc && i.side === undefined),
+      left: legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.loc === loc && i.side === 'left'),
+    }))
+    .filter((x) => x.right);
+  if (places.length)
+    return (
+      <div className="loc-place" role="group" aria-label="Куда положить животное">
+        <span className="loc-place-title">Животным:</span>
+        {places.map((x) => (
+          <div key={x.loc} className={`loc-place-row loc-${x.loc}`}>
+            <span className="lp-name">{LOC_NAMES[x.loc]}</span>
+            {x.left && (
+              <button className={`${className} lp-btn as-animal left`} onPointerEnter={() => setGhost('left', x.loc)} onPointerLeave={() => setGhost(null)} onClick={() => play(x.left!)}>
+                ← слева
+              </button>
+            )}
+            <button className={`${className} lp-btn as-animal right`} onPointerEnter={() => setGhost('right', x.loc)} onPointerLeave={() => setGhost(null)} onClick={() => play(x.right!)}>
+              {x.left ? 'справа →' : 'сюда'}
+            </button>
+          </div>
+        ))}
+      </div>
+    );
   const btn = (i: Intent, end: 'left' | 'right', label: string) => (
     <button
       key={end}

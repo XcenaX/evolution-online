@@ -60,6 +60,12 @@ function tokensOn(cid: Cid): { p: Pt; color: 'red' | 'blue' }[] {
   return out;
 }
 
+/** Where a red token for this animal comes from: its location's bank (Continents), else the food bank. */
+function bankOf(v: PlayerView, cid: Cid): string[] {
+  const loc = v.animals[cid]?.loc;
+  return loc ? [at.bankTokenAt(loc), at.bankAt(loc), at.bank] : [at.bankToken, at.bank];
+}
+
 /** Labels of a few animals as of now (a panel keeps them even after the animals leave the table). */
 function labelsOf(b: Beat, ids: Cid[]): Record<Cid, string> {
   const out: Record<Cid, string> = {};
@@ -124,7 +130,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'foodRolled': {
-      b.fx({ kind: 'panel', panel: { view: next, me, t: 'food', dice: e.dice, food: e.food }, ms: 2500 });
+      // Continents: the three banks, each with its own roll
+      b.fx({ kind: 'panel', panel: { view: next, me, t: 'food', dice: e.dice, food: e.food, banks: e.banks, diceAt: e.diceAt }, ms: e.banks ? 3100 : 2500 });
       b.switchAt(1300);
       return;
     }
@@ -151,7 +158,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const color = e.fat ? 'yellow' : e.color;
       // (Specialization gives a red token that does not come from the bank)
       if (e.color === 'red' && e.via !== 'specA' && e.via !== 'specB') {
-        b.fx({ kind: 'fly', body: 'token', color, from: pin(at.bankToken, at.bank), to: target, ms: 480, size: 22, arc: 50 });
+        const [tok, ...rest] = bankOf(prev.animals[e.animal] ? prev : next, e.animal);
+        b.fx({ kind: 'fly', body: 'token', color, from: pin(tok, ...rest), to: target, ms: 480, size: 22, arc: 50 });
         land(470);
       } else if (src) {
         b.fx({ kind: 'fly', body: 'token', color, from: src, to: target, ms: 480, size: 22, arc: 60 });
@@ -179,7 +187,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
     case 'grazed': {
       b.mark(`a${e.animal}`, 'stomp', 0, 500);
       b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Топ-топ!', tone: 'trait', trait: 'grazing', ms: 800 });
-      b.fx({ kind: 'poof', at: pin(at.bankToken, at.bank), ms: 650 }, 200);
+      const [tok, ...rest] = bankOf(prev, e.animal);
+      b.fx({ kind: 'poof', at: pin(tok, ...rest), ms: 650 }, 200);
       b.switchAt(420);
       return;
     }
