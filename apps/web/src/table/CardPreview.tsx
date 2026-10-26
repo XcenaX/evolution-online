@@ -3,8 +3,38 @@ import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
-import { CardFace } from './Cards';
-import { cancel, select } from './select';
+import { CardFace, TraitButton } from './Cards';
+import { cancel, select, setGhost } from './select';
+
+/**
+ * The buttons to play a card as an animal: with animals on the table, «← Животным слева» and «Животным справа →»
+ * (pair traits go between neighbours, so the end matters; hovering one shows the empty slot there), otherwise one
+ * «Сыграть животным».
+ */
+export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; legal: Intent[]; className: string; onDone?: () => void }) {
+  const right = legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.side === undefined);
+  const left = legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.side === 'left');
+  const play = (i: Intent) => {
+    setGhost(null);
+    cancel();
+    onDone?.();
+    director.send(i);
+  };
+  const btn = (i: Intent, end: 'left' | 'right', label: string) => (
+    <button
+      key={end}
+      className={`${className} as-animal ${end}`}
+      onPointerEnter={() => setGhost(end)}
+      onPointerLeave={() => setGhost(null)}
+      onClick={() => play(i)}
+    >
+      {label}
+    </button>
+  );
+  if (left && right) return [btn(left, 'left', '← Животным слева'), btn(right, 'right', 'Животным справа →')];
+  if (right) return btn(right, 'right', 'Сыграть животным');
+  return null;
+}
 
 /** Play a hand card as one of its traits: a single possible target is played at once, otherwise pick on the table. */
 export function chooseSide(cid: Cid, side: 0 | 1, legal: Intent[]) {
@@ -65,16 +95,12 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
           </div>
         )}
         <div className="zoom-actions">
-          {asAnimal && (
-            <button className="btn" onClick={() => (cancel(), director.send(asAnimal))}>
-              Сыграть животным
-            </button>
-          )}
+          <AnimalButtons cid={cid} legal={legal} className="btn" />
           {def.traits.map((t, side) =>
             sideOk(side) ? (
-              <button key={side} className="btn" onClick={() => chooseSide(cid, side as 0 | 1, legal)}>
+              <TraitButton key={side} trait={t} className="btn" onClick={() => chooseSide(cid, side as 0 | 1, legal)}>
                 Как «{TRAITS[t].name}»
-              </button>
+              </TraitButton>
             ) : null,
           )}
           <button className="btn secondary" onClick={cancel}>

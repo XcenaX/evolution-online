@@ -110,6 +110,8 @@ export function AnimalLoupe({ view, me, except }: { view: PlayerView; me: string
   const face = mine ? CARD_DEFS[view.cards[a.id]] : undefined;
   const defence = defenceLine(a);
   const phone = window.innerWidth < 760;
+  // a long list of traits goes in two columns, so the loupe stays within the window
+  const many = !phone && a.traits.length + links.length > 5;
   return (
     <div
       ref={box}
@@ -119,10 +121,11 @@ export function AnimalLoupe({ view, me, except }: { view: PlayerView; me: string
     >
       {!phone && (
         <div className="aloupe-card">
-          <AnimalCard a={a} view={view} label={labels[a.id] ?? ''} size="lg" mine={mine} still />
+          {/* the copy folds a tall stack like the table does: the panel beside it lists every trait */}
+          <AnimalCard a={a} view={view} label={labels[a.id] ?? ''} size="lg" mine={mine} still stackRows={many ? 7 : undefined} />
         </div>
       )}
-      <div className="aloupe-panel panel-parchment">
+      <div className={`aloupe-panel panel-parchment ${many ? 'many' : ''}`}>
         <div className="aloupe-head">
           <span className="aloupe-dot" />
           <b>{labels[a.id] ?? 'Животное'}</b>
