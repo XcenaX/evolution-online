@@ -13,3 +13,6 @@ data/source/fan83/*.pdf
 
 # server runtime data (persisted rooms)
 data/runtime/
+
+# reference screenshots of ЭСБМ (publisher art) — local only
+docs/design/esbm-ref/
