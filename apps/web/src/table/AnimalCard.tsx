@@ -30,6 +30,8 @@ export function AnimalCard(props: {
   still?: boolean;
   /** Label of the target frame («выбрать», «под прицелом»). */
   pickLabel?: string;
+  /** Short trait names on the strips (narrow cards). */
+  short?: boolean;
   onClick?: (e: MouseEvent) => void;
 }) {
   const { a, view, size = 'md', mine = false } = props;
@@ -163,7 +165,7 @@ export function AnimalCard(props: {
         <div className="a-traits">
           {links.map((l) => {
             const partner = l.a === a.id ? l.b : l.a;
-            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} short={size === 'sm'} />;
+            return <TraitStrip key={`l${l.id}`} cid={l.cid} link={l.id} trait={l.trait} icon={icon} pair={`⇄${shortNo(labels[partner] ?? '')}`} bare={props.still} short={size === 'sm' || props.short} />;
           })}
           {a.traits.map((t) => {
             const filled = t.trait === 'fatTissue' && t.fat && t.cid !== lastFilledFat;
@@ -176,7 +178,7 @@ export function AnimalCard(props: {
                 fat={t.trait === 'fatTissue' ? (filled ? 'full' : 'empty') : undefined}
                 tok={tok - 3}
                 bare={props.still}
-                short={size === 'sm'}
+                short={size === 'sm' || props.short}
               />
             );
           })}

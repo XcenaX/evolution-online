@@ -8,7 +8,7 @@ import { CardFace } from './Cards';
 import { chooseSide } from './CardPreview';
 import { cancel, select } from './select';
 
-export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean }) {
+export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean; row?: boolean }) {
   const { view, cardW, legal } = props;
   const me = view.players.find((p) => p.id === props.me);
   const hidden = useDirector((s) => s.hidden);
@@ -45,6 +45,26 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
     select({ kind: 'card', cid });
   };
 
+  if (props.row)
+    return (
+      <div className="hand row" data-seat-hand={props.me}>
+        {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто'}</div>}
+        {cards.map((cid) => {
+          const playable = legal.some((x) => (x.t === 'playAnimal' || x.t === 'playTrait') && x.cid === cid);
+          return (
+            <div
+              key={cid}
+              className={`hand-card ${playable ? 'playable' : ''} ${props.selected === cid ? 'selected' : ''} ${hidden[`h${cid}`] ? 'is-hidden' : ''}`}
+              data-hand-card={cid}
+              style={{ width: cardW, height: cardH }}
+              onClick={() => zoom(cid)}
+            >
+              {view.cards[cid] && <CardFace def={view.cards[cid]} w={cardW} />}
+            </div>
+          );
+        })}
+      </div>
+    );
   return (
     <div className="hand" ref={ref} style={{ height: n ? cardH + 8 : 30 }} data-seat-hand={props.me}>
       {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто — новые карты придут в конце хода'}</div>}

@@ -1,4 +1,5 @@
 // Full-screen zoom of a hand card (ЭСБМ zoom overlay): the card big, the ways to play it as big buttons.
+import { useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
@@ -16,19 +17,51 @@ export function chooseSide(cid: Cid, side: 0 | 1, legal: Intent[]) {
   select({ kind: 'trait', cid, side });
 }
 
-export function CardPreview({ cid, view, legal }: { cid: Cid; view: PlayerView; legal: Intent[] }) {
+/** `gallery`: the hand, to swipe through (ЭСБМ zoom «1/8 листай свайпом»). */
+export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; view: PlayerView; legal: Intent[]; gallery?: Cid[] }) {
+  const list = gallery && gallery.includes(start) ? gallery : [start];
+  const [i, setI] = useState(list.indexOf(start));
+  const swipe = useRef<number | null>(null);
+  const cid = list[Math.max(0, Math.min(list.length - 1, i))];
+  const go = (d: number) => setI((k) => Math.max(0, Math.min(list.length - 1, k + d)));
   const def = CARD_DEFS[view.cards[cid]];
   if (!def) return null;
   const asAnimal = legal.find((i) => i.t === 'playAnimal' && i.cid === cid);
   const sideOk = (side: number) => legal.some((i) => i.t === 'playTrait' && i.cid === cid && i.side === side);
-  const w = Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - 170) / 1.38));
+  const w = Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190)) / 1.38));
   const any = !!asAnimal || def.traits.some((_, s) => sideOk(s));
   return (
     <motion.div className="zoom-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={cancel} onContextMenu={(e) => (e.preventDefault(), cancel())}>
-      <motion.div className="zoom-box" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div
+        className="zoom-box"
+        initial={{ scale: 0.85, y: 30 }}
+        animate={{ scale: 1, y: 0 }}
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => (swipe.current = e.clientX)}
+        onPointerUp={(e) => {
+          if (swipe.current === null) return;
+          const dx = e.clientX - swipe.current;
+          swipe.current = null;
+          if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+        }}
+      >
         <div className="zoom-card" style={{ width: w, height: Math.round(w * 1.38) }}>
           <CardFace def={view.cards[cid]} w={w} />
         </div>
+        {list.length > 1 && (
+          <div className="zoom-nav">
+            <button onClick={() => go(-1)} disabled={i === 0} aria-label="Назад">
+              ‹
+            </button>
+            <span>
+              {i + 1} / {list.length}
+              <small>листай свайпом</small>
+            </span>
+            <button onClick={() => go(1)} disabled={i === list.length - 1} aria-label="Дальше">
+              ›
+            </button>
+          </div>
+        )}
         <div className="zoom-actions">
           {asAnimal && (
             <button className="btn" onClick={() => (cancel(), director.send(asAnimal))}>

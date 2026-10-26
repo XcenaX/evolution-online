@@ -74,78 +74,93 @@ export function SeatExpanded(props: { view: PlayerView; pid: string; me: string;
       <button type="button" className="sx-close" onClick={onClose} aria-label="Закрыть" title="Закрыть (Esc)">
         ✕
       </button>
-      <div className="sx-head">
-        <Avatar v={view} pid={pid} size={64} me={props.me} />
-        <div className="sx-id">
-          <div className="sx-name">{name}</div>
-          <span className={`seat-status st-${st.key}`}>{st.label}</span>
-          {props.item && (
-            <div className="sx-queue">
-              <b>{props.item.rank}</b>-й в очереди хода
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="sx-tiles">
-        <div className="sx-tile" title="Очки, если все животные доживут до конца игры">
-          <b>★ {liveScore(view, pid)}</b>
-          <small>очки</small>
-        </div>
-        <div className="sx-tile">
-          <b>{p.animals.length}</b>
-          <small>животных</small>
-        </div>
-        <div className="sx-tile">
-          <b>{p.handCount}</b>
-          <small>в руке</small>
-        </div>
-        <div className="sx-tile" title="При равных очках побеждает тот, у кого больше сброс">
-          <b>{p.discardCount}</b>
-          <small>сброс</small>
-        </div>
-      </div>
-      <div className="sx-body">
-        {p.animals.length === 0 && <div className="sx-empty">Животных пока нет.</div>}
-        {p.animals.map((id) => {
-          const a = view.animals[id];
-          if (!a) return null;
-          const links = view.links.filter((l) => l.a === id || l.b === id);
-          return (
-            <div key={id} className="sx-animal">
-              <div className="sx-animal-art">
-                <AnimalArt cid={id} className="a-svg" />
-                <span className="a-num">{(labels[id] ?? '').split(' · ').pop()}</span>
-              </div>
-              <div className="sx-animal-body">
-                <div className="sx-animal-head">
-                  <b>{labels[id] ?? 'Животное'}</b>
-                  <span>{foodLine(a)}</span>
-                </div>
-                <div className="sx-animal-state">{stateLines(a).join(' · ')}</div>
-                {links.map((l) => {
-                  const partner = l.a === id ? l.b : l.a;
-                  return (
-                    <div key={`l${l.id}`} className="sx-trait" style={{ ['--tc' as string]: TRAIT_COLOR[l.trait] }}>
-                      <TraitIcon trait={l.trait} size={16} />
-                      <b>{TRAITS[l.trait].name}</b> <i>⇄ {labels[partner] ?? ''}</i> — {TRAITS[l.trait].text}
-                    </div>
-                  );
-                })}
-                {a.traits.map((t) => (
-                  <div key={t.cid} className="sx-trait" style={{ ['--tc' as string]: TRAIT_COLOR[t.trait] }}>
-                    <TraitIcon trait={t.trait} size={16} />
-                    <b>{TRAITS[t.trait].name}</b>
-                    {TRAITS[t.trait].food > 0 && <em> +{TRAITS[t.trait].food}</em>} — {TRAITS[t.trait].text}
-                  </div>
-                ))}
-                {a.traits.length + links.length === 0 && <div className="sx-trait none">Без свойств</div>}
-                <div className="sx-attack">{attackLine(a, view)}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <SeatDetails view={view} pid={pid} me={props.me} actor={props.actor} item={props.item} />
     </motion.div>,
     document.body,
+  );
+}
+
+/** Everything about a player: avatar, status, tiles, every animal with the full trait texts (the card and the phone sheet). */
+export function SeatDetails(props: { view: PlayerView; pid: string; me: string; actor: string | null; item?: QueueItem }) {
+  const { view, pid } = props;
+  const p = view.players.find((x) => x.id === pid);
+  const labels = useDirector((s) => s.labels);
+  if (!p) return null;
+  const st = seatStatus(view, pid, props.actor);
+  const name = pid === props.me ? 'Ты' : p.name;
+  return (
+    <>
+    <div className="sx-head">
+      <Avatar v={view} pid={pid} size={64} me={props.me} />
+      <div className="sx-id">
+        <div className="sx-name">{name}</div>
+        <span className={`seat-status st-${st.key}`}>{st.label}</span>
+        {props.item && (
+          <div className="sx-queue">
+            <b>{props.item.rank}</b>-й в очереди хода
+          </div>
+        )}
+      </div>
+    </div>
+    <div className="sx-tiles">
+      <div className="sx-tile" title="Очки, если все животные доживут до конца игры">
+        <b>★ {liveScore(view, pid)}</b>
+        <small>очки</small>
+      </div>
+      <div className="sx-tile">
+        <b>{p.animals.length}</b>
+        <small>животных</small>
+      </div>
+      <div className="sx-tile">
+        <b>{p.handCount}</b>
+        <small>в руке</small>
+      </div>
+      <div className="sx-tile" title="При равных очках побеждает тот, у кого больше сброс">
+        <b>{p.discardCount}</b>
+        <small>сброс</small>
+      </div>
+    </div>
+    <div className="sx-body">
+      {p.animals.length === 0 && <div className="sx-empty">Животных пока нет.</div>}
+      {p.animals.map((id) => {
+        const a = view.animals[id];
+        if (!a) return null;
+        const links = view.links.filter((l) => l.a === id || l.b === id);
+        return (
+          <div key={id} className="sx-animal">
+            <div className="sx-animal-art">
+              <AnimalArt cid={id} className="a-svg" />
+              <span className="a-num">{(labels[id] ?? '').split(' · ').pop()}</span>
+            </div>
+            <div className="sx-animal-body">
+              <div className="sx-animal-head">
+                <b>{labels[id] ?? 'Животное'}</b>
+                <span>{foodLine(a)}</span>
+              </div>
+              <div className="sx-animal-state">{stateLines(a).join(' · ')}</div>
+              {links.map((l) => {
+                const partner = l.a === id ? l.b : l.a;
+                return (
+                  <div key={`l${l.id}`} className="sx-trait" style={{ ['--tc' as string]: TRAIT_COLOR[l.trait] }}>
+                    <TraitIcon trait={l.trait} size={16} />
+                    <b>{TRAITS[l.trait].name}</b> <i>⇄ {labels[partner] ?? ''}</i> — {TRAITS[l.trait].text}
+                  </div>
+                );
+              })}
+              {a.traits.map((t) => (
+                <div key={t.cid} className="sx-trait" style={{ ['--tc' as string]: TRAIT_COLOR[t.trait] }}>
+                  <TraitIcon trait={t.trait} size={16} />
+                  <b>{TRAITS[t.trait].name}</b>
+                  {TRAITS[t.trait].food > 0 && <em> +{TRAITS[t.trait].food}</em>} — {TRAITS[t.trait].text}
+                </div>
+              ))}
+              {a.traits.length + links.length === 0 && <div className="sx-trait none">Без свойств</div>}
+              <div className="sx-attack">{attackLine(a, view)}</div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    </>
   );
 }

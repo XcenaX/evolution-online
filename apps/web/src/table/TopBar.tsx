@@ -10,6 +10,7 @@ import { colorOf } from './layout';
 import { Avatar, whoName } from './players';
 import { liveScore } from './score';
 import type { Status } from './status';
+import { inviteLink } from '../online/session';
 
 /** Small dropdown: closes on an outside click / Escape (ЭСБМ Menu). */
 function Menu({ label, title, children, cls = '' }: { label: ReactNode; title: string; children: (close: () => void) => ReactNode; cls?: string }) {
@@ -72,6 +73,26 @@ function SettingsMenu({ close }: { close: () => void }) {
   );
 }
 
+/** «Стол CODE»: a click copies the invite link (ЭСБМ tb-code). */
+function TableCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="tb-code brass"
+      title="Скопировать ссылку-приглашение"
+      onClick={() => {
+        navigator.clipboard?.writeText(inviteLink(code)).then(
+          () => setCopied(true),
+          () => setCopied(false),
+        );
+        setTimeout(() => setCopied(false), 1600);
+      }}
+    >
+      {copied ? 'Скопировано!' : `Стол ${code}`}
+    </button>
+  );
+}
+
 export function TopBar(props: {
   view: PlayerView;
   phase: PhaseShown;
@@ -79,6 +100,8 @@ export function TopBar(props: {
   me: string;
   phone: boolean;
   clock?: MoveClock | null;
+  /** Online: the room code. */
+  code?: string;
   journalOpen: boolean;
   unread: number;
   onJournal(): void;
@@ -89,6 +112,7 @@ export function TopBar(props: {
   const ph = PHASE_SHORT[props.phase];
   return (
     <header className={`topbar panel-wood ${props.phone ? 'narrow' : ''}`}>
+      {props.code && !props.phone && <TableCode code={props.code} />}
       <div className={`tb-status tone-${props.status.tone}`} role="status" aria-live="polite">
         <div className="tb-round">
           <span>Ход {view.turn}</span>

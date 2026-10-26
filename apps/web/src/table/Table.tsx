@@ -27,6 +27,7 @@ import { statusLine } from './status';
 import { Tip } from './Tip';
 import { TopBar } from './TopBar';
 import { TraitBook } from './TraitBook';
+import { AnimalZoom, OppChip, OppSheet, PhoneHeader } from './Phone';
 import './table.css';
 import { SCORE_TIP, liveScore } from './score';
 
@@ -52,6 +53,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const vp = useViewport();
   const [resultHidden, setResultHidden] = useState(false);
   const [book, setBook] = useState(false);
+  // phones: the opponent whose sheet is open, the animal shown full screen
+  const [oppSheet, setOppSheet] = useState<string | null>(null);
+  const [zoomAnimal, setZoomAnimal] = useState<Cid | null>(null);
   const [seen, setSeen] = useState(0);
   const { status, clock } = useSourceStatus(source);
   const boardRef = useRef<HTMLElement>(null);
@@ -159,13 +163,15 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       return;
     }
     if (targetMode) return;
+    // phones: a tap shows the animal full screen (with its actions when it is mine to feed)
+    if (vp.bp === 'phone') return setZoomAnimal(a.id);
     if (feedingMine && a.owner === me) select(sel.kind === 'animal' && sel.id === a.id ? { kind: 'none' } : { kind: 'animal', id: a.id });
   };
 
   // sizes: the hand dock, my animals and the opponents' animals
   // the hand is played in development; the rest of the turn it shrinks (its cards still enlarge on hover)
   const handN = mine?.hand?.length ?? 0;
-  const fullW = phone ? 78 : Math.round(clamp(96, vp.h * 0.15, 136));
+  const fullW = phone ? (vp.h < 500 ? 54 : 78) : Math.round(clamp(96, vp.h * 0.15, 136));
   const cardW = view.phase === 'development' ? fullW : Math.round(Math.max(phone ? 60 : 74, fullW * 0.62));
   const dockH = handN === 0 ? 40 : Math.round(cardW * 1.38) + (phone ? 12 : 34);
   const sideW = sides.left.length + sides.right.length ? Math.round(clamp(230, boardW * 0.2, 330)) : 0;
@@ -198,7 +204,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const nMine = Math.max(1, mine?.animals.length ?? 1);
   const topH = Math.max(0, ...sides.top.map((pid) => (inlineTop(pid) ? Math.max(112, animalH(awTop(pid), rowsOf(pid), false)) : 48 + animalH(awTop(pid), rowsOf(pid), false))));
   const freeH = room - topH - 36 - rowsOf(me) * 28 - 12;
-  const awMe = phone ? 104 : Math.round(clamp(110, Math.min(220, (midW - 220) / nMine - 14, freeH / 0.7), 220));
+  const awMe = phone ? Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)) : Math.round(clamp(110, Math.min(220, (midW - 220) / nMine - 14, freeH / 0.7), 220));
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
   const myActions: Intent[] = sel.kind === 'animal' ? actionsOf(sel.id, legal) : [];
@@ -222,6 +228,20 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         }
       }}
     >
+      {phone ? (
+        <PhoneHeader
+          view={view}
+          phase={phase}
+          status={st}
+          me={me}
+          code={status?.code}
+          journalOpen={journalOpen}
+          unread={unread}
+          onJournal={() => useSel.setState({ journal: !journalOpen })}
+          onBook={() => setBook(true)}
+          onExit={onExit}
+        />
+      ) : (
       <TopBar
         view={view}
         phase={phase}
@@ -229,12 +249,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         me={me}
         phone={phone}
         clock={idle ? clock : null}
+        code={status?.code}
         journalOpen={journalOpen}
         unread={unread}
         onJournal={() => useSel.setState({ journal: !journalOpen })}
         onBook={() => setBook(true)}
         onExit={onExit}
       />
+      )}
       <div className="table-region tavern-table">
         <div className="tavern-vignette" />
         <Candles />
@@ -246,7 +268,15 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
             style={zoom < 1 ? { zoom } : undefined}
           >
           {sides.left.length > 0 && <div className="side left">{sides.left.map((p) => seat(p, true))}</div>}
-          <div className={`top-row n${sides.top.length}`}>{sides.top.map((p) => seat(p, false))}</div>
+          {phone ? (
+            <div className="chips">
+              {opps.map((pid) => (
+                <OppChip key={pid} view={view} pid={pid} me={me} actor={actor} item={itemOf(pid)} targetOf={targetOf} onAnimal={onAnimal} onOpen={() => setOppSheet(pid)} />
+              ))}
+            </div>
+          ) : (
+            <div className={`top-row n${sides.top.length}`}>{sides.top.map((p) => seat(p, false))}</div>
+          )}
           {sides.right.length > 0 && <div className="side right">{sides.right.map((p) => seat(p, true))}</div>}
           <div className="center-cell">
             <Center view={view} phase={phase} me={me} compact={phone || vp.h < 760} action={<MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />} />
@@ -284,6 +314,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                     view={view}
                     label={labels[id] ?? ''}
                     size="lg"
+                    short={phone}
                     mine
                     target={targetOf(a)}
                     pickLabel={pickLabel}
@@ -308,18 +339,32 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       </div>
       <div className="hand-dock">
         {mine ? (
-          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch} />
+          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch || phone} row={phone} />
         ) : (
           <div className="hand-spectator">Ты смотришь партию со стороны</div>
         )}
       </div>
       {!legal.some((i) => i.t === "defend") && <AttackArrow view={view} />}
       <FxLayer />
-      <AnimalLoupe view={view} me={me} except={sel.kind === 'animal' ? sel.id : undefined} />
+      {!phone && <AnimalLoupe view={view} me={me} except={sel.kind === 'animal' ? sel.id : undefined} />}
+      <AnimatePresence>{phone && oppSheet && <OppSheet key="os" view={view} pid={oppSheet} me={me} actor={actor} item={itemOf(oppSheet)} onClose={() => setOppSheet(null)} />}</AnimatePresence>
+      <AnimatePresence>
+        {phone && zoomAnimal !== null && view.animals[zoomAnimal] && (
+          <AnimalZoom
+            key="az"
+            view={view}
+            me={me}
+            ids={view.players.find((p) => p.id === view.animals[zoomAnimal]!.owner)?.animals ?? [zoomAnimal]}
+            start={zoomAnimal}
+            actionsOf={(id) => (feedingMine && view.animals[id]?.owner === me ? actionsOf(id, legal) : null)}
+            onClose={() => setZoomAnimal(null)}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>{journalOpen && <Journal key="j" onClose={() => useSel.setState({ journal: false })} />}</AnimatePresence>
       <AnimatePresence>{book && <TraitBook key="b" sets={view.sets ?? ['base']} onClose={() => setBook(false)} />}</AnimatePresence>
-      <AnimatePresence>{sel.kind === 'card' && <CardPreview key="pv" cid={sel.cid} view={view} legal={myTurn && view.phase === 'development' ? legal : []} />}</AnimatePresence>
-      {sel.kind === 'animal' && myTurn && <ActionPopover id={sel.id} actions={myActions} />}
+      <AnimatePresence>{sel.kind === 'card' && <CardPreview key="pv" cid={sel.cid} view={view} legal={myTurn && view.phase === 'development' ? legal : []} gallery={mine?.hand ?? undefined} />}</AnimatePresence>
+      {sel.kind === 'animal' && myTurn && !phone && <ActionPopover id={sel.id} actions={myActions} />}
       {error && <div className="toast">{error}</div>}
       {status && status.conn !== 'online' && <div className="conn-lost">Нет связи — переподключаемся…</div>}
       <NoticeToast notice={status?.notice ?? null} />

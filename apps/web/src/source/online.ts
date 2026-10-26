@@ -20,7 +20,7 @@ export function onlineSource(session: OnlineSession): GameSource {
     close: () => session.close(),
     onStatus(cb) {
       let notice: SourceStatus['notice'] = null;
-      const emit = () => cb({ conn: session.conn, turn: session.room?.turn ?? null, notice });
+      const emit = () => cb({ conn: session.conn, turn: session.room?.turn ?? null, notice, code: session.room?.code });
       const offs = [
         session.onRoom(emit),
         session.onConn(emit),
