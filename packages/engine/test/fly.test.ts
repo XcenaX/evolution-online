@@ -289,6 +289,7 @@ describe('Viviparous', () => {
     animal(s, 'B');
     s.deck = s.deck.slice(-1);
     const top = s.deck[0];
+    s.animals[v].food = 1; // Viviparous needs 2: one more token feeds it
     s = run(s, { t: 'takeFood', by: 'A', animal: v });
     expect(s.log.find((e) => e.e === 'born')).toEqual({ e: 'born', by: 'A', parent: v, animal: top, last: true });
     // the last turn: hibernation no longer feeds, the game is over after this extinction
@@ -304,6 +305,7 @@ describe('Viviparous', () => {
     const r = animal(s, 'A');
     animal(s, 'B');
     link(s, 'cooperation', v, r);
+    s.animals[v].food = 1; // Viviparous needs 2: one more token feeds it
     s = run(s, { t: 'takeFood', by: 'A', animal: v });
     const baby = s.players[0].animals[1];
     expect(s.players[0].animals).toEqual([l, baby, v, r]);
@@ -367,5 +369,16 @@ describe('Trematode', () => {
     expect(s.links).toEqual([]);
     expect(need(s.animals[w])).toBe(1);
     expect(s.players[0].discard.length).toBe(1);
+  });
+});
+
+describe('extra food need of expansion traits', () => {
+  it('Intellect, Viviparous and Homeothermy each add +1 to need and to the score', () => {
+    const s = table(2);
+    const a = animal(s, 'A', ['intellect', 'carnivorous']);
+    const b = animal(s, 'A', ['viviparous']);
+    const c = animal(s, 'A', ['homeothermy']);
+    expect([a, b, c].map((id) => need(s.animals[id]))).toEqual([3, 2, 2]);
+    expect(scoreOf(s, 'A').bonus).toBe(4);
   });
 });

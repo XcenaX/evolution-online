@@ -218,3 +218,6 @@
 - Состояние: `Animal.loc`, `Animal.paralysed`, `Animal.migrated`; `FeedingState.banks`, `diceAt`, `loc` (локация текущего
   хода), `migrating`; `GameState.remnants`; `ScoreLine.ocean`. В решении `regenerate` чужим видам варианты не показываются.
 - ⚖️ Пока ждём решения `regenerate`, `phase` остаётся `'feeding'` (последнее событие — `phase: extinction`).
+
+
+**Доп. еда у свойств дополнений** (по github.com/ivan-work/evolution-web, замечание Влада 2026-10-27): Интеллект +1, Живорождение +1, Теплокровность +1, Трематода +1 каждому животному пары. У «Континентов» свойств с доп. едой нет. Очки — как у Хищника: карта 1 + доп. еда.
