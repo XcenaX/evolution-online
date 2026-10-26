@@ -20,6 +20,14 @@ const SHY: Partial<Record<TraitId, string>> = {
   burrowing: 'Норное',
   piracy: 'Пират­ство',
   poisonous: 'Ядовитое',
+  viviparous: 'Живо­рождение',
+  metamorphose: 'Метамор­фоза',
+  inkCloud: 'Черниль­ное облако',
+  specA: 'Специали­зация A',
+  specB: 'Специали­зация B',
+  intellect: 'Интел­лект',
+  trematode: 'Трема­тода',
+  anglerfish: 'Удиль­щик',
 };
 
 // Short names for the strips of narrow cards (the loupe shows the full ones).
@@ -31,6 +39,11 @@ const SHORT: Partial<Record<TraitId, string>> = {
   fatTissue: 'Жир. запас',
   sharpVision: 'Остр. зрение',
   homeothermy: 'Теплокров.',
+  viviparous: 'Живородящ.',
+  metamorphose: 'Метаморф.',
+  inkCloud: 'Чернила',
+  specA: 'Спец. A',
+  specB: 'Спец. B',
 };
 
 export const traitShort = (t: TraitId) => SHORT[t] ?? TRAITS[t].name;

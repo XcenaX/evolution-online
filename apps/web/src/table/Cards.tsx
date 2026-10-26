@@ -5,7 +5,7 @@
 // Sizes scale with `--cw` (the card width), so the same face reads in the hand, enlarged and in the zoom.
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { CARD_DEFS, TRAITS, type TraitId } from '@evo/engine';
-import { ART_RIGHT, LizardBack, TraitPic, headTone, traitEn } from '../art/print';
+import { ART_RIGHT, LizardBack, SpecBadge, TraitPic, headTone, traitEn } from '../art/print';
 import { traitLabel } from '../text';
 
 /** The header of a printed trait card. */
@@ -14,6 +14,7 @@ export function CardHead({ trait, className }: { trait: TraitId; className?: str
   return (
     <div className={`pc-head tone-${headTone(trait)} ${className ?? ''}`}>
       {d.food > 0 && <b className="pc-plus">+{d.food}</b>}
+      <SpecBadge trait={trait} className="pc-spec" />
       <span className="pc-titles">
         <span className="pc-en">
           {d.pair && <i className="pc-arrow">←</i>}
@@ -27,12 +28,17 @@ export function CardHead({ trait, className }: { trait: TraitId; className?: str
   );
 }
 
+/** The card text without what the tags already say (an animal-only card opens with «Только животное.»). */
+const bodyText = (trait: TraitId) => (TRAITS[trait].animalOnly ? TRAITS[trait].text.replace(/^Только животное\.\s*/, '') : TRAITS[trait].text);
+
 function Tags({ trait }: { trait: TraitId }) {
   const d = TRAITS[trait];
   return (
     <>
-      {d.pair && <b className="pc-tag">на пару · </b>}
-      {d.hostile && <b className="pc-tag">на чужое · </b>}
+      {d.animalOnly && <b className="pc-tag">только животным · </b>}
+      {d.pair && d.hostile && <b className="pc-tag">на пару чужих · </b>}
+      {d.pair && !d.hostile && <b className="pc-tag">на пару · </b>}
+      {d.hostile && !d.pair && <b className="pc-tag">на чужое · </b>}
       {d.anyOwner && <b className="pc-tag">на любое · </b>}
     </>
   );
@@ -51,7 +57,7 @@ export function TraitHalf({ trait, text = true, art = true }: { trait: TraitId; 
       {text && (
         <div className="pc-text">
           <Tags trait={trait} />
-          {d.text}
+          {bodyText(trait)}
         </div>
       )}
     </div>
@@ -93,6 +99,7 @@ export function TraitLine({ trait, note }: { trait: TraitId; note?: ReactNode })
       <div className="tline-body">
         <div className="tline-head">
           {d.food > 0 && <b className="tline-plus">+{d.food}</b>}
+          <SpecBadge trait={trait} className="tline-spec" />
           <b className="tline-name">{d.name}</b>
           <small className="tline-en">{traitEn(trait)}</small>
           {note && <span className="tline-note">{note}</span>}
@@ -131,7 +138,7 @@ export function TraitCard({ trait, caption, w = 200 }: { trait: TraitId; caption
           </div>
           <div className="pc-text">
             <Tags trait={trait} />
-            {d.text}
+            {bodyText(trait)}
           </div>
         </div>
       </div>

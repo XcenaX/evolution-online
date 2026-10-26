@@ -1,0 +1,119 @@
+/* «Время летать»: header tones, Specialization badges, animal states (shell, ink, intellect), the shells in the
+   middle of the table and the decision steps (ambush, intellect, anglerfish). */
+
+/* ================================================================ header tones */
+/* the same colour language as the box: a dark sea Anglerfish, sky Flight, sand Shell, ink violet Ink cloud, grass
+   Ambush, pink Intellect (Trematode is lilac like the Parasite, the rest cream) */
+.tone-sea { --hd1: #2d6a9e; --hd2: #163a5c; --hd-ink: #fff; --hd-en: #bfe2ff; --hd-edge: #0c2740; --hd-sh: #071a2c; --hd-pale: #e3edf6; --hd-name: #163a5c; }
+.tone-sky { --hd1: #eefcff; --hd2: #9fe0f6; --hd-ink: #0b5f7a; --hd-en: #1e88b0; --hd-edge: #2a8db0; --hd-sh: #145a72; --hd-pale: #e8f9fe; --hd-name: #0b5f7a; }
+.tone-sand { --hd1: #faefd2; --hd2: #e6c98a; --hd-ink: #6b4310; --hd-en: #9a6420; --hd-edge: #9a7a3a; --hd-sh: #5e4512; --hd-pale: #fbf3df; --hd-name: #6b4310; }
+.tone-ink { --hd1: #5b4f9e; --hd2: #2f275e; --hd-ink: #fff; --hd-en: #d9d0ff; --hd-edge: #1d1740; --hd-sh: #120e2a; --hd-pale: #ebe8f6; --hd-name: #3a2f78; }
+.tone-grass { --hd1: #e3f5cf; --hd2: #a7d982; --hd-ink: #1d5a12; --hd-en: #3b7f22; --hd-edge: #3f8a2a; --hd-sh: #24561a; --hd-pale: #eef8e3; --hd-name: #1d5a12; }
+.tone-pink { --hd1: #fdeaf3; --hd2: #f4b2cf; --hd-ink: #8a1d4f; --hd-en: #c03a77; --hd-edge: #b0457a; --hd-sh: #6e1a42; --hd-pale: #fdeff5; --hd-name: #8a1d4f; }
+:is(.chip, .pc-head):is(.tone-sea, .tone-sky, .tone-sand, .tone-ink, .tone-grass, .tone-pink) { background: linear-gradient(180deg, var(--hd1), var(--hd2)); color: var(--hd-ink); }
+.chip:is(.tone-sea, .tone-sky, .tone-sand, .tone-ink, .tone-grass, .tone-pink) .chip-en,
+.pc-head:is(.tone-sea, .tone-sky, .tone-sand, .tone-ink, .tone-grass, .tone-pink) .pc-en { color: var(--hd-en); }
+:is(.chip, .pc-head):is(.tone-sea, .tone-ink) { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); }
+.chip:is(.tone-sea, .tone-ink) .chip-pic, .pc-head:is(.tone-sea, .tone-ink) .pc-head-pic { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.6)); }
+.btn.trait-btn:is(.tone-sea, .tone-sky, .tone-sand, .tone-ink, .tone-grass, .tone-pink) {
+  color: var(--hd-ink); border-color: var(--hd-edge); background: linear-gradient(180deg, var(--hd1), var(--hd2));
+  box-shadow: 0 3px 0 var(--hd-sh), 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.btn.trait-btn:is(.tone-sea, .tone-ink) { text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+.btn.trait-btn:is(.tone-sea, .tone-ink) .btn-pic { filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.7)); }
+.tline:is(.tone-sea, .tone-sky, .tone-sand, .tone-ink, .tone-grass, .tone-pink) { background: linear-gradient(90deg, var(--hd2) 0 56px, var(--hd-pale) 56px); }
+.tline:is(.tone-sea, .tone-sky, .tone-sand, .tone-ink, .tone-grass, .tone-pink) .tline-name { color: var(--hd-name); }
+
+/* ================================================================ Specialization А / Б: the big letter of its card */
+.spec-badge {
+  flex: none; display: inline-grid; place-items: center; aspect-ratio: 1; border-radius: 50%; font-family: var(--font-display); font-weight: 400;
+  line-height: 1; color: #fff8e0; background: radial-gradient(circle at 35% 30%, #2f8a43, #0b5a2a 70%); box-shadow: 0 0 0 1.5px #063a1a, 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.pc-spec { height: calc(var(--cw) * 0.17); min-height: 15px; font-size: max(11px, calc(var(--cw) * 0.12)); }
+.chip .spec-badge { height: calc(var(--sh) - 9px); min-height: 14px; font-size: 12px; }
+.chip.thin .spec-badge { height: calc(var(--shc) - 4px); font-size: 11px; }
+.tline-spec { height: 22px; font-size: 15px; align-self: center; }
+.btn .spec-badge { height: 1.3em; font-size: 0.9em; }
+/* a Trematode lies across two animals: «+1» for each of them */
+.chip-food.right { order: 9; }
+
+/* ================================================================ animal states */
+/* hiding in its shell till the end of the turn: the shell covers the lizard */
+.a-shell {
+  position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 60%, rgba(246, 230, 190, 0.55), rgba(120, 84, 34, 0.35)); border-radius: inherit;
+}
+.a-shell img { width: 78%; height: 78%; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5)); }
+.a-shell b {
+  position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; color: #fff4d8; background: rgba(94, 62, 18, 0.88); box-shadow: 0 0 0 1px #3d2708;
+}
+.animal.shelled .a-liz { opacity: 0.35; filter: grayscale(0.6); }
+.animal.sz-sm .a-shell b { font-size: 10px; }
+/* a revealed Anglerfish: its own card face up instead of the lizard */
+.a-angler { position: absolute; inset: 6% 8%; width: 84%; height: 88%; object-fit: contain; }
+.animal.angler .a-art { background: linear-gradient(180deg, #e3edf6, #c9dbea); }
+/* my own face-down Anglerfish: only I see the hint */
+.a-secret {
+  position: absolute; left: 3px; bottom: 3px; z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 1px 5px 1px 2px;
+  border-radius: 999px; font-size: 10.5px; font-weight: 700; color: #e3f1ff; background: rgba(22, 58, 92, 0.9); box-shadow: 0 0 0 1px #0c2740;
+}
+.a-secret img { width: 15px; height: 15px; object-fit: contain; }
+.a-badge.used { background: rgba(40, 32, 60, 0.85); }
+.a-badge.used img { width: 76%; height: 76%; object-fit: contain; filter: grayscale(0.4) brightness(1.1); }
+.a-badge.used::after { content: ''; position: absolute; left: 15%; right: 15%; top: 50%; height: 2px; background: #ffb3b3; transform: rotate(-35deg); }
+.a-badge { position: relative; }
+
+/* ignored by Intellect / the Anglerfish: the header flashes, then stays grey with «игнор» while the attack lasts */
+.chip.m-ignored { filter: grayscale(1) brightness(0.85); animation: ignore-flash 0.6s ease-out 2; }
+.chip.m-ignored::after {
+  content: 'игнор'; position: absolute; right: 4px; top: 50%; transform: translateY(-50%) rotate(-8deg); z-index: 3; padding: 0 5px; border-radius: 4px;
+  font: 700 11px/16px var(--font); color: #fff; background: #c0141d; box-shadow: 0 0 0 1px #5a0508; letter-spacing: 0.04em;
+}
+@keyframes ignore-flash { 0% { filter: none; box-shadow: 0 0 0 3px #fff, 0 0 18px #fff; } 100% { filter: grayscale(1) brightness(0.85); } }
+.animal.m-flip .a-pic { animation: card-flip 0.7s ease-in-out; }
+@keyframes card-flip { 0% { transform: rotateY(0); } 50% { transform: rotateY(90deg) scale(1.08); } 100% { transform: rotateY(0); } }
+/* an Ambush: the predator leaps out of its row at the animal taking food, and back */
+.animal.m-leap { animation: m-leap 1s ease-in-out; z-index: 30; }
+@keyframes m-leap {
+  0% { transform: none; } 20% { transform: translate(calc(var(--dx) * -0.12), calc(var(--dy) * -0.12)) scale(0.96); }
+  50% { transform: translate(var(--dx), var(--dy)) scale(1.18) rotate(-4deg); } 70% { transform: translate(var(--dx), var(--dy)) scale(1.12); } 100% { transform: none; }
+}
+.animal.m-shell-in .a-art { animation: shell-in 0.7s ease-out; }
+@keyframes shell-in { 0% { transform: scale(1); } 40% { transform: scale(0.82); } 100% { transform: scale(1); } }
+.animal.m-born .a-art { animation: born 0.6s ease-out; }
+@keyframes born { 0% { box-shadow: 0 0 0 0 #ffd6ea; } 50% { box-shadow: 0 0 0 8px rgba(255, 180, 215, 0.6), 0 0 26px #ffb4d7; } 100% { box-shadow: none; } }
+.animal.m-ink .a-art { animation: ink-hit 0.9s ease-out; }
+@keyframes ink-hit { 0% { filter: none; } 30% { filter: brightness(0.3) saturate(0.2); } 100% { filter: none; } }
+
+/* ================================================================ shells in the middle of the table */
+.shells {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 4px; border-radius: 9px; cursor: default; font: inherit;
+  color: #6b4310; background: linear-gradient(180deg, #faefd2, #e6c98a); border: 2px solid #9a7a3a; box-shadow: 0 2px 0 #5e4512, 0 3px 8px rgba(0, 0, 0, 0.45);
+}
+.shells img { width: 30px; height: 26px; object-fit: contain; }
+.shells .shells-text { display: grid; line-height: 1.05; text-align: left; }
+.shells small { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #9a6420; }
+.shells b { font-family: var(--font-display); font-weight: 400; font-size: 15px; }
+.shells.can { cursor: pointer; animation: shells-can 1.4s ease-in-out infinite; }
+.shells.can:hover { filter: brightness(1.08); }
+.shells.on { box-shadow: 0 0 0 3px var(--orange), 0 0 16px var(--orange); }
+@keyframes shells-can { 50% { box-shadow: 0 2px 0 #5e4512, 0 0 0 3px var(--yellow), 0 0 16px rgba(255, 190, 40, 0.8); } }
+.center .shells { margin-left: 4px; }
+
+/* ================================================================ decision steps */
+.action-step { text-align: center; font-weight: 700; font-size: 13px; line-height: 1.2; color: #ffe6b0; padding: 0 2px 2px; }
+.dp-sub { font-size: 14px; color: var(--text-dim, #d8c6a8); margin: 2px 0 0; }
+.dp-buttons .btn.trait-btn.picked { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.dp-step-title { width: 100%; text-align: center; font-weight: 700; font-size: 15px; color: #ffe6b0; }
+/* «На тебя напали — защититься нечем»: compact, answers itself */
+.dp.compact .dp-head { gap: 10px; }
+.dp-auto { position: relative; overflow: hidden; }
+.dp-auto i { position: absolute; left: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.75); animation: dp-auto linear forwards; }
+@keyframes dp-auto { from { width: 100%; } to { width: 0; } }
+
+/* the parts of the deck on the game over window */
+.go-sets { display: flex; justify-content: center; margin: -6px 0 10px; }
+/* the phone zoom: the Metamorphose choice two buttons a row, its question readable over the text */
+.zoom-actions .action-step { width: 100%; padding: 5px 8px; border-radius: 8px; font-size: 15px; background: rgba(20, 11, 4, 0.92); }
+.zoom-actions .btn.meta-pick { flex: 1 1 40%; min-width: 0; font-size: 15px; padding: 8px 10px; }

@@ -3,11 +3,12 @@
 // (The status line and the move clock live at the top of my zone; the players' scores on their plates.)
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { PlayerView } from '@evo/engine';
+import { SETS, type PlayerView } from '@evo/engine';
 import { director, useDirector, type PhaseShown, type Speed } from '../director/director';
 import { PHASE_SHORT } from './Center';
 import type { Status } from './status';
 import { inviteLink } from '../online/session';
+import { SetTags } from '../menu/SetPicker';
 
 /** Small dropdown: closes on an outside click / Escape (ЭСБМ Menu). */
 function Menu({ label, title, children, cls = '' }: { label: ReactNode; title: string; children: (close: () => void) => ReactNode; cls?: string }) {
@@ -45,8 +46,11 @@ function Menu({ label, title, children, cls = '' }: { label: ReactNode; title: s
 function SettingsMenu({ close }: { close: () => void }) {
   const speed = useDirector((s) => s.speed);
   const playing = useDirector((s) => s.playing);
+  const sets = useDirector((s) => s.view?.sets) ?? ['base'];
   return (
     <div className="tb-settings">
+      <div className="tb-set-title">Части в колоде</div>
+      <SetTags sets={sets} />
       <div className="tb-set-title">Скорость показа ходов</div>
       <div className="seg">
         {([1, 2, 4] as Speed[]).map((x) => (
@@ -111,7 +115,7 @@ export function TopBar(props: {
   return (
     <header className={`topbar panel-wood ${props.phone ? 'narrow' : ''}`}>
       {props.code && !props.phone && <TableCode code={props.code} />}
-      <div className="tb-round">
+      <div className="tb-round" data-tip={`Части: ${(view.sets ?? ['base']).map((s) => SETS[s]).join(', ')}`}>
         <span>Ход {view.turn}</span>
         <span>{ph}</span>
       </div>
