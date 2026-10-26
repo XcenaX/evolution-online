@@ -2,7 +2,7 @@
    The table, styled after ЭСБМ (table/table.css, decisions.css, chat.css, components.css): oak table with a rim,
    wooden plates with brass, parchment for reading, red / yellow buttons, Russo One + Fira Sans Condensed.
    ===================================================================================================== */
-.table { position: fixed; inset: 0; display: grid; grid-template-rows: 54px minmax(0, 1fr) var(--dock-h, 200px); overflow: hidden; }
+.table { position: fixed; inset: 0; display: grid; grid-template-rows: 54px minmax(0, 1fr) var(--dock-h, 200px); overflow: hidden; overflow: clip; }
 .table-loading { display: grid; place-items: center; height: 100%; font-family: var(--font-display); color: var(--brass-hi); }
 .spacer { flex: 1; }
 
@@ -237,7 +237,7 @@
 @keyframes target-maybe { 50% { box-shadow: 0 0 30px rgba(255, 176, 46, 1), 0 5px 12px rgba(0, 0, 0, 0.7); } }
 .a-pick {
   position: absolute; z-index: 4; left: 50%; top: -11px; translate: -50% 0; padding: 1px 9px; border-radius: 999px; pointer-events: none; white-space: nowrap;
-  background: #b86e00; color: #fff; font-family: var(--font-display); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  background: #b86e00; color: #fff; font-family: var(--font-display); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 .animal.t-first .a-art, .animal.selected .a-art { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 22px rgba(255, 210, 58, 0.9), 0 5px 12px rgba(0, 0, 0, 0.7); }
 .animal.selected { transform: translateY(-5px); z-index: 5; }
@@ -378,21 +378,28 @@
 .dp-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .dp-buttons .btn { min-height: 44px; font-size: 16px; }
 .dp-hint { text-align: center; font-size: 14px; color: var(--text-dim); }
+.dp.decision-panel.slim { width: min(900px, 100%); padding: 8px 12px; gap: 0; }
+.dp-slim { gap: 12px; }
+.dp-slim .dp-icon { width: 44px; height: 44px; }
+.dp-slim .dp-icon svg { width: 28px; height: 28px; }
+.dp-line { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; }
+.dp-slim .dp-action { margin: 0; font-size: 21px; white-space: nowrap; }
+.dp-slim .dp-prompt { font-size: 16px; }
+.dp-slim .dp-note { margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-slim .dp-cancel { align-self: center; }
+.dp-slim-clock { flex: 0 0 150px; display: flex; }
+.dp-slim-clock .clock { flex: 1; }
 
 /* the feeding actions of the selected animal, right over its card */
 .action-pop {
   position: fixed; z-index: 70; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 330px; padding: 9px; border-radius: 14px;
   border-color: var(--yellow); box-shadow: 0 0 0 1px #000, 0 10px 26px rgba(0, 0, 0, 0.75), 0 0 20px rgba(255, 190, 60, 0.35);
 }
-.action-pop::after { content: ''; position: absolute; left: 50%; width: 14px; height: 14px; background: #3a2411; border: 2px solid var(--yellow); transform: translateX(-50%) rotate(45deg); }
-.action-pop.above::after { bottom: -9px; border-top: 0; border-left: 0; }
-.action-pop.below::after { top: -9px; border-bottom: 0; border-right: 0; }
 .action-pop.on-card {
   flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: center; gap: 5px; max-width: none; padding: 7px;
   border: 2px solid var(--yellow); border-radius: 7px; background: rgba(26, 14, 6, 0.82); backdrop-filter: blur(1.5px);
   box-shadow: 0 0 0 1px #000, 0 8px 22px rgba(0, 0, 0, 0.6);
 }
-.action-pop.on-card::after { display: none; }
 .action-pop.on-card .btn.act { justify-content: center; padding: 6px 8px; white-space: normal; line-height: 1.1; }
 .btn.act { font-size: 14px; padding: 7px 14px; }
 .btn.act.hunt { background: linear-gradient(180deg, #a3221a, #6a0f0a 55%, #3e0705); }
@@ -477,11 +484,11 @@
   background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 32%, transparent), transparent 45%), url('/tavern/parchment.webp') 0 0 / 256px 256px, #f0e2bd;
   border: 4px solid #fbf1d8; box-shadow: 0 0 0 1px #4e3620, 0 6px 18px rgba(0, 0, 0, 0.6);
 }
-.big-trait-cap { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-dim); }
+.big-trait-cap { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-dim); }
 .big-trait-icon { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: #fff9; box-shadow: inset 0 0 0 3px var(--tc); }
 .big-trait-name { font-family: var(--font-display); font-size: 20px; line-height: 1.1; }
 .big-trait-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-height: 4px; }
-.tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #0001; }
+.tag { font-size: 12px; padding: 1px 6px; border-radius: 6px; background: #0001; }
 .tag.food { background: #ffb15c77; }
 .tag.pair { background: #b25bd144; }
 .tag.hostile { background: #d9473a44; }
@@ -611,14 +618,16 @@
 .go-table td b { font-family: var(--font-display); font-weight: 400; font-size: 19px; }
 .go-table small { color: var(--text-dim); }
 .go-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
-.go-break { margin-top: 12px; padding: 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); }
+.go-break { margin-top: 12px; padding: 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); max-height: 42vh; overflow-y: auto; scrollbar-width: thin; }
 .go-break-title { font-size: 14px; color: var(--text-dim); margin-bottom: 6px; }
 .go-none { color: var(--text-dim); }
-.go-animals { display: flex; flex-wrap: wrap; gap: 8px; }
-.go-animal { position: relative; width: 74px; display: grid; gap: 3px; }
-.go-art { width: 74px; height: 53px; border-radius: 6px; border: 2px solid var(--brass); display: block; }
-.go-traits { display: flex; flex-wrap: wrap; gap: 2px; }
-.go-pts { position: absolute; right: -4px; top: -6px; min-width: 22px; padding: 0 5px; border-radius: 999px; background: var(--yellow); color: #2a1803; text-align: center; font-size: 13px; }
+.go-animals { display: flex; flex-wrap: wrap; gap: 14px 10px; padding-top: 6px; --aw: 124px; --art-r: 0.6; }
+.go-animal { position: relative; }
+.go-animal .animal { pointer-events: none; }
+.go-pts {
+  position: absolute; z-index: 3; left: 50%; top: -11px; translate: -50% 0; min-width: 34px; padding: 1px 7px; border-radius: 999px; text-align: center;
+  font-family: var(--font-display); font-weight: 400; font-size: 15px; background: var(--yellow); color: #2a1803; box-shadow: 0 0 0 2px #1a0d04;
+}
 .go-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
 
 /* ================================================================ toasts, online clock, tooltip */
@@ -706,22 +715,22 @@
 /* opponents: small plates in a row, each with a mini strip of its animals */
 .chips { display: flex; flex-wrap: wrap; gap: 8px 6px; justify-content: center; }
 .t-seat.seat-chip { position: relative; width: calc((100% - 12px) / 3); min-width: 108px; max-width: 200px; padding: 5px 6px 6px; gap: 3px; border-radius: 10px; cursor: pointer; }
-.sc-name { font-size: 12px; font-weight: 700; color: #fff3dc; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-name { font-size: 13px; font-weight: 700; color: #fff3dc; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-row { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
 .sc-score { font-family: var(--font-display); font-weight: 400; font-size: 15px; color: var(--yellow); }
 .sc-hand { font-size: 12px; font-weight: 700; color: #e9d6b4; }
-.sc-status { height: 18px; border-radius: 6px; display: grid; place-items: center; font-family: var(--font-display); font-size: 10px; text-transform: uppercase; background: rgba(30, 50, 80, 0.75); color: #bfe2ff; }
+.sc-status { height: 20px; border-radius: 6px; display: grid; place-items: center; font-family: var(--font-display); font-size: 12px; text-transform: uppercase; background: rgba(30, 50, 80, 0.75); color: #bfe2ff; }
 .sc-status.st-active { background: linear-gradient(90deg, #8a5a00, #c98a0b, #8a5a00); color: #fff6c8; }
 .sc-status.st-defend { background: #c4140a; color: #fff; }
 .sc-status.st-pass { background: rgba(0, 0, 0, 0.4); color: #9b8b78; }
 .sc-status.st-winner { background: var(--yellow); color: #2a1200; }
 .t-seat.seat-chip.st-active, .t-seat.seat-chip.st-defend { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow), 0 0 16px rgba(255, 160, 30, 0.6); }
 .mini-animals { display: flex; flex-wrap: wrap; gap: 4px 3px; justify-content: center; min-height: 30px; }
-.mini-empty { font-size: 11px; color: var(--text-dim); align-self: center; }
-.animal.mini { width: 31px; padding: 0; border: 0; background: none; display: grid; gap: 1px; justify-items: center; cursor: pointer; color: inherit; font: inherit; }
-.animal.mini .a-art { width: 31px; aspect-ratio: 100 / 70; border-width: 2px; border-radius: 5px; display: block; position: relative; }
-.mini-food { position: absolute; right: 0; bottom: 0; height: auto; padding: 0 2px; border: 0; border-radius: 3px 0 0 0; font-size: 8px; font-weight: 700; line-height: 1.2; color: #fff; background: rgba(10, 5, 2, 0.8); }
-.mini-traits { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: 31px; padding: 1px; border-radius: 3px; background: rgba(240, 226, 189, 0.92); }
+.mini-empty { font-size: 12px; color: var(--text-dim); align-self: center; }
+.animal.mini { width: 36px; padding: 0; border: 0; background: none; display: grid; gap: 1px; justify-items: center; cursor: pointer; color: inherit; font: inherit; }
+.animal.mini .a-art { width: 36px; aspect-ratio: 100 / 70; border-width: 2px; border-radius: 5px; display: block; position: relative; }
+.mini-food { position: absolute; right: 0; bottom: 0; height: auto; padding: 0 2px; border: 0; border-radius: 3px 0 0 0; font-size: 11px; font-weight: 700; line-height: 1.2; color: #fff; background: rgba(10, 5, 2, 0.8); }
+.mini-traits { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; max-width: 36px; padding: 1px; border-radius: 3px; background: rgba(240, 226, 189, 0.92); }
 .mini-traits:empty { display: none; }
 .animal.mini.t-valid .a-art { outline-width: 2px; outline-offset: 1px; }
 .animal.mini.t-aimed .a-art { outline: 2px solid #ff3a2a; box-shadow: 0 0 10px #ff3a2a; }

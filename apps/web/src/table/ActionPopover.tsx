@@ -71,18 +71,17 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
 }
 
 /**
- * The actions over the selected animal. On a card wide enough they lie right on its picture (nothing else on the
- * table gets covered: the centre, the queue and the neighbours stay readable); a narrow card gets them above it.
+ * The actions over the selected animal, lying right on its picture: nothing else on the table gets covered (the
+ * centre, the queue, the food bank). A narrow card gets a strip a little wider than itself, centred on it.
  */
 export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
-  const [pos, setPos] = useState<{ l: number; t: number; w: number; h: number; top: number; bottom: number } | null>(null);
+  const [pos, setPos] = useState<{ l: number; t: number; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     let raf = 0;
     const tick = () => {
-      const card = rectOf(at.animal(id));
       const pic = rectOf(`${at.animal(id)} .a-pic`);
-      if (card && pic) {
-        const next = { l: pic.left, t: pic.top, w: pic.width, h: pic.height, top: card.top, bottom: card.bottom };
+      if (pic) {
+        const next = { l: pic.left, t: pic.top, w: pic.width, h: pic.height };
         setPos((p) => (p && (Object.keys(next) as (keyof typeof next)[]).every((k) => Math.abs(p[k] - next[k]) < 0.5) ? p : next));
       }
       raf = requestAnimationFrame(tick);
@@ -91,28 +90,15 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
     return () => cancelAnimationFrame(raf);
   }, [id]);
   if (!pos) return null;
-  if (pos.w >= 140) {
-    // a tall picture keeps its number badge in sight
-    const off = pos.h >= 100 ? 28 : 0;
-    return (
-      <motion.div
-        className="action-pop on-card"
-        style={{ left: pos.l, top: pos.t + off, width: pos.w, minHeight: pos.h - off }}
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <ActionButtons id={id} actions={actions} />
-      </motion.div>
-    );
-  }
-  const above = pos.top > 150;
-  const x = Math.max(110, Math.min(innerWidth - 110, pos.l + pos.w / 2));
+  // a tall picture keeps its number badge in sight
+  const off = pos.h >= 100 ? 28 : 0;
+  const w = Math.max(pos.w, 170);
+  const left = Math.max(6, Math.min(innerWidth - w - 6, pos.l + pos.w / 2 - w / 2));
   return (
     <motion.div
-      className={`action-pop panel-wood ${above ? 'above' : 'below'}`}
-      style={{ left: x, top: above ? pos.top - 8 : pos.bottom + 8, x: '-50%', y: above ? '-100%' : 0 }}
-      initial={{ opacity: 0, scale: 0.85 }}
+      className="action-pop on-card"
+      style={{ left, top: pos.t + off, width: w, minHeight: pos.h - off }}
+      initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       onClick={(e) => e.stopPropagation()}
     >

@@ -98,7 +98,7 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
         {body && (
           <motion.div
             key={key}
-            className="dp decision-panel"
+            className={`dp decision-panel ${key === 'defence' ? '' : 'slim'}`}
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.97 }}
@@ -114,23 +114,30 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
   );
 }
 
+/**
+ * A target prompt: one low strip that stays within the centre row, so the animals to pick — mine below, the
+ * opponents' above — are never covered by it.
+ */
 function Slim(p: { icon: ReactNode; kicker: string; title: string; prompt: string; note?: string; clock: ReactNode }) {
   return (
-    <>
-      <div className="dp-head">
-        <span className="dp-icon">{p.icon}</span>
-        <div className="dp-text">
-          <div className="dp-turn-label">{p.kicker}</div>
+    <div className="dp-head dp-slim" aria-label={p.kicker}>
+      <span className="dp-icon">{p.icon}</span>
+      <div className="dp-text">
+        <div className="dp-line">
           <h2 className="dp-action">{p.title}</h2>
-          <div className="dp-prompt">{p.prompt}</div>
-          {p.note && <div className="dp-note">{p.note}</div>}
+          <span className="dp-prompt">{p.prompt}</span>
         </div>
-        <button className="btn secondary small dp-cancel" onClick={cancel}>
-          Отмена
-        </button>
+        {p.note && (
+          <div className="dp-note" title={p.note}>
+            {p.note}
+          </div>
+        )}
       </div>
-      {p.clock && <div className="dp-countdown">{p.clock}</div>}
-    </>
+      {p.clock && <div className="dp-slim-clock">{p.clock}</div>}
+      <button className="btn secondary small dp-cancel" onClick={cancel}>
+        Отмена
+      </button>
+    </div>
   );
 }
 
