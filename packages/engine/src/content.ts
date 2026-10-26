@@ -55,7 +55,7 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   mimicry: { id: 'mimicry', name: 'Мимикрия', en: 'Mimicry', set: 'base', food: 0, text: 'Раз за ход переводит атаку на другое своё животное.' },
   scavenger: { id: 'scavenger', name: 'Падальщик', en: 'Scavenger', set: 'base', food: 0, text: 'Когда кого-то съели — получает синюю. Несовместим с Хищником.' },
   symbiosis: { id: 'symbiosis', name: 'Симбиоз', en: 'Symbiosis', set: 'base', food: 0, pair: true, text: 'Пока жив симбионт, второе не атакуется, но ест только после симбионта.' },
-  piracy: { id: 'piracy', name: 'Пиратство', en: 'Piracy', set: 'base', food: 0, text: 'Раз за ход крадёт фишку у ненакормленного животного.' },
+  piracy: { id: 'piracy', name: 'Пиратство', en: 'Piracy', set: 'base', food: 0, text: 'Вместо взятия еды крадёт фишку у ненакормленного животного.' },
   tailLoss: { id: 'tailLoss', name: 'Отбрасывание хвоста', en: 'Tail loss', set: 'base', food: 0, text: 'При атаке сбрасывает свойство и выживает. Хищник получает 1 синюю.' },
   communication: { id: 'communication', name: 'Взаимодействие', en: 'Communication', set: 'base', food: 0, pair: true, text: 'Одно берёт красную из базы — второе тоже берёт красную.' },
   grazing: { id: 'grazing', name: 'Топотун', en: 'Grazing', set: 'base', food: 0, text: 'Каждый раунд питания может уничтожить красную фишку базы.' },

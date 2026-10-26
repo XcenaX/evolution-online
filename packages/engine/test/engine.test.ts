@@ -180,6 +180,24 @@ describe('other traits', () => {
     expect(s.log.some((e) => e.e === 'stolen')).toBe(true);
   });
 
+  it('piracy takes the turn: not together with taking food, nor after it', () => {
+    let s = feeding(table(2), 5);
+    const pir = animal(s, 'A', ['piracy', 'big']);
+    const v = animal(s, 'B', ['big']);
+    s.animals[v].food = 1;
+    s = run(s, { t: 'takeFood', by: 'A', animal: pir });
+    // the food was the move: the sub-turn passed to B without a chance to rob
+    expect(s.current).toBe(1);
+    // back in A's sub-turn after its move: no robbing on top of it
+    s.current = 0;
+    s.feeding.mainDone = true;
+    expect(legalActions(s, 'A').some((x) => x.t === 'piracy')).toBe(false);
+    // and robbing is the move itself
+    s.feeding.mainDone = false;
+    s = run(s, { t: 'piracy', by: 'A', pirate: pir, target: v });
+    expect(s.current).toBe(1);
+  });
+
   it('tracks blue tokens and where a token came from', () => {
     let s = feeding(table(2), 5);
     const a = animal(s, 'A', ['big']);

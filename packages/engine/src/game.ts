@@ -202,6 +202,10 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
   const all = Object.values(s.animals);
   const f = s.feeding;
   if (!f.mainDone) {
+    // piracy is a move of its own, instead of taking food or hunting (Vlad's ruling; the printed rules allow it alongside)
+    for (const a of mine)
+      if (has(a, 'piracy') && !a.piracyUsed && canReceiveFood(s, a))
+        for (const t of all) if (t.id !== a.id && t.food > 0 && !isFed(t)) out.push({ t: 'piracy', by: pid, pirate: a.id, target: t.id });
     if (f.food > 0) for (const a of mine) if (canReceiveFood(s, a)) out.push({ t: 'takeFood', by: pid, animal: a.id });
     for (const a of mine)
       if (canHunt(a)) for (const t of all) if (canAttack(s, a, t)) out.push({ t: 'attack', by: pid, predator: a.id, target: t.id });
@@ -212,8 +216,6 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
     }
   }
   for (const a of mine) {
-    if (has(a, 'piracy') && !a.piracyUsed && canReceiveFood(s, a))
-      for (const t of all) if (t.id !== a.id && t.food > 0 && !isFed(t)) out.push({ t: 'piracy', by: pid, pirate: a.id, target: t.id });
     if (has(a, 'grazing') && !a.grazingUsed && f.food > 0) out.push({ t: 'graze', by: pid, animal: a.id });
     if (has(a, 'homeothermy') && !a.homeoUsed && f.food > 0 && canReceiveFood(s, a)) out.push({ t: 'homeothermy', by: pid, animal: a.id });
     if (has(a, 'hibernation') && !a.hibernating && !a.hibernatedLastTurn && !s.lastTurn && !isFed(a))
@@ -300,7 +302,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       if (color === 'blue') victim.blue--;
       emit(s, { e: 'stolen', pirate: pirate.id, from: victim.id, color });
       gainFood(s, pirate, 'blue', false, 'piracy', victim.id);
-      s.feeding.acted = true;
+      markMain(s);
       break;
     }
     case 'homeothermy': {
