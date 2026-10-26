@@ -83,7 +83,7 @@
 /* ================================================================ the table region */
 .table-region { position: relative; min-height: 0; overflow: hidden; }
 .pair-links { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
-.board { position: absolute; inset: 14px; z-index: 1; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--brass-lo) transparent; }
+.board { position: absolute; inset: 14px; z-index: 1; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--brass-lo) transparent; scrollbar-gutter: stable; }
 .board-in {
   min-height: 100%; display: grid; gap: 8px 14px; padding: 10px 14px 12px; align-content: space-between;
   grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;

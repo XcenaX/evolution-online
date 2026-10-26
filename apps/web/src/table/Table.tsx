@@ -215,27 +215,34 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // all the top seats share one card size, each seat as wide as its animals (a seat with many animals gets more of
   // the row); the plates sit left of the animals while the cards stay readable (≥ 100 px), else they go on top
   const topN = sides.top.reduce((n, pid) => n + animalsOf(pid), 0);
-  const rowW = boardW - 28 - 14 * Math.max(0, sides.top.length - 1);
+  // (a few px of slack: rounding never pushes the last animal of a seat onto a second row)
+  const rowW = boardW - 28 - 6 - 14 * Math.max(0, sides.top.length - 1);
   const topInline = !phone && (rowW - sides.top.length * (plateW + 10)) / topN - 8 >= 100;
   const topRows = Math.max(0, ...sides.top.map(rowsOf));
-  // a plate on top wants ~360 px for one line; seats with few animals get that much, the rest share what is left
-  const plateLine = Math.min(360, Math.floor(rowW / Math.max(1, sides.top.length)));
-  const stackedW = () => {
+  // a plate on top wants ~360 px for one line; seats with few animals get that much, the rest share what is left;
+  // when the cards would get narrower than 100 px, those plates give up width first
+  const stacked = (() => {
+    let plate = Math.min(360, Math.floor(rowW / Math.max(1, sides.top.length)));
     let fixed = new Set<string>();
     let aw = rowW / sides.top.reduce((n, pid) => n + Math.max(1.4, animalsOf(pid)), 0) - 8;
     for (let k = 0; k < 4; k++) {
       const free = sides.top.filter((pid) => !fixed.has(pid));
       const n = free.reduce((m, pid) => m + animalsOf(pid), 0);
       if (!n) break;
-      aw = (rowW - fixed.size * plateLine + 8 * free.length) / n - 8;
-      const next = new Set(sides.top.filter((pid) => animalsOf(pid) * (aw + 8) - 8 < plateLine));
+      aw = (rowW - fixed.size * plate + 8 * free.length) / n - 8;
+      const next = new Set(sides.top.filter((pid) => animalsOf(pid) * (aw + 8) - 8 < plate));
       if (next.size === fixed.size) break;
       fixed = next;
     }
-    return aw;
-  };
+    if (aw < 100 && fixed.size) {
+      const freeW = sides.top.filter((pid) => !fixed.has(pid)).reduce((m, pid) => m + animalsOf(pid) * 108 - 8, 0);
+      plate = Math.max(150, Math.floor((rowW - freeW) / fixed.size));
+      aw = 100;
+    }
+    return { aw, plate };
+  })();
   const topFit = fitCard(
-    topInline ? (rowW - sides.top.length * (plateW + 10)) / topN - 8 : stackedW(),
+    topInline ? (rowW - sides.top.length * (plateW + 10)) / topN - 8 : stacked.aw,
     topBudget - (topInline ? 0 : short ? 42 : 48) - 26 - 12 - topRows * stripTop,
     100,
     capTop,
@@ -245,7 +252,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const topZoneW = (pid: string) => {
     const n = animalsOf(pid);
     const cards = n * topFit.aw + (n - 1) * 8;
-    return topInline ? plateW + 10 + cards : Math.max(plateLine, cards);
+    return topInline ? plateW + 10 + cards : Math.max(stacked.plate, cards);
   };
   const topCard = (_pid: string) => (phone ? { aw: 100, r: 0.7 } : topFit);
   const nMine = Math.max(1, mine?.animals.length ?? 1);
