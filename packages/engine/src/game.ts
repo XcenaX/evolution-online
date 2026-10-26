@@ -15,7 +15,7 @@ import {
   player,
   seatOf,
 } from './rules';
-import type { Animal, Attack, Cid, DefenseOption, GameEvent, GameState, Intent, Pid, ScoreLine } from './types';
+import type { Animal, Attack, Cid, DefenseOption, GameEvent, GameState, Intent, Pid, ScoreLine, Task } from './types';
 
 export class IllegalIntent extends Error {}
 
@@ -263,8 +263,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       break;
     }
     case 'takeFood': {
-      s.feeding.food--;
-      gainFood(s, s.animals[intent.animal], 'red', true);
+      schedule(s, { k: 'bank', animal: intent.animal });
       markMain(s);
       break;
     }
@@ -273,7 +272,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       const pred = s.animals[intent.predator];
       pred.carnivoreUsed = true;
       emit(s, { e: 'attack', predator: pred.id, target: intent.target });
-      resolveAttack(s, { predator: pred.id, target: intent.target, used: [] });
+      schedule(s, { k: 'attack', atk: { predator: pred.id, target: intent.target, used: [] } });
       break;
     }
     case 'useFat': {
@@ -301,15 +300,14 @@ export function apply(state: GameState, intent: Intent): GameState {
       victim.food--;
       if (color === 'blue') victim.blue--;
       emit(s, { e: 'stolen', pirate: pirate.id, from: victim.id, color });
-      gainFood(s, pirate, 'blue', false, 'piracy', victim.id);
+      schedule(s, { k: 'gain', animal: pirate.id, color: 'blue', fromBank: false, via: 'piracy', from: victim.id });
       markMain(s);
       break;
     }
     case 'homeothermy': {
       const a = s.animals[intent.animal];
       a.homeoUsed = true;
-      s.feeding.food--;
-      gainFood(s, a, 'red', true, 'homeothermy');
+      schedule(s, { k: 'bank', animal: a.id, via: 'homeothermy' });
       s.feeding.acted = true;
       break;
     }
@@ -332,6 +330,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       break;
     }
   }
+  drain(s);
   if (s.phase === 'feeding' && !s.pending) autoAdvance(s);
   return s;
 }
@@ -449,37 +448,96 @@ function autoAdvance(s: GameState) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Effect stack
+
+/** Queue tasks to run next, in the given order (before anything queued earlier). */
+function schedule(s: GameState, ...tasks: Task[]) {
+  const st = (s.stack ??= []);
+  for (let i = tasks.length - 1; i >= 0; i--) st.push(tasks[i]);
+}
+
+/** Run queued effects until they are done or a decision is needed. */
+function drain(s: GameState) {
+  while (s.stack?.length && !s.pending) exec(s, s.stack.pop()!);
+}
+
+function exec(s: GameState, t: Task) {
+  switch (t.k) {
+    case 'gain':
+      return giveToken(s, t);
+    case 'link':
+      return fireLink(s, t);
+    case 'bank': {
+      const a = s.animals[t.animal];
+      if (!a) return;
+      // everybody else may react to an animal taking food from the bank (Ambush), clockwise from its owner
+      const n = s.players.length;
+      const start = seatOf(s, a.owner);
+      const seats = Array.from({ length: n - 1 }, (_, k) => s.players[(start + 1 + k) % n].id);
+      return schedule(s, { k: 'ambushAsk', animal: a.id, seats }, { k: 'bankGive', animal: a.id, via: t.via, from: t.from });
+    }
+    case 'ambushAsk':
+      return askAmbush(s, t);
+    case 'bankGive': {
+      const a = s.animals[t.animal];
+      if (!a || s.feeding.food <= 0 || !canReceiveFood(s, a)) return;
+      s.feeding.food--;
+      return giveToken(s, { k: 'gain', animal: a.id, color: 'red', fromBank: true, via: t.via, from: t.from });
+    }
+    case 'attack':
+      return resolveAttack(s, t.atk);
+    case 'scavenger': {
+      // one scavenger in the whole game gets a blue token, starting from the predator's owner clockwise
+      const n = s.players.length;
+      for (let k = 0; k < n; k++) {
+        const p = s.players[(t.start + k) % n];
+        const sc = p.animals.map((id) => s.animals[id]).find((a) => has(a, 'scavenger') && canReceiveFood(s, a));
+        if (sc) return schedule(s, { k: 'gain', animal: sc.id, color: 'blue', fromBank: false, via: 'scavenger', from: t.victim });
+      }
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Food
 
-export function gainFood(s: GameState, a: Animal, color: 'red' | 'blue', fromBank: boolean, via?: TraitId, from?: Cid): boolean {
-  if (!canReceiveFood(s, a)) return false;
+function giveToken(s: GameState, t: Extract<Task, { k: 'gain' }>) {
+  const a = s.animals[t.animal];
+  if (!a || !canReceiveFood(s, a)) return;
   let fat = false;
   if (!isFed(a)) {
     a.food++;
-    if (color === 'blue') a.blue++;
+    if (t.color === 'blue') a.blue++;
   } else {
-    a.traits.find((t) => t.trait === 'fatTissue' && !t.fat)!.fat = true;
+    a.traits.find((x) => x.trait === 'fatTissue' && !x.fat)!.fat = true;
     fat = true;
   }
-  emit(s, { e: 'food', animal: a.id, color, fat, via, from });
-  for (const l of linksOf(s, a.id)) {
-    if (l.used || !s.animals[a.id]) continue;
-    const o = s.animals[other(l, a.id)];
-    if (l.trait === 'communication' && color === 'red' && fromBank) {
-      if (s.feeding.food > 0 && canReceiveFood(s, o)) {
-        l.used = true;
-        s.feeding.food--;
-        gainFood(s, o, 'red', true, 'communication', a.id);
-      }
-    } else if (l.trait === 'cooperation') {
-      if (canReceiveFood(s, o)) {
-        l.used = true;
-        gainFood(s, o, 'blue', false, 'cooperation', a.id);
-      }
+  emit(s, { e: 'food', animal: a.id, color: t.color, fat, via: t.via, from: t.from });
+  // pair traits react one after another, each chain to its end (in the order the pairs were played)
+  schedule(s, ...linksOf(s, a.id).map((l): Task => ({ k: 'link', link: l.id, animal: a.id, color: t.color, fromBank: t.fromBank })));
+}
+
+function fireLink(s: GameState, t: Extract<Task, { k: 'link' }>) {
+  const l = s.links.find((x) => x.id === t.link);
+  if (!l || l.used || !s.animals[t.animal]) return;
+  const o = s.animals[other(l, t.animal)];
+  if (!o) return;
+  if (l.trait === 'communication' && t.color === 'red' && t.fromBank) {
+    if (s.feeding.food > 0 && canReceiveFood(s, o)) {
+      l.used = true;
+      schedule(s, { k: 'bank', animal: o.id, via: 'communication', from: t.animal });
+    }
+  } else if (l.trait === 'cooperation') {
+    if (canReceiveFood(s, o)) {
+      l.used = true;
+      schedule(s, { k: 'gain', animal: o.id, color: 'blue', fromBank: false, via: 'cooperation', from: t.animal });
     }
   }
-  return true;
 }
+
+/** Ambush windows: nobody can ambush yet. */
+function askAmbush(_s: GameState, _t: Extract<Task, { k: 'ambushAsk' }>) {}
 
 // ---------------------------------------------------------------------------------------------
 // Attacks
@@ -550,7 +608,7 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
         removeLink(s, link.id);
       }
       emit(s, { e: 'tailLost', animal: target.id, trait, card: d.card });
-      gainFood(s, s.animals[atk.predator], 'blue', false, undefined, target.id);
+      schedule(s, { k: 'gain', animal: atk.predator, color: 'blue', fromBank: false, from: target.id });
       return;
     }
     case 'accept':
@@ -564,19 +622,8 @@ function eat(s: GameState, atk: Attack) {
   if (has(victim, 'poisonous')) pred.poisoned = true;
   killAnimal(s, victim);
   emit(s, { e: 'eaten', predator: pred.id, victim: victim.id });
-  gainFood(s, pred, 'blue', false, undefined, victim.id);
-  gainFood(s, pred, 'blue', false, undefined, victim.id);
-  // one scavenger in the whole game gets a blue token, starting from the predator's owner clockwise
-  const n = s.players.length;
-  const start = seatOf(s, pred.owner);
-  for (let k = 0; k < n; k++) {
-    const p = s.players[(start + k) % n];
-    const sc = p.animals.map((id) => s.animals[id]).find((a) => has(a, 'scavenger') && canReceiveFood(s, a));
-    if (sc) {
-      gainFood(s, sc, 'blue', false, 'scavenger', victim.id);
-      return;
-    }
-  }
+  const meal: Task = { k: 'gain', animal: pred.id, color: 'blue', fromBank: false, from: victim.id };
+  schedule(s, meal, { ...meal }, { k: 'scavenger', victim: victim.id, start: seatOf(s, pred.owner) });
 }
 
 function removeLink(s: GameState, linkId: number) {

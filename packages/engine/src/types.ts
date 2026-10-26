@@ -85,6 +85,22 @@ export type DefenseOption =
   | { t: 'tailLoss'; cards: Cid[] }
   | { t: 'accept' };
 
+/** One step of effect resolution. Effects run from a stack so a reaction window can pause them mid-chain. */
+export type Task =
+  /** The animal gets a token (and its pair traits fire). */
+  | { k: 'gain'; animal: Cid; color: 'red' | 'blue'; fromBank: boolean; via?: TraitId; from?: Cid }
+  /** A pair trait of `animal` reacts to the token it just got. */
+  | { k: 'link'; link: number; animal: Cid; color: 'red' | 'blue'; fromBank: boolean }
+  /** The animal takes a red token from the food bank: reaction windows first, then the token. */
+  | { k: 'bank'; animal: Cid; via?: TraitId; from?: Cid }
+  /** Ask these players, in order, whether they ambush the animal. */
+  | { k: 'ambushAsk'; animal: Cid; seats: Pid[] }
+  /** The red token leaves the bank for the animal (if it is still alive and can take it). */
+  | { k: 'bankGive'; animal: Cid; via?: TraitId; from?: Cid }
+  | { k: 'attack'; atk: Attack }
+  /** The first scavenger from seat `start` clockwise gets a blue token. */
+  | { k: 'scavenger'; victim: Cid; start: number };
+
 export interface FeedingState {
   /** Food tokens in the food bank. */
   food: number;
@@ -127,6 +143,8 @@ export interface GameState {
   phase: Phase;
   feeding: FeedingState;
   pending: Decision | null;
+  /** Engine work still to do after the pending decision is answered (top = last). Empty between intents. */
+  stack?: Task[];
   log: GameEvent[];
   result: { scores: ScoreLine[]; winners: Pid[] } | null;
 }
