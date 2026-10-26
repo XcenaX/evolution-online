@@ -156,6 +156,8 @@ describe('game', () => {
   it('rejects intents that are illegal, foreign or garbage', async () => {
     const s = await boot();
     const { host, guest } = await startedTable(s);
+    // the bot may move first: wait until a human holds the move, so nothing else changes the game meanwhile
+    await until(() => [host, guest].some((c) => c.last?.legal.length), 'a human to move', 30_000);
     const mover = [host, guest].find((c) => c.last!.legal.length)?.pid;
     const waiting = mover === host.pid ? guest : host;
     const moving = mover === host.pid ? host : guest;
@@ -283,7 +285,8 @@ describe('persistence', () => {
     const again = await client(second, 'Алиса', host.token);
     const r = await again.join(code);
     expect(r.ok && r.you === pid).toBe(true);
-    const u = await until(() => again.last, 'update from the restored room');
+    // the first update on joining is the restored position (bots resume right after, with test timings at once)
+    const u = await until(() => again.updates[0], 'update from the restored room');
     expect(u.seq).toBe(seq);
     expect(u.frames).toEqual([]);
     expect(JSON.stringify(u)).toBe(expected);
