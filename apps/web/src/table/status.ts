@@ -1,5 +1,5 @@
 // The big status line of the top bar (ЭСБМ StatusBlock): what I must do now, or what is happening on the table.
-import { CARD_DEFS, TRAITS, type Cid, type GameEvent, type Intent, type PlayerView } from '@evo/engine';
+import { CARD_DEFS, TRAITS, pendingAttack, type Cid, type GameEvent, type Intent, type PlayerView } from '@evo/engine';
 import { describe } from '../text';
 import type { Selection } from './select';
 
@@ -30,12 +30,16 @@ export function statusLine(a: {
     return { text: w.includes(me) ? 'Игра окончена — твой вид победил!' : `Игра окончена. Победа: ${w.map(who).join(', ')}`, tone: 'end' };
   }
   if (!legal.length) {
-    if (view.pending) return { text: `${who(view.pending.who)} решает, как защитить ${an(view.pending.attack.target)}…`, tone: 'wait' };
+    if (view.pending)
+      return {
+        text: view.pending.kind === 'defense' ? `${who(view.pending.who)} решает, как защитить ${an(view.pending.attack.target)}…` : `${who(view.pending.who)} решает, напасть ли из засады…`,
+        tone: 'wait',
+      };
     const cur = view.players[view.current]?.id;
     return { text: `${view.phase === 'development' ? 'Развитие' : 'Питание'}: ходит ${cur ? who(cur) : '…'}`, tone: 'wait' };
   }
   if (legal.some((i) => i.t === 'defend')) {
-    const atk = view.pending!.attack;
+    const atk = pendingAttack(view)!;
     return { text: `${an(atk.predator)} нападает на твоё животное ${an(atk.target)}! Выбери защиту`, tone: 'must' };
   }
   if (view.phase === 'development') {

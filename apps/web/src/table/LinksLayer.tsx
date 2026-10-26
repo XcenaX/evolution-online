@@ -1,7 +1,7 @@
 // The arrow of an attack waiting for a defence (over everything). Pair traits need no connectors any more: a pair
 // card lies on the gap between two neighbours (AnimalCard / AnimalRow).
 import { useEffect, useState } from 'react';
-import type { PlayerView } from '@evo/engine';
+import { pendingAttack, type PlayerView } from '@evo/engine';
 import { ArrowPath } from '../director/FxLayer';
 import { at, rectOf } from '../director/dom';
 
@@ -15,11 +15,11 @@ export function AttackArrow({ view }: { view: PlayerView }) {
     let raf = 0;
     let lastKey = '';
     const tick = () => {
-      const p = view.pending;
+      const p = pendingAttack(view);
       let atk: typeof attack = null;
       if (p) {
-        const ra = rectOf(at.animalArt(p.attack.predator));
-        const rb = rectOf(at.animalArt(p.attack.target));
+        const ra = rectOf(at.animalArt(p.predator));
+        const rb = rectOf(at.animalArt(p.target));
         if (ra && rb) atk = { a: { x: ra.left + ra.width / 2, y: ra.top + ra.height / 2 }, b: { x: rb.left + rb.width / 2, y: rb.top + rb.height / 2 } };
       }
       const key = JSON.stringify(atk);

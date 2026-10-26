@@ -1,8 +1,11 @@
 // Read-only rule queries over the game state.
 import { CARD_DEFS, TRAITS, type TraitId } from './content';
-import type { Animal, Cid, GameState, Link, PlayerState } from './types';
+import type { Animal, Attack, Cid, Decision, GameState, Link, PlayerState } from './types';
 
 export const has = (a: Animal, t: TraitId): boolean => a.traits.some((x) => x.trait === t);
+
+/** The attack the pending decision is about (a defence), if any. */
+export const pendingAttack = (s: { pending: Decision | null }): Attack | null => (s.pending?.kind === 'defense' ? s.pending.attack : null);
 
 export function need(a: Animal): number {
   // Trematodes lie between two animals, not on them: their +1 is kept on each animal of the pair

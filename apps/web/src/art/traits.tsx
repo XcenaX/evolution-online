@@ -26,12 +26,24 @@ export const TRAIT_COLOR: Record<TraitId, string> = {
   shy: '#8fb3a8',
   rStrategy: '#d1739a',
   homeothermy: '#e0662e',
+  // «Время летать»: placeholder colours until the table gets its own art
+  viviparous: '#d98aa6',
+  ambush: '#a8402f',
+  intellect: '#6c63c9',
+  metamorphose: '#3f9e8f',
+  flight: '#5aa7d9',
+  shell: '#a07c52',
+  specA: '#c98f2a',
+  specB: '#9a8f2a',
+  trematode: '#9c3f78',
+  anglerfish: '#2f5d8f',
+  inkCloud: '#3b3f6b',
 };
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 const F = { fill: 'currentColor' } as const;
 
-const ICONS: Record<TraitId, ReactNode> = {
+const ICONS = {
   carnivorous: <path {...F} d="M2.5 6.5Q12 2.5 21.5 6.5L19 9l-1.6 5.5L15.3 9.3 12 16.5 8.7 9.3 6.6 14.5 5 9z" />,
   fatTissue: (
     <>
@@ -159,7 +171,12 @@ const ICONS: Record<TraitId, ReactNode> = {
       <path {...S} d="M12 9v6.5M17.5 6h3M17.5 9.5h2" strokeWidth={1.6} />
     </>
   ),
-};
+} as Record<TraitId, ReactNode>;
+
+// «Время летать»: one placeholder glyph for all of them until they get icons of their own
+const PLACEHOLDER = <circle {...S} cx="12" cy="12" r="7.5" />;
+for (const t of ['viviparous', 'ambush', 'intellect', 'metamorphose', 'flight', 'shell', 'specA', 'specB', 'trematode', 'anglerfish', 'inkCloud'] as const)
+  ICONS[t] = PLACEHOLDER;
 
 export function TraitIcon({ trait, size = 18, color }: { trait: TraitId; size?: number; color?: string }) {
   return (

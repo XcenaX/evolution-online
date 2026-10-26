@@ -2,7 +2,7 @@
 // mini strip of their animals (tap → a sheet with everything), bottom sheets and the full-screen animal zoom.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { need, type Animal, type Cid, type Intent, type PlayerView } from '@evo/engine';
+import { need, pendingAttack, type Animal, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { LIZARD } from '../art/print';
 import { TraitIcon } from '../art/traits';
 import { director, useDirector, type PhaseShown, type Speed } from '../director/director';
@@ -150,7 +150,7 @@ function MiniAnimal({ a, view, target, onTap }: { a: Animal; view: PlayerView; t
   const mark = useDirector((s) => s.marks[`a${a.id}`]);
   const hidden = useDirector((s) => !!s.hidden[`a${a.id}`]);
   const links = view.links.filter((l) => l.a === a.id || l.b === a.id);
-  const aimed = !!view.pending && view.pending.attack.target === a.id;
+  const aimed = pendingAttack(view)?.target === a.id;
   return (
     <button
       className={`animal mini ${target ? `t-${target}` : ''} ${aimed ? 't-aimed' : ''} ${mark ? `m-${mark.cls}` : ''}`}
