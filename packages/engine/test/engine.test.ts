@@ -378,14 +378,24 @@ describe('neighbours and placement', () => {
     const m = animal(s, 'A');
     const r = animal(s, 'A');
     animal(s, 'B');
-    const [c1, c2, c3] = hand(s, 'A', ['cooperation+carnivorous', 'communication+fatTissue', 'cooperation+carnivorous']);
+    const [c1, c2] = hand(s, 'A', ['cooperation+carnivorous', 'cooperation+carnivorous']);
     s.players.forEach((p) => (p.passed = false));
     s = run(s, { t: 'playTrait', by: 'A', cid: c1, side: 0, target: m, target2: l });
     s.current = 0;
-    s = run(s, { t: 'playTrait', by: 'A', cid: c2, side: 0, target: m, target2: r });
+    s = run(s, { t: 'playTrait', by: 'A', cid: c2, side: 0, target: r, target2: m });
+    expect(s.links.map((x) => x.trait)).toEqual(['cooperation', 'cooperation']);
+  });
+
+  it('only one pair trait between the same two animals', () => {
+    let s = table(2);
+    const l = animal(s, 'A');
+    const r = animal(s, 'A');
+    animal(s, 'B');
+    const [c1, c2] = hand(s, 'A', ['cooperation+carnivorous', 'communication+fatTissue']);
+    s.players.forEach((p) => (p.passed = false));
+    s = run(s, { t: 'playTrait', by: 'A', cid: c1, side: 0, target: l, target2: r });
     s.current = 0;
-    s = run(s, { t: 'playTrait', by: 'A', cid: c3, side: 0, target: r, target2: m });
-    expect(s.links.map((x) => x.trait).sort()).toEqual(['communication', 'cooperation', 'cooperation']);
+    expect(pairTargets(s, c2).filter((p) => !p.endsWith('undefined'))).toEqual([]);
   });
 
   it('after an animal dies its neighbours become neighbours', () => {
