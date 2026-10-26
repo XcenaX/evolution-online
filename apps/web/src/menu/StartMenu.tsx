@@ -1,41 +1,45 @@
 // Start menu: a game against bots (1–7, thinking or random) or the online lobby.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import type { BotKind } from '@evo/bots';
 import { LizardBack, TraitPic } from '../art/print';
-import type { TraitId } from '@evo/engine';
+import type { CardSet, TraitId } from '@evo/engine';
+import { SetPicker, normalSets } from './SetPicker';
 import './menu.css';
 
 export interface BotSetup {
   count: number;
   kind: BotKind;
-  /** Add the 18 gift-set cards. */
-  gift?: boolean;
+  /** Card sets of the deck (the base one always among them). */
+  sets: CardSet[];
 }
 
 const KEY = 'evo.bots';
 export function savedSetup(): BotSetup {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '');
-    if (v && v.count >= 1 && v.count <= 7 && (v.kind === 'heuristic' || v.kind === 'random')) return v;
+    if (v && v.count >= 1 && v.count <= 7 && (v.kind === 'heuristic' || v.kind === 'random'))
+      // (older saves had a «gift» flag instead of the list of sets)
+      return { count: v.count, kind: v.kind, sets: normalSets(v.sets ?? (v.gift ? ['base', 'gift'] : ['base'])) };
   } catch {
     /* nothing saved */
   }
-  return { count: 3, kind: 'heuristic' };
+  return { count: 3, kind: 'heuristic', sets: ['base'] };
 }
 
 const PARADE: TraitId[] = ['carnivorous', 'swimming', 'running', 'mimicry', 'fatTissue', 'symbiosis', 'camouflage', 'sharpVision', 'poisonous'];
 
 export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onOnline(): void }) {
   const [setup, setSetup] = useState<BotSetup>(savedSetup);
-  const start = () => {
+  // the choice is remembered at once, not only when a game starts
+  useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(setup));
     } catch {
       /* private mode */
     }
-    onBots(setup);
-  };
+  }, [setup]);
+  const start = () => onBots(setup);
   return (
     <div className="menu">
       <div className="menu-parade" aria-hidden>
@@ -79,15 +83,8 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
           </div>
         </div>
         <div className="menu-field">
-          <span>Карты</span>
-          <div className="seg">
-            <button className={!setup.gift ? 'on' : ''} onClick={() => setSetup({ ...setup, gift: false })}>
-              база
-            </button>
-            <button className={setup.gift ? 'on' : ''} onClick={() => setSetup({ ...setup, gift: true })} title="Пугливое, r-Стратегия, Теплокровность">
-              + подарочные
-            </button>
-          </div>
+          <span>Части</span>
+          <SetPicker sets={setup.sets} onChange={(sets) => setSetup({ ...setup, sets })} />
         </div>
         <button className="btn gold big" onClick={start}>
           Начать партию
@@ -101,7 +98,7 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
           Онлайн
         </button>
       </div>
-      <p className="menu-foot">Базовый набор (84 карты) и 18 подарочных карт. Арт временный.</p>
+      <p className="menu-foot">Базовый набор, подарочные карты и «Время летать». Арт — из правил.</p>
     </div>
   );
 }

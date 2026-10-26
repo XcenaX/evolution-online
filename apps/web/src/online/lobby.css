@@ -57,3 +57,15 @@
 .olb button.olb-x { margin-left: auto; padding: 0 10px; font-size: 1.2rem; line-height: 1.6; background: #ffffff22; color: inherit; box-shadow: none; }
 .olb-notices { list-style: none; margin: 0; padding: 0; font-size: .85rem; opacity: .8; display: flex; flex-direction: column; gap: 2px; }
 .olb-check { display: flex; gap: 8px; align-items: center; margin: 4px 0 10px; font-size: .92rem; cursor: pointer; }
+
+/* «Части»: the set chips keep their own look inside the lobby's plain buttons */
+.olb-sets { display: grid; gap: 6px; }
+.olb-label { font-size: .85rem; opacity: .8; }
+.olb button.set-chip {
+  padding: 6px 10px 6px 8px; border-radius: 10px; border: 1.5px solid #6f5428; box-shadow: none;
+  color: #e9dcc4; background: rgba(0, 0, 0, 0.28);
+}
+.olb button.set-chip.on { color: #fff6dc; background: linear-gradient(180deg, rgba(255, 210, 58, 0.22), rgba(255, 170, 30, 0.1)); border-color: var(--accent, #f0b429); }
+.olb button.set-chip:disabled { opacity: 1; }
+.olb button.set-chip.soon:disabled { opacity: .45; }
+.olb .sets.ro button.set-chip:not(.on) { opacity: .55; }
