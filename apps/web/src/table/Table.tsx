@@ -426,7 +426,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       </div>
       {!legal.some((i) => i.t === "defend") && <AttackArrow view={view} />}
       <FxLayer />
-      {!phone && <AnimalLoupe view={view} me={me} except={sel.kind === 'animal' ? sel.id : undefined} />}
+      {/* the animal that is acting (its actions lie on it, or it is choosing a target) opens no loupe over the table */}
+      {!phone && (
+        <AnimalLoupe
+          view={view}
+          me={me}
+          except={sel.kind === 'animal' ? sel.id : sel.kind === 'attack' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'trait' ? sel.first : undefined}
+        />
+      )}
       <AnimatePresence>{phone && oppSheet && <OppSheet key="os" view={view} pid={oppSheet} me={me} actor={actor} item={itemOf(oppSheet)} onClose={() => setOppSheet(null)} />}</AnimatePresence>
       <AnimatePresence>
         {phone && zoomAnimal !== null && view.animals[zoomAnimal] && (
