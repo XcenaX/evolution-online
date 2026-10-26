@@ -26,6 +26,7 @@ export function animal(s: GameState, owner: string, traits: TraitId[] = []): Cid
     owner,
     traits: traits.map((trait) => ({ cid: take(s), trait })),
     food: 0,
+    blue: 0,
     hibernating: false,
     hibernatedLastTurn: false,
     carnivoreUsed: false,

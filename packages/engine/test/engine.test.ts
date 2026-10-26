@@ -179,6 +179,18 @@ describe('other traits', () => {
     expect(s.log.some((e) => e.e === 'stolen')).toBe(true);
   });
 
+  it('tracks blue tokens and where a token came from', () => {
+    let s = feeding(table(2), 5);
+    const a = animal(s, 'A', ['big']);
+    const b = animal(s, 'A', ['big']);
+    animal(s, 'B');
+    link(s, 'cooperation', a, b);
+    s = run(s, { t: 'takeFood', by: 'A', animal: a });
+    expect(s.animals[b]).toMatchObject({ food: 1, blue: 1 });
+    expect(s.animals[a]).toMatchObject({ food: 1, blue: 0 });
+    expect(s.log.find((e) => e.e === 'food' && e.animal === b)).toMatchObject({ via: 'cooperation', from: a });
+  });
+
   it('grazing destroys bank food', () => {
     let s = feeding(table(2), 3);
     const g = animal(s, 'A', ['grazing']);

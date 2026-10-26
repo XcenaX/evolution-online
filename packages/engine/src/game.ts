@@ -269,6 +269,7 @@ export function apply(state: GameState, intent: Intent): GameState {
       let left = intent.count;
       for (const t of a.traits) if (left > 0 && t.trait === 'fatTissue' && t.fat) (t.fat = false), left--;
       a.food += intent.count;
+      a.blue += intent.count;
       emit(s, { e: 'fatUsed', animal: a.id, count: intent.count });
       markMain(s);
       break;
@@ -282,9 +283,13 @@ export function apply(state: GameState, intent: Intent): GameState {
     case 'piracy': {
       const pirate = s.animals[intent.pirate];
       pirate.piracyUsed = true;
-      s.animals[intent.target].food--;
-      emit(s, { e: 'stolen', pirate: pirate.id, from: intent.target });
-      gainFood(s, pirate, 'blue', false, 'piracy');
+      const victim = s.animals[intent.target];
+      // the pirate takes a red token if there is one
+      const color = victim.food > victim.blue ? 'red' : 'blue';
+      victim.food--;
+      if (color === 'blue') victim.blue--;
+      emit(s, { e: 'stolen', pirate: pirate.id, from: victim.id, color });
+      gainFood(s, pirate, 'blue', false, 'piracy', victim.id);
       s.feeding.acted = true;
       break;
     }
@@ -317,6 +322,7 @@ function newAnimal(id: Cid, owner: Pid): Animal {
     owner,
     traits: [],
     food: 0,
+    blue: 0,
     hibernating: false,
     hibernatedLastTurn: false,
     carnivoreUsed: false,
@@ -404,15 +410,17 @@ function autoAdvance(s: GameState) {
 // ---------------------------------------------------------------------------------------------
 // Food
 
-export function gainFood(s: GameState, a: Animal, color: 'red' | 'blue', fromBank: boolean, via?: TraitId): boolean {
+export function gainFood(s: GameState, a: Animal, color: 'red' | 'blue', fromBank: boolean, via?: TraitId, from?: Cid): boolean {
   if (!canReceiveFood(s, a)) return false;
   let fat = false;
-  if (!isFed(a)) a.food++;
-  else {
+  if (!isFed(a)) {
+    a.food++;
+    if (color === 'blue') a.blue++;
+  } else {
     a.traits.find((t) => t.trait === 'fatTissue' && !t.fat)!.fat = true;
     fat = true;
   }
-  emit(s, { e: 'food', animal: a.id, color, fat, via });
+  emit(s, { e: 'food', animal: a.id, color, fat, via, from });
   for (const l of linksOf(s, a.id)) {
     if (l.used || !s.animals[a.id]) continue;
     const o = s.animals[other(l, a.id)];
@@ -420,12 +428,12 @@ export function gainFood(s: GameState, a: Animal, color: 'red' | 'blue', fromBan
       if (s.feeding.food > 0 && canReceiveFood(s, o)) {
         l.used = true;
         s.feeding.food--;
-        gainFood(s, o, 'red', true, 'communication');
+        gainFood(s, o, 'red', true, 'communication', a.id);
       }
     } else if (l.trait === 'cooperation') {
       if (canReceiveFood(s, o)) {
         l.used = true;
-        gainFood(s, o, 'blue', false, 'cooperation');
+        gainFood(s, o, 'blue', false, 'cooperation', a.id);
       }
     }
   }
@@ -498,8 +506,8 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
         trait = link.trait;
         removeLink(s, link.id);
       }
-      emit(s, { e: 'tailLost', animal: target.id, trait });
-      gainFood(s, s.animals[atk.predator], 'blue', false);
+      emit(s, { e: 'tailLost', animal: target.id, trait, card: d.card });
+      gainFood(s, s.animals[atk.predator], 'blue', false, undefined, target.id);
       return;
     }
     case 'accept':
@@ -513,8 +521,8 @@ function eat(s: GameState, atk: Attack) {
   if (has(victim, 'poisonous')) pred.poisoned = true;
   killAnimal(s, victim);
   emit(s, { e: 'eaten', predator: pred.id, victim: victim.id });
-  gainFood(s, pred, 'blue', false);
-  gainFood(s, pred, 'blue', false);
+  gainFood(s, pred, 'blue', false, undefined, victim.id);
+  gainFood(s, pred, 'blue', false, undefined, victim.id);
   // one scavenger in the whole game gets a blue token, starting from the predator's owner clockwise
   const n = s.players.length;
   const start = seatOf(s, pred.owner);
@@ -522,7 +530,7 @@ function eat(s: GameState, atk: Attack) {
     const p = s.players[(start + k) % n];
     const sc = p.animals.map((id) => s.animals[id]).find((a) => has(a, 'scavenger') && canReceiveFood(s, a));
     if (sc) {
-      gainFood(s, sc, 'blue', false, 'scavenger');
+      gainFood(s, sc, 'blue', false, 'scavenger', victim.id);
       return;
     }
   }
@@ -565,6 +573,7 @@ function extinction(s: GameState): void {
 
   for (const a of Object.values(s.animals)) {
     a.food = 0;
+    a.blue = 0;
     a.hibernatedLastTurn = a.hibernating;
     a.hibernating = false;
     a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = false;

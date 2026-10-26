@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { localSource } from './source/local';
 import type { GameSource } from './source/types';
-import { OnlineLobby } from './online/OnlineLobby';
+import { OnlineLobby, roomFromUrl } from './online/OnlineLobby';
 import { StartMenu, type BotSetup } from './menu/StartMenu';
 import { Table } from './table/Table';
 import { director } from './director/director';
@@ -19,7 +19,8 @@ function botGame(s: BotSetup): GameSource {
 type Screen = { kind: 'menu' } | { kind: 'online' } | { kind: 'table'; source: GameSource; setup?: BotSetup };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
+  // an invite link (`?room=CODE`) opens the online lobby straight away
+  const [screen, setScreen] = useState<Screen>(() => (roomFromUrl() ? { kind: 'online' } : { kind: 'menu' }));
   // dev only: browser checks can seat the table on a hand-made source (`__evoPlay(source)`)
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { __evoPlay: (source: GameSource) => setScreen({ kind: 'table', source }) });

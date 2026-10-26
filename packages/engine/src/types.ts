@@ -17,6 +17,8 @@ export interface Animal {
   traits: TraitOnAnimal[];
   /** Red + blue tokens. Yellow tokens live on fat tissue cards. */
   food: number;
+  /** How many of `food` are blue (only matters for display). */
+  blue: number;
   // per-turn flags (cleared at the end of the turn)
   hibernating: boolean;
   hibernatedLastTurn: boolean;
@@ -141,15 +143,16 @@ export type GameEvent =
   | { e: 'traitPlayed'; by: Pid; trait: TraitId; animal: Cid; animal2?: Cid; cid: Cid }
   | { e: 'passed'; by: Pid }
   | { e: 'foodRolled'; dice: number[]; food: number }
-  | { e: 'food'; animal: Cid; color: 'red' | 'blue'; fat: boolean; via?: TraitId }
+  /** `from`: the animal the token came from (link partner, eaten victim, robbed animal); none = the food bank. */
+  | { e: 'food'; animal: Cid; color: 'red' | 'blue'; fat: boolean; via?: TraitId; from?: Cid }
   | { e: 'fatUsed'; animal: Cid; count: number }
   | { e: 'grazed'; animal: Cid }
   | { e: 'hibernated'; animal: Cid }
-  | { e: 'stolen'; pirate: Cid; from: Cid }
+  | { e: 'stolen'; pirate: Cid; from: Cid; color: 'red' | 'blue' }
   | { e: 'attack'; predator: Cid; target: Cid }
   | { e: 'redirected'; from: Cid; to: Cid }
   | { e: 'ran'; animal: Cid; roll: number; escaped: boolean }
-  | { e: 'tailLost'; animal: Cid; trait: TraitId }
+  | { e: 'tailLost'; animal: Cid; trait: TraitId; card: Cid }
   | { e: 'eaten'; predator: Cid; victim: Cid }
   | { e: 'died'; animal: Cid; owner: Pid; reason: 'hunger' | 'poison' }
   | { e: 'dealt'; to: Pid; count: number }
