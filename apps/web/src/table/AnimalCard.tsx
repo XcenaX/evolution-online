@@ -129,7 +129,7 @@ export function AnimalCard(props: {
   ].join(' ');
 
   const slots = Math.max(n, food);
-  const tok = size === 'lg' ? 20 : size === 'md' ? 17 : 15;
+  const tok = size === 'lg' ? 22 : size === 'md' ? 18 : 15;
 
   return (
     <div
