@@ -240,8 +240,9 @@ export class Room {
       seat.auto = false;
       seat.timeouts = 0;
     }
-    this.hooks.room(this);
+    // schedule first: the room state sent next carries the clock that starts now
     if (this.started) this.schedule();
+    this.hooks.room(this);
   }
 
   detach(connId: string) {
@@ -251,8 +252,8 @@ export class Room {
     if (this.conns.size === 0) this.emptySince = Date.now();
     const seat = this.seat(pid);
     if (seat && !this.isConnected(seat.pid)) seat.goneAt = Date.now();
-    this.hooks.room(this);
     if (this.started) this.schedule();
+    this.hooks.room(this);
   }
 
   private requireHost(by: Pid | null) {
@@ -318,8 +319,8 @@ export class Room {
     seat.goneAt = null;
     this.say(`${seat.name} ушёл — на его место встал бот`);
     this.touch();
-    this.hooks.room(this);
     this.schedule();
+    this.hooks.room(this);
   }
 
   private electHost() {
@@ -477,8 +478,8 @@ export class Room {
     if (!seat || seat.bot || (!seat.auto && !seat.runAuto && seat.timeouts === 0)) return;
     seat.auto = seat.runAuto = false;
     seat.timeouts = 0;
-    this.hooks.room(this);
     this.schedule();
+    this.hooks.room(this);
   }
 
   // --- what clients see -------------------------------------------------------------------------------------
