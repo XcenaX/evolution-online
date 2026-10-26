@@ -40,7 +40,8 @@ export function opponentsOf(v: PlayerView): string[] {
 }
 
 export function seatSides(opps: string[], bp: Bp): { left: string[]; top: string[]; right: string[] } {
-  if (bp === 'phone' || (bp === 'tablet' && opps.length < 4)) return { left: [], top: opps, right: [] };
+  // up to 4 players everybody sits along the top; the sides fill from 5 players on
+  if (bp === 'phone' || opps.length < 4) return { left: [], top: opps, right: [] };
   const t = SEAT_TEMPLATES[Math.min(8, Math.max(2, opps.length + 1))];
   const left = opps.slice(0, t.L).reverse(); // bottom to top
   const top = opps.slice(t.L, t.L + t.T);

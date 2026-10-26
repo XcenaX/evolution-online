@@ -1,67 +1,109 @@
-// An opponent around the table: name plate, hand and discard counters, their animals (compact, face down).
+// An opponent's zone: the ЭСБМ-style plate (colour avatar, name, ★ score, hand, discard, status, place in the
+// queue) and their animals with readable trait strips. A click on the plate opens the expanded card.
+import { useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import type { Animal, Cid, PlayerView } from '@evo/engine';
-import { CardBack } from '../art/animals';
 import { useDirector } from '../director/director';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { colorOf } from './layout';
-import { plural } from '../text';
+import { Avatar, seatStatus, type QueueItem } from './players';
 import { SCORE_TIP, liveScore } from './score';
+import { SeatExpanded } from './SeatExpanded';
+import { plural } from '../text';
+
+/** Three little card backs + the number of cards (ЭСБМ HandFan). */
+export function HandFan({ n, pid, small }: { n: number; pid?: string; small?: boolean }) {
+  return (
+    <span className={`hand-fan ${small ? 'sm' : ''}`} data-seat-hand={pid} data-tip={`В руке ${n} ${plural(n, 'карта', 'карты', 'карт')}`}>
+      <span className="hand-fan-cards">
+        {[0, 1, 2].map((i) => (
+          <span key={i} style={{ left: i * (small ? 3 : 5), rotate: `${(i - 1) * 5}deg` }} />
+        ))}
+      </span>
+      <b>{n}</b>
+    </span>
+  );
+}
+
+export function DiscardCount({ n, pid }: { n: number; pid?: string }) {
+  return (
+    <span className="seat-discard" data-discard={pid} data-tip={`Сброс: ${n} — при равных очках побеждает больший`}>
+      <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden>
+        <rect x="5" y="4" width="13" height="17" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3 2" />
+        <path d="M9 10l5 5M14 10l-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+      <b>{n}</b>
+    </span>
+  );
+}
 
 export function Seat(props: {
   view: PlayerView;
   pid: string;
-  active: boolean;
+  me: string;
+  actor: string | null;
+  item?: QueueItem;
   targetOf: (a: Animal) => TargetState;
   onAnimal: (a: Animal) => void;
-  side?: boolean;
-  /** Few opponents: show their animals full size. */
-  roomy?: boolean;
+  /** Width of each animal card in px. */
+  aw: number;
+  /** Plate above the animals (side seats, phones) instead of to the left. */
+  stacked?: boolean;
+  pickLabel?: string;
 }) {
   const { view, pid } = props;
   const p = view.players.find((x) => x.id === pid)!;
   const labels = useDirector((s) => s.labels);
-  const first = view.players[view.first]?.id === pid;
+  const [open, setOpen] = useState(false);
+  const plateRef = useRef<HTMLDivElement>(null);
+  const st = seatStatus(view, pid, props.actor);
   const color = colorOf(view, pid);
+  const size = props.aw >= 100 ? 'md' : 'sm';
   return (
-    <div className={`seat ${props.active ? 'active' : ''} ${props.side ? 'side' : ''}`} data-seat={pid} style={{ ['--pc' as string]: color }}>
-      <div className="seat-head">
-        <span className="seat-dot" />
-        <b className="seat-name" title={p.name}>
-          {p.name}
-        </b>
-        {first && view.phase !== 'gameOver' && (
-          <span className="seat-first" data-tip="Первый игрок в этом ходу">
-            1
+    <div className={`seat-zone ${props.stacked ? 'stacked' : ''} st-${st.key}`} data-seat={pid} style={{ ['--pc' as string]: color, ['--aw' as string]: `${props.aw}px` }}>
+      <div
+        ref={plateRef}
+        className={`t-seat panel-wood st-${st.key} ${open ? 'expanded' : ''}`}
+        role="button"
+        aria-expanded={open}
+        aria-label={`${p.name}: подробнее`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {props.item && <span className={`queue-badge seat-qbadge ${props.item.state}`} data-tip={`${props.item.rank}-й в очереди хода`}>{props.item.rank}</span>}
+        <div className="seat-top">
+          <Avatar v={view} pid={pid} size={props.stacked ? 34 : 40} />
+          <div className="seat-id">
+            <span className="seat-name" title={p.name}>
+              {p.name}
+            </span>
+            <span className="seat-score" data-tip={SCORE_TIP}>
+              ★ {liveScore(view, pid)}
+            </span>
+          </div>
+        </div>
+        <div className="seat-stats">
+          <HandFan n={p.handCount} pid={pid} />
+          <DiscardCount n={p.discardCount} pid={pid} />
+          <span className="seat-count" data-tip="Животных на столе">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+              <path d="M4 15c2-4 6-6 10-5l4-3 2 2-2 3c1 3 0 6-3 7H7c-2 0-3-2-3-4z" fill="currentColor" />
+            </svg>
+            <b>{p.animals.length}</b>
           </span>
-        )}
-        {p.passed && view.phase === 'development' && <span className="seat-pass">пас</span>}
-        <span className="seat-gap" />
-        <span className="seat-score" data-tip={SCORE_TIP}>
-          ★ {liveScore(view, pid)}
-        </span>
-        <span className="seat-hand" data-seat-hand={pid} data-tip={`В руке ${p.handCount} ${plural(p.handCount, 'карта', 'карты', 'карт')}`}>
-          <span className="mini-backs">
-            {Array.from({ length: Math.min(3, p.handCount) }, (_, i) => (
-              <span key={i} className="mini-back" style={{ ['--i' as string]: i }}>
-                <CardBack className="card-back-svg" />
-              </span>
-            ))}
-          </span>
-          <b>{p.handCount}</b>
-        </span>
-        <span className="seat-discard" data-discard={pid} data-tip={`Сброс: ${p.discardCount}`}>
-          <span className="discard-ico">⌫</span>
-          {p.discardCount}
-        </span>
+        </div>
+        <div className={`seat-status st-${st.key}`} data-tip={st.tip}>
+          {st.label}
+        </div>
       </div>
       <div className="seat-animals" data-animals={pid}>
         {p.animals.map((id: Cid) => {
           const a = view.animals[id];
           if (!a) return null;
-          return <AnimalCard key={id} a={a} view={view} label={labels[id] ?? ''} compact={!props.roomy} target={props.targetOf(a)} onClick={() => props.onAnimal(a)} />;
+          return <AnimalCard key={id} a={a} view={view} label={labels[id] ?? ''} size={size} target={props.targetOf(a)} pickLabel={props.pickLabel} onClick={() => props.onAnimal(a)} />;
         })}
-        {p.animals.length === 0 && <span className="seat-empty">нет животных</span>}
+        {p.animals.length === 0 && <span className="seat-empty">Пока пусто</span>}
       </div>
+      <AnimatePresence>{open && <SeatExpanded view={view} pid={pid} me={props.me} actor={props.actor} item={props.item} anchor={plateRef} onClose={() => setOpen(false)} />}</AnimatePresence>
     </div>
   );
 }

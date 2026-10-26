@@ -36,7 +36,7 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
   const x = Math.max(110, Math.min(innerWidth - 110, pos.x));
   return (
     <motion.div
-      className={`action-pop ${above ? 'above' : 'below'}`}
+      className={`action-pop panel-wood ${above ? 'above' : 'below'}`}
       style={{ left: x, top: above ? pos.top - 8 : pos.bottom + 8, x: '-50%', y: above ? '-100%' : 0 }}
       initial={{ opacity: 0, scale: 0.85 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -44,38 +44,38 @@ export function ActionPopover({ id, actions }: { id: Cid; actions: Intent[] }) {
     >
       {actions.length === 0 && <span className="action-none">Этому животному сейчас нечего делать</span>}
       {take && (
-        <button className="btn act food" onClick={() => act(take)}>
-          <Token color="red" size={16} /> Еда
+        <button className="btn small act food" onClick={() => act(take)}>
+          <Token color="red" size={18} /> Взять еду
         </button>
       )}
       {attack && (
-        <button className="btn act hunt" onClick={() => select({ kind: 'attack', predator: id })}>
-          <TraitIcon trait="carnivorous" size={16} color="currentColor" /> Атака…
+        <button className="btn small act hunt" onClick={() => select({ kind: 'attack', predator: id })}>
+          <TraitIcon trait="carnivorous" size={16} color="currentColor" /> Атаковать…
         </button>
       )}
       {fats.map((i) => (
-        <button key={i.count} className="btn act fat" onClick={() => act(i)}>
+        <button key={i.count} className="btn small act fat" onClick={() => act(i)}>
           <Token color="yellow" size={16} /> Жир ×{i.count}
         </button>
       ))}
       {piracy && (
-        <button className="btn act" onClick={() => select({ kind: 'piracy', pirate: id })}>
+        <button className="btn small act" onClick={() => select({ kind: 'piracy', pirate: id })}>
           <TraitIcon trait="piracy" size={16} color="currentColor" /> Пиратство…
         </button>
       )}
       {graze && (
-        <button className="btn act" onClick={() => act(graze)}>
-          <TraitIcon trait="grazing" size={16} color="currentColor" /> Топотун
+        <button className="btn small act" onClick={() => act(graze)}>
+          <TraitIcon trait="grazing" size={16} color="currentColor" /> Топотун: уничтожить фишку
         </button>
       )}
       {warm && (
-        <button className="btn act food" onClick={() => act(warm)}>
-          <TraitIcon trait="homeothermy" size={16} color="currentColor" /> Ещё еда
+        <button className="btn small act food" onClick={() => act(warm)}>
+          <TraitIcon trait="homeothermy" size={16} color="currentColor" /> Ещё еда (Теплокровность)
         </button>
       )}
       {hib && (
-        <button className="btn act" onClick={() => act(hib)}>
-          <TraitIcon trait="hibernation" size={16} color="currentColor" /> Спячка
+        <button className="btn small act" onClick={() => act(hib)}>
+          <TraitIcon trait="hibernation" size={16} color="currentColor" /> Впасть в спячку
         </button>
       )}
     </motion.div>

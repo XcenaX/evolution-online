@@ -1,174 +1,144 @@
-// Docked panel above the hand: what is possible / required right now, and the buttons for it.
+// «ТВОЙ ВЫБОР» (ЭСБМ DecisionPanel): the defence choice and the target prompts, plus the main action button of the
+// centre (Пас / Завершить ход). What to do in general is said by the status line of the top bar.
 import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CARD_DEFS, TRAITS, type Cid, type GameEvent, type Intent, type PlayerView } from '@evo/engine';
+import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { TraitIcon } from '../art/traits';
 import { director, useDirector } from '../director/director';
-import { describe } from '../text';
 import { AnimalCard } from './AnimalCard';
 import { ClockBar, type MoveClock } from './Clock';
+import { Avatar } from './players';
 import { cancel, type Selection } from './select';
 
-interface Props {
-  view: PlayerView;
-  legal: Intent[];
-  sel: Selection;
-  me: string;
-  idle: boolean;
-  /** Online: whose move clock is running. */
-  clock?: MoveClock | null;
-  onShowResult(): void;
-}
+const act = (i: Intent) => {
+  cancel();
+  director.send(i);
+};
 
-export function DecisionPanel(p: Props) {
-  const current = useDirector((s) => s.current);
-  const labels = useDirector((s) => s.labels);
-  const { view, legal, sel, idle } = p;
-  const name = (pid: string) => (pid === p.me ? 'Вы' : view.players.find((x) => x.id === pid)?.name ?? pid);
-  const label = (cid: Cid) => labels[cid] ?? 'животное';
-  const act = (i: Intent) => {
-    cancel();
-    director.send(i);
-  };
-
-  let tone: 'me' | 'must' | 'wait' | 'watch' | 'end' = 'wait';
-  let hint: ReactNode = '';
-  let buttons: ReactNode = null;
-  let key = 'wait';
-  // the clock runs after the animations, so it is shown only when the table has caught up
-  const clockEl = idle && p.clock && view.phase !== 'gameOver' ? <ClockBar clock={p.clock} mine={p.clock.pid === p.me} /> : null;
-
-  if (!idle) {
-    tone = 'watch';
-    key = 'watch';
-    hint = current ? <WatchLine e={current} view={view} /> : 'Смотрим…';
-  } else if (view.phase === 'gameOver') {
-    tone = 'end';
-    key = 'end';
-    hint = 'Игра окончена.';
-    buttons = (
-      <button className="btn gold" onClick={p.onShowResult}>
+/** The big button in the centre of the table. */
+export function MainAction(p: { view: PlayerView; legal: Intent[]; sel: Selection; idle: boolean; onShowResult(): void }) {
+  const { view, legal, sel } = p;
+  if (!p.idle) return null;
+  if (view.phase === 'gameOver')
+    return (
+      <button className="btn gold big" onClick={p.onShowResult}>
         Итоги
       </button>
     );
-  } else if (!legal.length) {
-    key = 'wait';
-    if (view.pending) hint = `${name(view.pending.who)} решает, как защищаться…`;
-    else hint = `${view.phase === 'development' ? 'Развитие' : 'Питание'}: ходит ${name(view.players[view.current].id)}…`;
-  } else if (legal.some((i) => i.t === 'defend')) {
-    return <DefensePanel view={view} legal={legal} label={label} act={act} clock={clockEl} />;
-  } else if (view.phase === 'development') {
-    tone = 'me';
-    const pass = legal.find((i) => i.t === 'pass');
-    if (sel.kind === 'trait') {
-      const t = CARD_DEFS[view.cards[sel.cid]].traits[sel.side]!;
-      const d = TRAITS[t];
-      key = `trait-${sel.cid}-${sel.side}-${sel.first ?? ''}`;
-      const what = d.pair
-        ? sel.first === undefined
-          ? t === 'symbiosis'
-            ? 'выберите симбионта — того, кто защищает'
-            : 'выберите первое животное пары'
-          : `теперь второе животное (первое — ${label(sel.first)})`
-        : d.hostile
-          ? 'выберите чужое животное'
-          : 'выберите своё животное';
-      hint = (
-        <>
-          <TraitIcon trait={t} size={20} /> «{d.name}»: {what}
-        </>
-      );
-      buttons = (
-        <button className="btn ghost" onClick={cancel}>
-          Отмена
-        </button>
-      );
-    } else if (sel.kind === 'card') {
-      key = 'card';
-      hint = 'Нажмите на половину карты или «Животным»';
-      buttons = (
-        <button className="btn ghost" onClick={cancel}>
-          Отмена
-        </button>
-      );
-    } else {
-      key = 'dev';
-      hint = 'Ваш ход: сыграйте карту из руки — животным или свойством. Или пас.';
-      buttons = pass && (
-        <button className="btn" onClick={() => act(pass)}>
-          Пас
-        </button>
-      );
-    }
-  } else {
-    // feeding
-    tone = 'me';
-    const end = legal.find((i) => i.t === 'endTurn');
-    const must = !end;
-    const endBtn = end && (
-      <button className="btn gold big" onClick={() => act(end)}>
+  if (!legal.length || legal.some((i) => i.t === 'defend')) return null;
+  if (sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'animal')
+    return (
+      <button className="btn secondary big" onClick={cancel}>
+        Отмена
+      </button>
+    );
+  const pass = legal.find((i) => i.t === 'pass');
+  if (pass)
+    return (
+      <button className="btn secondary big main-act" onClick={() => act(pass)} data-tip="Больше не выкладывать карты в этом ходу">
+        Пас
+      </button>
+    );
+  const end = legal.find((i) => i.t === 'endTurn');
+  if (end)
+    return (
+      <button className="btn big main-act" onClick={() => act(end)}>
         Завершить ход
       </button>
     );
-    if (sel.kind === 'attack' || sel.kind === 'piracy') {
-      key = sel.kind;
-      hint = sel.kind === 'attack' ? `Кого атакует ${label(sel.predator)}? Цели подсвечены` : `У кого крадёт ${label(sel.pirate)}? Цели подсвечены`;
-      buttons = (
-        <button className="btn ghost" onClick={cancel}>
-          Отмена
-        </button>
-      );
-    } else if (sel.kind === 'animal') {
-      key = `animal-${sel.id}`;
-      hint = `${label(sel.id)}: выберите действие на карте`;
-      buttons = (
-        <>
-          <button className="btn ghost" onClick={cancel}>
-            Отмена
-          </button>
-          {endBtn}
-        </>
-      );
-    } else if (must) {
-      tone = 'must';
-      key = 'must';
-      hint = (
-        <>
-          <b>Нужно взять еду:</b> нажмите на своё животное → «Еда»
-        </>
-      );
-    } else {
-      key = 'feed';
-      hint = view.feeding.mainDone ? 'Основное действие сделано. Можно применить свойства или завершить ход.' : 'Нажмите на своё животное: еда, охота, свойства.';
-      buttons = endBtn;
-    }
-  }
-
   return (
-    <div className={`dp tone-${tone}`}>
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={key} className="dp-row" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}>
-          <div className="dp-hint">{hint}</div>
-          {clockEl}
-          {buttons && <div className="dp-buttons">{buttons}</div>}
-        </motion.div>
+    <button className="btn big main-act" disabled>
+      Возьми еду
+    </button>
+  );
+}
+
+/** The panel over the centre: defence, or which animal to pick for the chosen card / predator. */
+export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selection; me: string; idle: boolean; clock?: MoveClock | null }) {
+  const labels = useDirector((s) => s.labels);
+  const label = (cid: Cid) => labels[cid] ?? 'животное';
+  const { view, legal, sel, idle } = p;
+  const clockEl = idle && p.clock && view.phase !== 'gameOver' && p.clock.pid === p.me ? <ClockBar clock={p.clock} mine /> : null;
+  let body: ReactNode = null;
+  let key = 'none';
+  if (idle && legal.some((i) => i.t === 'defend')) {
+    key = 'defence';
+    body = <Defence view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.length && sel.kind === 'trait') {
+    const t = CARD_DEFS[view.cards[sel.cid]].traits[sel.side]!;
+    const d = TRAITS[t];
+    key = `trait-${sel.cid}-${sel.side}-${sel.first ?? ''}`;
+    const what = d.pair
+      ? sel.first === undefined
+        ? t === 'symbiosis'
+          ? 'Выбери симбионта — того, кто защищает'
+          : 'Выбери первое животное пары'
+        : `Теперь второе животное (первое — ${label(sel.first)})`
+      : d.hostile
+        ? 'Выбери чужое животное'
+        : t === 'rStrategy'
+          ? 'Выбери любое животное'
+          : 'Выбери своё животное';
+    body = (
+      <Slim icon={<TraitIcon trait={t} size={34} />} kicker="Твой ход · свойство" title={`«${d.name}»`} prompt={what} note={d.text} clock={clockEl} />
+    );
+  } else if (idle && legal.length && (sel.kind === 'attack' || sel.kind === 'piracy')) {
+    key = sel.kind;
+    const who = sel.kind === 'attack' ? sel.predator : sel.pirate;
+    body = (
+      <Slim
+        icon={<TraitIcon trait={sel.kind === 'attack' ? 'carnivorous' : 'piracy'} size={34} />}
+        kicker="Твой ход · питание"
+        title={sel.kind === 'attack' ? 'Охота!' : 'Пиратство'}
+        prompt={sel.kind === 'attack' ? `Кого атакует ${label(who)}? Цели — в рамке «под прицелом»` : `У кого крадёт ${label(who)}? Цели — в рамке «под прицелом»`}
+        clock={clockEl}
+      />
+    );
+  }
+  return (
+    <div className="dp-wrap">
+      <AnimatePresence mode="wait">
+        {body && (
+          <motion.div
+            key={key}
+            className="dp decision-panel"
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 14, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+            role="dialog"
+            aria-label="Решение"
+          >
+            {body}
+          </motion.div>
+        )}
       </AnimatePresence>
     </div>
   );
 }
 
-function WatchLine({ e, view }: { e: GameEvent; view: PlayerView }) {
-  const labels = useDirector((s) => s.labels);
-  const me = useDirector((s) => s.me);
-  const line = describe(e, {
-    who: (pid) => (pid === me ? 'Вы' : view.players.find((x) => x.id === pid)?.name ?? pid),
-    an: (cid) => labels[cid] ?? 'животное',
-  });
-  return <span className="dp-watch">{line?.text ?? '…'}</span>;
+function Slim(p: { icon: ReactNode; kicker: string; title: string; prompt: string; note?: string; clock: ReactNode }) {
+  return (
+    <>
+      <div className="dp-head">
+        <span className="dp-icon">{p.icon}</span>
+        <div className="dp-text">
+          <div className="dp-turn-label">{p.kicker}</div>
+          <h2 className="dp-action">{p.title}</h2>
+          <div className="dp-prompt">{p.prompt}</div>
+          {p.note && <div className="dp-note">{p.note}</div>}
+        </div>
+        <button className="btn secondary small dp-cancel" onClick={cancel}>
+          Отмена
+        </button>
+      </div>
+      {p.clock && <div className="dp-countdown">{p.clock}</div>}
+    </>
+  );
 }
 
-function DefensePanel(props: { view: PlayerView; legal: Intent[]; label: (c: Cid) => string; act: (i: Intent) => void; clock: ReactNode }) {
-  const { view, legal, label, act } = props;
+function Defence(props: { view: PlayerView; legal: Intent[]; me: string; label: (c: Cid) => string; clock: ReactNode }) {
+  const { view, legal, label } = props;
   const atk = view.pending!.attack;
   const pred = view.animals[atk.predator];
   const target = view.animals[atk.target];
@@ -177,59 +147,62 @@ function DefensePanel(props: { view: PlayerView; legal: Intent[]; label: (c: Cid
   const tails = defs.filter((i): i is Extract<Intent, { t: 'defend'; choice: 'tailLoss' }> => i.choice === 'tailLoss');
   const mimic = defs.some((i) => i.choice === 'mimicry');
   return (
-    <div className="dp tone-must defense">
-      <div className="dp-defense">
-        <div className="dp-duel">
-          {pred && <AnimalCard a={pred} view={view} label={label(pred.id)} compact />}
-          <span className="dp-duel-arrow">➜</span>
-          {target && <AnimalCard a={target} view={view} label={label(target.id)} compact />}
+    <>
+      <div className="dp-head">
+        <div className="dp-identity">
+          {pred && <Avatar v={view} pid={pred.owner} size={44} me={props.me} />}
+          <div className="dp-duel">
+            {pred && <AnimalCard a={pred} view={view} label={label(pred.id)} size="sm" still />}
+            <span className="dp-duel-arrow">➜</span>
+            {target && <AnimalCard a={target} view={view} label={label(target.id)} size="sm" mine still />}
+          </div>
         </div>
-        <div className="dp-defense-main">
-          <div className="dp-defense-head">
-            <b>{label(atk.predator)}</b> нападает на <b>{label(atk.target)}</b>! Как защищаемся?
-            {mimic && <span className="dp-note"> Мимикрия: можно нажать на подсвеченное животное.</span>}
+        <div className="dp-text">
+          <div className="dp-turn-label">Твой выбор</div>
+          <h2 className="dp-action">На тебя напали!</h2>
+          <div className="dp-prompt">
+            {label(atk.predator)} атакует {label(atk.target)}. Как защищаешься?
           </div>
-          {props.clock}
-          <div className="dp-buttons wrap">
-            {defs.map((i, k) => {
-              if (i.choice === 'running')
-                return (
-                  <button key={k} className="btn" onClick={() => act(i)}>
-                    <TraitIcon trait="running" size={18} color="currentColor" /> Бежать (4–6 — спасся)
-                  </button>
-                );
-              if (i.choice === 'mimicry')
-                return (
-                  <button key={k} className="btn" onClick={() => act(i)}>
-                    <TraitIcon trait="mimicry" size={18} color="currentColor" /> Мимикрия → {label(i.redirect)}
-                  </button>
-                );
-              if (i.choice === 'accept')
-                return (
-                  <button key={k} className="btn ghost" onClick={() => act(i)}>
-                    Смириться
-                  </button>
-                );
-              return null;
-            })}
-          </div>
-          {tails.length > 0 && (
-            <div className="dp-tails">
-              <span className="dp-tails-label">
-                <TraitIcon trait="tailLoss" size={16} /> Отбросить:
-              </span>
-              {tails.map((i) => {
-                const t = traitOf(i.card);
-                return (
-                  <button key={i.card} className="btn small tail" onClick={() => act(i)} data-tip={t ? TRAITS[t].text : undefined}>
-                    {t && <TraitIcon trait={t} size={14} color="currentColor" />} {t ? TRAITS[t].name : '?'}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
       </div>
-    </div>
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {defs.map((i, k) => {
+          if (i.choice === 'running')
+            return (
+              <button key={k} className="btn" onClick={() => act(i)}>
+                <TraitIcon trait="running" size={20} color="currentColor" /> Бежать (4–6 — спасся)
+              </button>
+            );
+          if (i.choice === 'mimicry')
+            return (
+              <button key={k} className="btn" onClick={() => act(i)}>
+                <TraitIcon trait="mimicry" size={20} color="currentColor" /> Мимикрия → {label(i.redirect)}
+              </button>
+            );
+          if (i.choice === 'tailLoss') {
+            const t = traitOf(i.card);
+            return (
+              <button key={k} className="btn" onClick={() => act(i)} data-tip={t ? TRAITS[t].text : undefined}>
+                <TraitIcon trait="tailLoss" size={20} color="currentColor" /> Отбросить «{t ? TRAITS[t].name : '?'}»
+              </button>
+            );
+          }
+          if (i.choice === 'accept')
+            return (
+              <button key={k} className="btn secondary" onClick={() => act(i)}>
+                Смириться
+              </button>
+            );
+          return null;
+        })}
+      </div>
+      {(mimic || tails.length > 0) && (
+        <div className="dp-hint">
+          {mimic ? 'Мимикрия: можно ткнуть в подсвеченное животное на столе. ' : ''}
+          {tails.length > 0 ? 'Отбросив свойство, животное выживет, а хищник получит 1 синюю фишку.' : ''}
+        </div>
+      )}
+    </>
   );
 }

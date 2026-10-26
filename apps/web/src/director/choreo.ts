@@ -97,7 +97,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const from = e.by === me ? pin(at.hand(e.cid), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
       if (e.by === me) b.hide(`h${e.cid}`);
       const pair = !!TRAITS[e.trait].pair;
-      b.fx({ kind: 'showcase', trait: e.trait, from, to: at.animal(e.animal), by: e.by === me ? 'Вы' : b.who(e.by), pair, ms: 1000 });
+      b.fx({ kind: 'showcase', trait: e.trait, from, to: at.animal(e.animal), by: e.by === me ? 'Ты' : b.who(e.by), pair, ms: 1000 });
       b.switchAt(960);
       b.mark(`a${e.animal}`, 'gain', 960, 400);
       if (e.animal2 !== undefined) {
@@ -269,7 +269,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     case 'gameOver': {
       const names = e.winners.map((w) => b.who(w)).join(', ');
-      b.fx({ kind: 'banner', text: 'Игра окончена', sub: e.winners.includes(me) ? 'Ваш вид выжил лучше всех!' : `Побеждает ${names}`, tone: 'end', ms: 1450 });
+      b.fx({ kind: 'banner', text: 'Игра окончена', sub: e.winners.includes(me) ? 'Твой вид выжил лучше всех!' : `Побеждает ${names}`, tone: 'end', ms: 1450 });
       return;
     }
   }

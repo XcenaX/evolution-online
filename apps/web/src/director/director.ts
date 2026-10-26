@@ -229,7 +229,7 @@ function playNext() {
     me: s.me,
     prev,
     next,
-    who: (pid) => (pid === s.me ? 'Вы' : nameOf(next, pid)),
+    who: (pid) => (pid === s.me ? 'Ты' : nameOf(next, pid)),
     label: (cid) => get().labels[cid] ?? 'животное',
     fx: (spec, at = 0) => (at <= 0 ? addFx(spec) : later(at / sp, () => addFx(spec))),
     mark: (key, cls, at, dur, extra) => {
@@ -287,6 +287,9 @@ function onUpdate(u: GameUpdate) {
     if (!get().view && !u.frames.length) {
       // first sight of a game in progress (resync / rejoin): snap
       set({ view: u.view, phase: phaseOfView(u.view) });
+      ensureLabels(u.view);
+      // the journal starts from what already happened (the view carries the game's log)
+      for (const e of u.view.log.slice(-300)) pushLog(e, u.view);
     }
     if (queue.length) playNext();
     else finish();

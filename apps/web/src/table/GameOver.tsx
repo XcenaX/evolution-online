@@ -12,13 +12,13 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
   const me = useDirector((s) => s.me);
   const labels = useDirector((s) => s.labels);
   const [open, setOpen] = useState<string | null>(r.winners[0] ?? null);
-  const name = (pid: string) => (pid === me ? 'Вы' : view.players.find((p) => p.id === pid)?.name ?? pid);
+  const name = (pid: string) => (pid === me ? 'Ты' : view.players.find((p) => p.id === pid)?.name ?? pid);
   const rows = [...r.scores].sort((a, b) => b.total - a.total || b.discard - a.discard);
   const won = r.winners.includes(me);
   return (
     <motion.div className="modal-veil" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-      <motion.div className="modal gameover" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }}>
-        <div className="go-title">{won ? 'Ваш вид победил!' : `Победа: ${r.winners.map(name).join(', ')}`}</div>
+      <motion.div className="modal gameover panel-wood" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }}>
+        <div className="go-title">{won ? 'Твой вид победил!' : `Победа: ${r.winners.map(name).join(', ')}`}</div>
         <div className="go-sub">{won ? 'Естественный отбор на вашей стороне' : 'Эволюция бывает жестока. Ещё партию?'}</div>
         <div className="go-table-wrap">
           <table className="go-table">
