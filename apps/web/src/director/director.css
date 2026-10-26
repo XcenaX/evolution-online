@@ -16,7 +16,7 @@
 .fx-floater {
   position: fixed; display: flex; align-items: center; gap: 5px; white-space: nowrap;
   padding: 3px 11px; border-radius: 11px; font-weight: 600; font-size: 15px;
-  background: rgba(8, 14, 8, 0.9); border: 1px solid #ffffff40; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+  background: rgba(26, 14, 6, 0.93); border: 1px solid #b08d5799; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
   text-shadow: 0 1px 2px #000; color: #ffe9a8; z-index: 3;
 }
 .fx-floater.good { color: #9dff8a; border-color: #9dff8a77; }
@@ -28,17 +28,17 @@
 
 .fx-banner {
   position: fixed; z-index: 5; display: grid; justify-items: center; gap: 2px; padding: 12px 70px; white-space: nowrap;
-  background: linear-gradient(90deg, transparent, rgba(16, 44, 20, 0.94) 15%, rgba(16, 44, 20, 0.94) 85%, transparent);
-  border-top: 1px solid #f3df9e55; border-bottom: 1px solid #f3df9e55;
+  background: linear-gradient(90deg, transparent, rgba(36, 20, 9, 0.95) 15%, rgba(36, 20, 9, 0.95) 85%, transparent);
+  border-top: 2px solid #b08d5799; border-bottom: 2px solid #b08d5799;
 }
 .fx-banner-text {
   font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; font-size: clamp(26px, 5vw, 50px);
-  background: linear-gradient(180deg, #fff6b8 0%, var(--gold) 50%, #d4780f 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 2px 0 #2a1803);
+  background: linear-gradient(180deg, #fff4a8 0%, var(--yellow) 45%, var(--orange) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 var(--red-dark)) drop-shadow(0 0 12px rgba(255, 90, 20, 0.35));
 }
 .fx-banner small { color: var(--text); font-size: 15px; }
 .fx-banner.phase { padding: 8px 60px; }
-.fx-banner.phase .fx-banner-text { font-size: clamp(20px, 3.4vw, 34px); background: linear-gradient(180deg, #f2ffe0, #9fe07a 60%, #4f9a2e); -webkit-background-clip: text; background-clip: text; }
+.fx-banner.phase .fx-banner-text { font-size: clamp(20px, 3.4vw, 34px); background: linear-gradient(180deg, #f2ffe0, #b8ec8a 55%, #6fb83a); -webkit-background-clip: text; background-clip: text; }
 .fx-banner.last { background: linear-gradient(90deg, transparent, rgba(90, 20, 8, 0.94) 15%, rgba(90, 20, 8, 0.94) 85%, transparent); }
 .fx-banner.end { background: linear-gradient(90deg, transparent, rgba(60, 40, 6, 0.95) 15%, rgba(60, 40, 6, 0.95) 85%, transparent); }
 
