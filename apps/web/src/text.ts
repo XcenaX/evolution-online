@@ -1,5 +1,5 @@
 // Russian texts: the chronicle lines for game events.
-import { TRAITS, type Cid, type GameEvent, type TraitId } from '@evo/engine';
+import { LOC_NAMES, TRAITS, type Cid, type GameEvent, type TraitId } from '@evo/engine';
 
 export const traitName = (t: string) => TRAITS[t as TraitId]?.name ?? t;
 
@@ -128,6 +128,23 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
       return { text: `${an(e.animal)}: специализация`, kind: 'food' };
     case 'born':
       return { text: `${an(e.parent)} рождает ${an(e.animal)}${e.last ? ' — колода кончилась, ход последний!' : ''}`, kind: 'play' };
+    // «Континенты» — plain log lines until the table shows these properly
+    case 'aedificator':
+      return { text: `${an(e.animal)}: эдификатор, +${e.count} в кормовую базу`, kind: 'food' };
+    case 'migration':
+      return { text: `${who(e.by)} объявляет миграцию`, kind: 'play' };
+    case 'moved':
+      return { text: `${an(e.animal)}: ${LOC_NAMES[e.from]} → ${LOC_NAMES[e.to]}`, kind: 'play' };
+    case 'pairDropped':
+      return { text: `«${traitName(e.trait)}» уходит в снос: животные разошлись`, kind: 'info' };
+    case 'neoplasm':
+      return { text: `Неоплазия: у ${an(e.animal)} перестаёт действовать «${traitName(e.trait)}»`, kind: 'death' };
+    case 'paralysed':
+      return { text: `${an(e.animal)} парализован стрекательными клетками`, kind: 'hunt' };
+    case 'recombined':
+      return { text: `Рекомбинация: ${an(e.a)} и ${an(e.b)} меняются свойствами`, kind: 'play' };
+    case 'regenerated':
+      return { text: `${an(e.animal)} отрастает на месте съеденного`, kind: 'play' };
   }
 }
 

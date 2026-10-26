@@ -1,5 +1,5 @@
 // Test helpers: build a bare table and jump straight into a phase.
-import { createGame, apply, type Cid, type GameState, type Intent, type PairTraitId, type TraitId } from '../src';
+import { createGame, apply, type Cid, type GameState, type Intent, type Loc, type PairTraitId, type TraitId } from '../src';
 
 export const P = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
@@ -19,9 +19,10 @@ const take = (s: GameState): Cid => {
   return cid;
 };
 
-export function animal(s: GameState, owner: string, traits: TraitId[] = []): Cid {
+export function animal(s: GameState, owner: string, traits: TraitId[] = [], loc?: Loc): Cid {
   const id = take(s);
   s.animals[id] = {
+    ...(loc ? { loc } : {}),
     id,
     owner,
     traits: traits.map((trait) => ({ cid: take(s), trait })),
@@ -66,6 +67,21 @@ export function hand(s: GameState, pid: string, defs: string[]): Cid[] {
     s.players.find((p) => p.id === pid)!.hand.push(cid);
     return cid;
   });
+}
+
+/** Play with the «Континенты» cards (animals live in locations). */
+export function continents(s: GameState, ...more: ('gift' | 'fly')[]): GameState {
+  s.sets = ['base', ...more, 'continents'];
+  return s;
+}
+
+/** Continents: jump into feeding with these banks. */
+export function feedingAt(s: GameState, banks: Partial<Record<Loc, number>>, current = 0): GameState {
+  const b = { laurasia: 0, gondwana: 0, ocean: 0, ...banks };
+  s.phase = 'feeding';
+  s.current = current;
+  s.feeding = { food: b.laurasia + b.gondwana + b.ocean, banks: b, dice: [], mainDone: false, acted: false, idleStreak: 0 };
+  return s;
 }
 
 export function feeding(s: GameState, food: number, current = 0): GameState {

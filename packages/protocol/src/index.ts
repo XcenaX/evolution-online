@@ -68,6 +68,15 @@ export function eventBeatMs(e: GameEvent): number {
     case 'metamorphosed': return 1200;
     case 'specialized': return 900;
     case 'born': return e.last ? 2200 : 1300;
+    // «Континенты»
+    case 'aedificator': return 900;
+    case 'migration': return 1000;
+    case 'moved': return 1300;
+    case 'pairDropped': return 900;
+    case 'neoplasm': return 1300;
+    case 'paralysed': return 1200;
+    case 'recombined': return 1500;
+    case 'regenerated': return 1300;
   }
 }
 
