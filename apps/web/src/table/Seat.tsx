@@ -2,9 +2,10 @@
 // queue) and their animals with readable trait strips. A click on the plate opens the expanded card.
 import { useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import type { Animal, Cid, PlayerView } from '@evo/engine';
+import type { Animal, PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
 import { AnimalCard, type TargetState } from './AnimalCard';
+import { AnimalRow } from './AnimalRow';
 import { colorOf } from './layout';
 import { Avatar, seatStatus, type QueueItem } from './players';
 import { SCORE_TIP, liveScore } from './score';
@@ -54,6 +55,8 @@ export function Seat(props: {
   /** Plate above the animals (side seats, phones) instead of to the left. */
   stacked?: boolean;
   pickLabel?: string;
+  /** Room for the trait headers above a card, in full header rows. */
+  stackRows?: number;
 }) {
   const { view, pid } = props;
   const p = view.players.find((x) => x.id === pid)!;
@@ -100,14 +103,27 @@ export function Seat(props: {
           {st.label}
         </div>
       </div>
-      <div className="seat-animals" data-animals={pid}>
-        {p.animals.map((id: Cid) => {
-          const a = view.animals[id];
-          if (!a) return null;
-          return <AnimalCard key={id} a={a} view={view} label={labels[id] ?? ''} size={size} target={props.targetOf(a)} pickLabel={props.pickLabel} onClick={() => props.onAnimal(a)} />;
-        })}
-        {p.animals.length === 0 && <span className="seat-empty">Пока пусто</span>}
-      </div>
+      <AnimalRow
+        view={view}
+        pid={pid}
+        className="seat-animals"
+        empty={<span className="seat-empty">Пока пусто</span>}
+        card={(a, pairs, zi) => (
+          <AnimalCard
+            key={a.id}
+            a={a}
+            view={view}
+            label={labels[a.id] ?? ''}
+            size={size}
+            target={props.targetOf(a)}
+            pickLabel={props.pickLabel}
+            pairs={pairs}
+            zi={zi}
+            stackRows={props.stackRows}
+            onClick={() => props.onAnimal(a)}
+          />
+        )}
+      />
       <AnimatePresence>{open && <SeatExpanded view={view} pid={pid} me={props.me} actor={props.actor} item={props.item} anchor={plateRef} onClose={() => setOpen(false)} />}</AnimatePresence>
     </div>
   );

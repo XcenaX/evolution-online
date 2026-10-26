@@ -1,36 +1,49 @@
-// My hand in the dark dock along the bottom (ЭСБМ Hand): big cards with both halves readable. Hovering a card
-// enlarges it in place with the buttons «Сыграть животным», «Как «…»» and «Крупно»; a click opens the zoom.
+// My hand. On a computer it is a column on the right of the table: the cards overlap like a fanned stack held
+// upright, each showing its header(s) (both trait names of a two-trait card), the last one whole. Hovering a card
+// enlarges it to the LEFT of the column with the buttons «← Животным слева» / «Животным справа →», «Как «…»» and
+// «Крупно»; a click opens the zoom. A long hand thins the headers to one line, then scrolls. Phones keep a row of
+// cards in the dock at the bottom (a tap opens the zoom).
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
-import { director, useDirector } from '../director/director';
-import { CardFace } from './Cards';
-import { chooseSide } from './CardPreview';
-import { cancel, select } from './select';
+import { useDirector } from '../director/director';
+import { CardFace, CardHead } from './Cards';
+import { AnimalButtons, chooseSide } from './CardPreview';
+import { select } from './select';
 
-export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean; row?: boolean; tucked?: boolean }) {
+export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean; row?: boolean }) {
   const { view, cardW, legal } = props;
   const me = view.players.find((p) => p.id === props.me);
   const hidden = useDirector((s) => s.hidden);
-  const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(900);
+  const listRef = useRef<HTMLDivElement>(null);
   const [peek, setPeek] = useState<Cid | null>(null);
+  // a long hand: one-line headers (`thin`) once the full ones do not fit the column
+  const [thin, setThin] = useState<{ on: boolean; n: number; h: number }>({ on: false, n: 0, h: 0 });
   const leaveT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
-    ro.observe(el);
-    setW(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
   const cards = me?.hand ?? [];
   const n = cards.length;
   const cardH = Math.round(cardW * 1.38);
-  const step = n > 1 ? Math.max(cardW * 0.3, Math.min(cardW + 10, (w - 16 - cardW) / (n - 1))) : 0;
-  const total = cardW + step * Math.max(0, n - 1);
-  const x0 = Math.max(8, (w - total) / 2);
-  const peekW = Math.round(Math.min(250, Math.max(210, cardW * 1.75)));
+
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el || props.row) return;
+    const measure = () => {
+      const h = el.clientHeight;
+      // the last card shrinks to fit first; squeezed below ~60 % (or still too long), the headers thin
+      const last = el.querySelector<HTMLElement>('.hand-card.last');
+      const squeezed = !!last && last.offsetHeight < cardH * 0.6;
+      setThin((t) => {
+        // back to full headers when the hand got shorter or the column taller than when they were thinned
+        if (t.on && (n < t.n || h > t.h + 40)) return { on: false, n, h };
+        if (!t.on && (el.scrollHeight > h + 1 || squeezed)) return { on: true, n, h };
+        return t;
+      });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, [n, thin.on, props.row, cardH]);
 
   const enter = (cid: Cid) => {
     clearTimeout(leaveT.current);
@@ -38,7 +51,7 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
   };
   const leave = (cid: Cid) => {
     clearTimeout(leaveT.current);
-    leaveT.current = setTimeout(() => setPeek((c) => (c === cid ? null : c)), 80);
+    leaveT.current = setTimeout(() => setPeek((c) => (c === cid ? null : c)), 90);
   };
   const zoom = (cid: Cid) => {
     setPeek(null);
@@ -66,83 +79,111 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
       </div>
     );
   return (
-    <div className={`hand ${props.tucked ? 'tucked' : ''}`} ref={ref} style={{ height: props.tucked ? undefined : n ? cardH + 8 : 30 }} data-seat-hand={props.me}>
-      {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто — новые карты придут в конце хода'}</div>}
-      {cards.map((cid, i) => {
-        const def = CARD_DEFS[view.cards[cid]];
-        const asAnimal = legal.find((x) => x.t === 'playAnimal' && x.cid === cid);
-        const sides = def ? def.traits.map((t, side) => ({ t, side: side as 0 | 1, ok: legal.some((x) => x.t === 'playTrait' && x.cid === cid && x.side === side) })) : [];
-        const playable = !!asAnimal || sides.some((s) => s.ok);
-        const sel = props.selected === cid;
-        const open = peek === cid && !props.touch;
-        const off = i - (n - 1) / 2;
-        return (
-          <div
-            key={cid}
-            className={`hand-card ${playable ? 'playable' : ''} ${sel ? 'selected' : ''} ${open ? 'open' : ''} ${hidden[`h${cid}`] ? 'is-hidden' : ''}`}
-            data-hand-card={cid}
-            style={{ left: x0 + i * step, width: cardW, height: cardH, zIndex: open ? 60 : sel ? 50 : i + 1, ['--rot' as string]: `${n > 1 ? off * Math.min(1.6, 9 / n) : 0}deg` }}
-            onPointerEnter={(e) => e.pointerType !== 'touch' && enter(cid)}
-            onPointerLeave={(e) => e.pointerType !== 'touch' && leave(cid)}
-          >
-            <div className="hand-face" onClick={() => zoom(cid)} title={def ? def.traits.map((t) => TRAITS[t].name).join(' / ') : ''}>
-              {view.cards[cid] && <CardFace def={view.cards[cid]} w={cardW} />}
-            </div>
-            <AnimatePresence>
-              {open && def && (
-                <motion.div
-                  className="hpeek"
-                  style={{ width: peekW, marginLeft: -peekW / 2 }}
-                  initial={{ opacity: 0, y: 30, scale: 0.85 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 20, scale: 0.9 }}
-                  transition={{ duration: 0.14 }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    zoom(cid);
-                  }}
-                >
-                  <div className="hpeek-card" onClick={() => zoom(cid)} style={{ height: Math.round(peekW * 1.38) }}>
-                    <CardFace def={view.cards[cid]} w={peekW} />
-                  </div>
-                  <div className="hpeek-btns">
-                    {asAnimal && (
-                      <button
-                        className="btn hpeek-btn"
-                        onClick={() => {
-                          cancel();
-                          setPeek(null);
-                          director.send(asAnimal);
-                        }}
-                      >
-                        Сыграть животным
-                      </button>
+    <div className={`hand col ${thin.on ? 'thin' : ''}`} data-seat-hand={props.me} style={{ ['--cw' as string]: `${cardW}px` }}>
+      <div className="hand-head">
+        Рука <b>{n}</b>
+      </div>
+      <div className="hand-list" ref={listRef}>
+        {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто — новые карты придут в конце хода'}</div>}
+        {cards.map((cid, i) => {
+          const def = CARD_DEFS[view.cards[cid]];
+          const playable = legal.some((x) => (x.t === 'playAnimal' || x.t === 'playTrait') && x.cid === cid);
+          const sel = props.selected === cid;
+          const open = peek === cid && !props.touch;
+          const last = i === n - 1;
+          return (
+            <div
+              key={cid}
+              className={`hand-card ${last ? 'last' : 'top'} ${playable ? 'playable' : ''} ${sel ? 'selected' : ''} ${open ? 'open' : ''} ${hidden[`h${cid}`] ? 'is-hidden' : ''}`}
+              data-hand-card={cid}
+              style={{ zIndex: open ? 60 : i + 1, height: last ? cardH : undefined }}
+              onPointerEnter={(e) => e.pointerType !== 'touch' && enter(cid)}
+              onPointerLeave={(e) => e.pointerType !== 'touch' && leave(cid)}
+            >
+              <div className="hand-face" onClick={() => zoom(cid)} title={def ? def.traits.map((t) => TRAITS[t].name).join(' / ') : ''}>
+                {!def ? null : last ? (
+                  <CardFace def={view.cards[cid]} w={cardW} />
+                ) : (
+                  // a card under the next one: only its top shows — the header and, for two traits, the second one
+                  <div className={`pc ctop ${def.traits.length > 1 ? 'two' : 'one'} ${cardW >= 124 ? 'md' : 'sm'}`}>
+                    <CardHead trait={def.traits[0]} />
+                    {def.traits[1] && (
+                      <>
+                        <div className="pc-or">
+                          <span>или</span>
+                        </div>
+                        <CardHead trait={def.traits[1]} />
+                      </>
                     )}
-                    {sides
-                      .filter((s) => s.ok)
-                      .map((s) => (
-                        <button
-                          key={s.side}
-                          className="btn hpeek-btn"
-                          onClick={() => {
-                            setPeek(null);
-                            chooseSide(cid, s.side, legal);
-                          }}
-                        >
-                          Как «{TRAITS[s.t].name}»
-                        </button>
-                      ))}
-                    <button className="btn secondary small hpeek-zoom" onClick={() => zoom(cid)}>
-                      Крупно
-                    </button>
                   </div>
-                  {!playable && <div className="hpeek-hint">{view.phase === 'development' ? 'Сейчас не твой ход' : 'Карты играют в фазе развития'}</div>}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        );
-      })}
+                )}
+              </div>
+              <AnimatePresence>{open && def && <Peek cid={cid} view={view} legal={legal} playable={playable} onZoom={() => zoom(cid)} onDone={() => setPeek(null)} />}</AnimatePresence>
+            </div>
+          );
+        })}
+      </div>
     </div>
+  );
+}
+
+/** The enlarged card left of the column, at the height of the hovered card, with the ways to play it. */
+function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolean; onZoom(): void; onDone(): void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const def = CARD_DEFS[p.view.cards[p.cid]]!;
+  const sides = def.traits.map((t, side) => ({ t, side: side as 0 | 1, ok: p.legal.some((x) => x.t === 'playTrait' && x.cid === p.cid && x.side === side) }));
+  const nBtn = sides.filter((s) => s.ok).length + p.legal.filter((x) => x.t === 'playAnimal' && x.cid === p.cid).length + 1;
+  // as big as the window allows: the card and its buttons stay on screen at 1280×720
+  const peekW = Math.round(Math.max(190, Math.min(260, (innerHeight - 70 - nBtn * 46 - 24) / 1.38)));
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const card = el?.parentElement;
+    const col = el?.closest('.hand-dock');
+    if (!el || !card || !col) return;
+    const r = card.getBoundingClientRect();
+    const h = el.getBoundingClientRect().height;
+    const top = Math.max(62, Math.min(innerHeight - h - 8, r.top + Math.min(r.height, 60) / 2 - h / 3));
+    setPos({ top, right: innerWidth - col.getBoundingClientRect().left + 10 });
+  }, [p.cid]);
+  return (
+    <motion.div
+      ref={ref}
+      className="hpeek"
+      style={{ width: peekW, top: pos?.top ?? -9999, right: pos?.right ?? 0 }}
+      initial={{ opacity: 0, x: 30, scale: 0.9 }}
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      exit={{ opacity: 0, x: 20, scale: 0.92 }}
+      transition={{ duration: 0.14 }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        p.onZoom();
+      }}
+    >
+      <div className="hpeek-card" onClick={p.onZoom} style={{ height: Math.round(peekW * 1.38) }}>
+        <CardFace def={p.view.cards[p.cid]} w={peekW} />
+      </div>
+      <div className="hpeek-btns">
+        <AnimalButtons cid={p.cid} legal={p.legal} className="btn hpeek-btn" onDone={p.onDone} />
+        {sides
+          .filter((s) => s.ok)
+          .map((s) => (
+            <button
+              key={s.side}
+              className="btn hpeek-btn"
+              onClick={() => {
+                p.onDone();
+                chooseSide(p.cid, s.side, p.legal);
+              }}
+            >
+              Как «{TRAITS[s.t].name}»
+            </button>
+          ))}
+        <button className="btn secondary small hpeek-zoom" onClick={p.onZoom}>
+          Крупно
+        </button>
+      </div>
+      {!p.playable && <div className="hpeek-hint">{p.view.phase === 'development' ? 'Сейчас не твой ход' : 'Карты играют в фазе развития'}</div>}
+    </motion.div>
   );
 }

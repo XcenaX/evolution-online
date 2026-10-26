@@ -13,8 +13,12 @@ export type Selection =
   | { kind: 'attack'; predator: Cid }
   | { kind: 'piracy'; pirate: Cid };
 
-/** `journal`: the journal drawer is open (closed by default, as in ЭСБМ). */
-export const useSel = create<{ sel: Selection; journal: boolean }>(() => ({ sel: { kind: 'none' }, journal: false }));
+/**
+ * `journal`: the journal drawer is open (closed by default, as in ЭСБМ). `ghost`: a «play as an animal» button is
+ * hovered — my row shows the empty slot at that end.
+ */
+export const useSel = create<{ sel: Selection; journal: boolean; ghost: 'left' | 'right' | null }>(() => ({ sel: { kind: 'none' }, journal: false, ghost: null }));
+export const setGhost = (ghost: 'left' | 'right' | null) => useSel.setState({ ghost });
 export const select = (sel: Selection) => useSel.setState({ sel });
 export const cancel = () => useSel.setState({ sel: { kind: 'none' } });
 

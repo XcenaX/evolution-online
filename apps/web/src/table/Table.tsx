@@ -7,7 +7,9 @@ import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
-import { AnimalCard, stackRows, type TargetState } from './AnimalCard';
+import { AnimalCard, type TargetState } from './AnimalCard';
+import { AnimalRow } from './AnimalRow';
+import { playerRows } from './pairs';
 import { AnimalLoupe } from './AnimalLoupe';
 import { Candles } from './Candles';
 import { CardPreview } from './CardPreview';
@@ -18,7 +20,7 @@ import { GameOver } from './GameOver';
 import { Hand } from './Hand';
 import { Journal } from './Journal';
 import { colorOf, opponentsOf, seatSides, useViewport } from './layout';
-import { AttackArrow, PairLinks } from './LinksLayer';
+import { AttackArrow } from './LinksLayer';
 import { loupe } from './loupeStore';
 import { Avatar, seatStatus, turnQueue } from './players';
 import { DiscardCount, HandFan, Seat } from './Seat';
@@ -50,6 +52,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const logLen = useDirector((s) => s.log.length);
   const sel = useSel((s) => s.sel);
   const journalOpen = useSel((s) => s.journal);
+  const ghost = useSel((s) => s.ghost);
   const vp = useViewport();
   const [resultHidden, setResultHidden] = useState(false);
   const [book, setBook] = useState(false);
@@ -63,12 +66,13 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const [boardW, setBoardW] = useState(1200);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
-  // measured (unzoomed): the room inside the board and the height of everything above my zone
-  const [meas, setMeas] = useState({ avail: 0, upper: 0 });
+  // measured (unzoomed): the room inside the board, the height of everything above my zone and of the centre strip
+  const [meas, setMeas] = useState({ avail: 0, upper: 0, centre: 0 });
   const seats = view?.players.length ?? 0;
 
-  // the sizes below are chosen to fit; when even the smallest do not (a crowd of traits), the whole table is scaled
-  // down (CSS zoom) to fit the height between the top bar and the hand, like ЭСБМ fits its stage; below 0.75 it scrolls
+  // the sizes below are chosen to fit (tall stacks thin and fold their headers); when even that does not fit, the
+  // whole table is scaled down (CSS zoom) to the height under the top bar, like ЭСБМ fits its stage; below 0.75 it
+  // scrolls
   useLayoutEffect(() => {
     const el = boardRef.current;
     const inner = innerRef.current;
@@ -89,7 +93,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         const natural = Math.max(upper + gap + h('.my-zone'), top + (top ? gap : 0) + Math.max(h('.side.left'), h('.side.right'))) + pad;
         next = Math.max(0.75, Math.min(1, el.clientHeight / natural));
         const avail = el.clientHeight - pad;
-        setMeas((m) => (Math.abs(m.avail - avail) > 2 || Math.abs(m.upper - upper) > 2 ? { avail, upper } : m));
+        setMeas((m) => (Math.abs(m.avail - avail) > 2 || Math.abs(m.upper - upper) > 2 || Math.abs(m.centre - centre) > 2 ? { avail, upper, centre } : m));
       }
       if (Math.abs(next - z) > 0.012) {
         zoomRef.current = next;
@@ -175,31 +179,28 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     if (feedingMine && a.owner === me) select(sel.kind === 'animal' && sel.id === a.id ? { kind: 'none' } : { kind: 'animal', id: a.id });
   };
 
-  // sizes: the hand dock, my animals and the opponents' animals
-  // the hand is played in development; the rest of the turn a computer tucks it into a slim dock (its cards still
-  // enlarge on hover), phones keep a small row
+  // sizes: the hand, my animals and the opponents' animals
+  // a computer holds the hand in a column on the right of the table; phones keep a row of cards in the bottom dock
   const handN = mine?.hand?.length ?? 0;
-  const dev = view.phase === 'development';
-  const tucked = !phone && !dev && handN > 0;
-  const fullW = phone ? (vp.h < 500 ? 54 : 78) : Math.round(clamp(92, vp.h * (vp.h < 820 ? 0.135 : 0.15), 136));
-  const cardW = dev ? fullW : Math.round(Math.max(phone ? 60 : 74, fullW * 0.62));
-  // a short window (the common 1280×720 / 1366×768 laptops): thinner wood margins and strips, the centre in one row
+  const handW = phone ? 0 : Math.round(clamp(150, vp.w * 0.125, 196));
+  const cardW = phone ? (vp.h < 500 ? 54 : 78) : handW - 22;
+  // a short window (the common 1280×720 / 1366×768 laptops): thinner wood margins and strips
   const short = !phone && vp.h < 820;
-  // the centre in one row below 960 px of height
-  const cc = !phone && vp.h < 960;
-  const dockH = handN === 0 ? 40 : tucked ? 60 : Math.round(cardW * 1.38) + (phone ? 12 : short ? 28 : 34);
-  // trait headers above the animals (CSS --sh: md 28 / lg 32, short tables 26 / 29)
-  const stripTop = short ? 26 : 28;
+  // the centre is one strip on a computer (it wraps under only when the board is narrow)
+  const cc = !phone;
+  const dockH = !phone ? 0 : handN === 0 ? 40 : Math.round(cardW * 1.38) + 12;
+  // trait headers above the animals (CSS --sh: lg 32 / md 28 / sm 25, short tables 29 / 26 / 24)
   const stripMe = short ? 29 : 32;
+  const stripOf = (aw: number) => (aw >= 136 ? (short ? 26 : 28) : short ? 24 : 25);
   const sideW = sides.left.length + sides.right.length ? Math.round(clamp(230, boardW * 0.2, 330)) : 0;
   const midW = boardW - sideW * (sides.left.length && sides.right.length ? 2 : sides.left.length || sides.right.length ? 1 : 0);
   const plateW = 150;
   const animalsOf = (pid: string) => Math.max(1, view.players.find((p) => p.id === pid)?.animals.length ?? 1);
-  // header rows above an animal: its traits and pair lanes
-  const rowsOf = (pid: string) => Math.max(0, ...(view.players.find((p) => p.id === pid)?.animals ?? []).map((id) => stackRows(view, id)));
+  // header rows above a player's animals: traits, loose pair links and the bridge lane
+  const rowsOf = (pid: string) => playerRows(view, pid);
   // the room inside the board: measured once laid out, estimated before
-  const avail = meas.avail || vp.h - 54 - dockH - (short ? 16 : 28) - (short ? 12 : 22);
-  const centreH = cc ? 70 : 112;
+  const avail = meas.avail || vp.h - (phone ? 120 : 54) - dockH - (short ? 16 : 28) - (short ? 12 : 22);
+  const centreH = meas.centre || 64;
   const gaps = 16;
   /**
    * A zone's card width and art height ratio: as wide as the row allows, the art lowered from 100:70 down to 1:2
@@ -208,10 +209,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
    */
   const fitCard = (byW: number, artRoom: number, lo: number, hi: number, maxR = 0.7) => {
     const aw = Math.round(clamp(lo, Math.min(byW, artRoom / 0.5), hi));
-    return { aw, r: Math.round(clamp(0.5, artRoom / (aw - 6), maxR) * 100) / 100 };
+    // (rounded down: the art never takes more than its room)
+    return { aw, r: Math.floor(clamp(0.5, artRoom / (aw - 6), maxR) * 100) / 100 };
   };
-  // opponents along the top: up to ~45 % of the height that is left after the centre
-  const topBudget = (avail - centreH - gaps) * 0.45;
+  /** Header rows that fit above a card of `aw`×`r` in `room` px (food row, frame, a little slack). */
+  const rowsFit = (room: number, aw: number, r: number, food: number, strip: number) => Math.max(0, (room - (aw - 6) * r - food - 6 - 4) / strip);
+  // opponents along the top: up to ~42 % of the height that is left after the centre strip; a tall stack thins and
+  // folds its headers rather than shrinking the cards below a readable size
+  const topBudget = (avail - centreH - gaps) * 0.42;
   const capTop = sides.top.length <= 3 ? 176 : 136;
   // all the top seats share one card size, each seat as wide as its animals (a seat with many animals gets more of
   // the row); the plates sit left of the animals while the cards stay readable (≥ 100 px), else they go on top
@@ -240,14 +245,22 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       plate = Math.max(150, Math.floor((rowW - freeW) / fixed.size));
       aw = 100;
     }
+    // the seats as laid out (each as wide as its plate or its cards) must fit the row: else the cards get narrower
+    // (down to 86 px), never a second line of animals
+    const total = (w: number) => sides.top.reduce((m, pid) => m + Math.max(plate, animalsOf(pid) * (w + 8) - 8), 0);
+    while (aw > 86 && total(aw) > rowW) aw -= 1;
+    if (total(aw) > rowW) plate = Math.max(150, plate - Math.ceil((total(aw) - rowW) / Math.max(1, sides.top.length)));
     return { aw, plate };
   })();
-  const topFit = fitCard(
-    topInline ? (rowW - sides.top.length * (plateW + 10)) / topN - 8 : stacked.aw,
-    topBudget - (topInline ? 0 : short ? 42 : 48) - 26 - 12 - topRows * stripTop,
-    100,
-    capTop,
-  );
+  const plateTop = topInline ? 0 : short ? 42 : 48;
+  const topByW = topInline ? (rowW - sides.top.length * (plateW + 10)) / topN - 8 : stacked.aw;
+  const topStripGuess = stripOf(Math.min(capTop, topByW));
+  const topCardRoom = topBudget - plateTop - 26 - 12;
+  // (a crowded top row goes down to 86 px cards: the short trait names still fit; the row never wraps)
+  const topFit = fitCard(topByW, Math.max(topCardRoom - topRows * topStripGuess, topCardRoom * 0.32), Math.min(100, Math.max(86, Math.floor(topByW))), capTop);
+  // (fitCard may round the width up: never past what the row allows)
+  if (!topInline) topFit.aw = Math.min(topFit.aw, Math.max(86, Math.floor(topByW)));
+  const topStackRows = rowsFit(topBudget - plateTop, topFit.aw, topFit.r, 26, stripOf(topFit.aw));
   const inlineTop = (_pid: string) => topInline;
   // a top seat is exactly as wide as its row of animals (plus the plate on the left), so plates never push it wider
   const topZoneW = (pid: string) => {
@@ -261,8 +274,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     0,
     ...sides.top.map((pid) => {
       const c = topCard(pid);
-      const h = (c.aw - 6) * c.r + 26 + 12 + rowsOf(pid) * stripTop;
-      return inlineTop(pid) ? Math.max(112, h) : (short ? 42 : 48) + h;
+      const h = (c.aw - 6) * c.r + 26 + 12 + Math.min(rowsOf(pid), topStackRows) * stripOf(c.aw);
+      return inlineTop(pid) ? Math.max(112, h) : plateTop + h;
     }),
   );
   const awSide = (pid: string) => {
@@ -270,21 +283,33 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     return Math.round(clamp(100, (sideW - 24) / Math.min(n, 2) - 8, 124));
   };
   // side seats (5+ players) stack down the sides beside the centre and my zone, two animals a row: their art lowers
-  // so that the sides fit in under the top row
+  // and their stacks thin so that the sides fit in under the top row
   const sideH = avail - topH - gaps / 2;
-  const artSide = (pid: string) => {
+  const sideRowRoom = (pid: string) => {
     const col = sides.left.includes(pid) ? sides.left : sides.right;
-    const n = animalsOf(pid);
-    const cardRows = Math.ceil(n / 2);
-    const room = (sideH - 12 * (col.length - 1)) / col.length - 64 - cardRows * (38 + rowsOf(pid) * stripTop + 10);
-    return Math.round(clamp(0.5, room / cardRows / (awSide(pid) - 6), 0.7) * 100) / 100;
+    const cardRows = Math.ceil(animalsOf(pid) / 2);
+    return ((sideH - 12 * (col.length - 1)) / col.length - 64) / cardRows - 10;
   };
-  // my animals: everything under the opponents and the centre (measured when known), as wide as the row allows
+  const artSide = (pid: string) => {
+    const strip = stripOf(awSide(pid));
+    const room = sideRowRoom(pid) - 38 - Math.min(rowsOf(pid), 3) * strip;
+    return Math.round(clamp(0.5, room / (awSide(pid) - 6), 0.7) * 100) / 100;
+  };
+  const sideStackRows = (pid: string) => rowsFit(sideRowRoom(pid) + 12, awSide(pid), artSide(pid), 24, stripOf(awSide(pid)));
+  // my animals: everything under the opponents and the centre (measured when known), pinned to the bottom, as wide
+  // as the row allows (with a little slack at the ends for the ghost slot of a new animal); a tall stack thins and
+  // folds rather than shrinking the cards
   const upper = meas.upper || topH + gaps / 2 + centreH;
-  const myRoom = avail - upper - gaps / 2 - 30 - 18 - rowsOf(me) * stripMe;
+  const myRowW = midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0));
+  const byWMine = (w: number) => w / (nMine + 0.5) - 12;
+  // a narrow middle (side seats) would squeeze my cards under ~110 px: my plate goes on top of the row instead
+  const myPlateTop = !phone && byWMine(myRowW - (short ? 160 : 176) - 16) < 110;
+  const myZoneH = avail - upper - gaps / 2 - (myPlateTop ? 52 : 0);
+  const myFull = rowsOf(me) * stripMe;
   const myCard = phone
     ? { aw: Math.round(clamp(96, (vp.w - 36) / Math.min(nMine, vp.w > vp.h ? 5 : 3) - 8, 150)), r: 0.7 }
-    : fitCard((midW - 28 - 14 * ((sides.left.length ? 1 : 0) + (sides.right.length ? 1 : 0)) - (short ? 160 : 176) - 16) / nMine - 12, myRoom, 120, 236, 0.92);
+    : fitCard(byWMine(myPlateTop ? myRowW : myRowW - (short ? 160 : 176) - 16), Math.max(myZoneH - 30 - 10 - myFull, myZoneH * 0.3), 100, 236, 0.92);
+  const myStackRows = phone ? Math.max(4, (vp.h * 0.42) / 25) : rowsFit(myZoneH, myCard.aw, myCard.r, 30, stripMe);
   const awMe = myCard.aw;
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
@@ -293,7 +318,22 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const myStatus = seatStatus(view, me, actor);
   const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
   const seat = (pid: string, stacked: boolean) => (
-    <Seat key={pid} view={view} pid={pid} me={me} actor={actor} item={itemOf(pid)} targetOf={targetOf} onAnimal={onAnimal} aw={stacked ? awSide(pid) : topCard(pid).aw} artR={stacked ? artSide(pid) : topCard(pid).r} stacked={stacked || !inlineTop(pid)} zoneW={stacked || phone ? undefined : topZoneW(pid)} pickLabel={pickLabel} />
+    <Seat
+      key={pid}
+      view={view}
+      pid={pid}
+      me={me}
+      actor={actor}
+      item={itemOf(pid)}
+      targetOf={targetOf}
+      onAnimal={onAnimal}
+      aw={stacked ? awSide(pid) : topCard(pid).aw}
+      artR={stacked ? artSide(pid) : topCard(pid).r}
+      stacked={stacked || !inlineTop(pid)}
+      zoneW={stacked || phone ? undefined : topZoneW(pid)}
+      pickLabel={pickLabel}
+      stackRows={phone ? undefined : stacked ? sideStackRows(pid) : topStackRows}
+    />
   );
   const unread = Math.max(0, logLen - seen);
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
@@ -301,7 +341,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   return (
     <div
       className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''}`}
-      style={{ ['--dock-h' as string]: `${dockH}px`, ['--side-w' as string]: `${sideW}px` }}
+      style={{ ['--dock-h' as string]: `${dockH}px`, ['--hand-w' as string]: `${handW}px`, ['--side-w' as string]: `${sideW}px` }}
       onContextMenu={(e) => {
         if (sel.kind !== 'none') {
           e.preventDefault();
@@ -341,7 +381,6 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       <div className="table-region tavern-table">
         <div className="tavern-vignette" />
         <Candles />
-        <PairLinks view={view} />
         <main ref={boardRef} className="board" onClick={() => sel.kind === 'animal' && cancel()}>
           <div
             ref={innerRef}
@@ -365,7 +404,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
             <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} />
           </div>
           {mine && (
-          <section className={`my-zone st-${myStatus.key}`} data-seat={me} style={{ ['--pc' as string]: colorOf(view, me), ['--aw' as string]: `${awMe}px`, ['--art-r' as string]: myCard.r }}>
+          <section className={`my-zone st-${myStatus.key} ${myPlateTop ? 'plate-top' : ''}`} data-seat={me} style={{ ['--pc' as string]: colorOf(view, me), ['--aw' as string]: `${awMe}px`, ['--art-r' as string]: myCard.r }}>
             <div className={`my-plate panel-wood st-${myStatus.key}`}>
               {itemOf(me) && <span className={`queue-badge seat-qbadge ${itemOf(me)!.state}`}>{itemOf(me)!.rank}</span>}
               <div className="seat-top">
@@ -384,10 +423,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               </div>
               <div className={`seat-status st-${myStatus.key}`}>{myStatus.key === 'active' ? 'Твой ход' : myStatus.label}</div>
             </div>
-            <div className="my-animals" data-animals={me}>
-              {mine?.animals.map((id) => {
-                const a = view.animals[id];
-                if (!a) return null;
+            <AnimalRow
+              view={view}
+              pid={me}
+              className="my-animals"
+              ghost={ghost}
+              empty={<div className="my-empty">{view.phase === 'development' ? 'У тебя пока нет животных — сыграй карту из руки «животным»' : 'Животных нет'}</div>}
+              card={(a, pairs, zi) => {
+                const id = a.id;
                 const acts = feedingMine ? actionsOf(id, legal).length > 0 : false;
                 return (
                   <AnimalCard
@@ -399,6 +442,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                     mine
                     target={targetOf(a)}
                     pickLabel={pickLabel}
+                    pairs={pairs}
+                    zi={zi}
+                    stackRows={myStackRows}
                     selected={sel.kind === 'animal' && sel.id === id}
                     actionable={acts && !targetMode && !(sel.kind === 'animal' && sel.id === id)}
                     onClick={(e) => {
@@ -407,11 +453,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
                     }}
                   />
                 );
-              })}
-              {(mine?.animals.length ?? 0) === 0 && (
-                <div className="my-empty">{view.phase === 'development' ? 'У тебя пока нет животных — сыграй карту из руки «животным»' : 'Животных нет'}</div>
-              )}
-            </div>
+              }}
+            />
           </section>
           )}
           </div>
@@ -420,7 +463,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       </div>
       <div className="hand-dock">
         {mine ? (
-          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch || phone} row={phone} tucked={tucked} />
+          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch || phone} row={phone} />
         ) : (
           <div className="hand-spectator">Ты смотришь партию со стороны</div>
         )}

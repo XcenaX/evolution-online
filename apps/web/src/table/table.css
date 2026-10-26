@@ -2,7 +2,14 @@
    The table, styled after ЭСБМ (table/table.css, decisions.css, chat.css, components.css): oak table with a rim,
    wooden plates with brass, parchment for reading, red / yellow buttons, Russo One + Fira Sans Condensed.
    ===================================================================================================== */
-.table { position: fixed; inset: 0; display: grid; grid-template-rows: 54px minmax(0, 1fr) var(--dock-h, 200px); overflow: hidden; overflow: clip; }
+/* a computer: the top bar over the oak table and, on its right, the hand column; phones: the hand dock at the bottom */
+.table {
+  position: fixed; inset: 0; display: grid; overflow: hidden; overflow: clip;
+  grid-template-columns: minmax(0, 1fr) var(--hand-w, 170px); grid-template-rows: 54px minmax(0, 1fr);
+}
+.table > .topbar { grid-column: 1 / -1; }
+.table > .table-region { grid-column: 1; grid-row: 2; }
+.table > .hand-dock { grid-column: 2; grid-row: 2; }
 .table-loading { display: grid; place-items: center; height: 100%; font-family: var(--font-display); color: var(--brass-hi); }
 .spacer { flex: 1; }
 
@@ -82,23 +89,25 @@
 
 /* ================================================================ the table region */
 .table-region { position: relative; min-height: 0; overflow: hidden; }
-.pair-links { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
 .board { position: absolute; inset: 14px; z-index: 1; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--brass-lo) transparent; scrollbar-gutter: stable; }
+/* opponents along the top, the centre strip under them, my zone takes the rest: my animals pinned to the bottom,
+   their stacks growing up into the free middle */
 .board-in {
-  min-height: 100%; display: grid; gap: 8px 14px; padding: 10px 14px 12px; align-content: space-between;
-  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto;
+  min-height: 100%; display: grid; gap: 8px 14px; padding: 10px 14px 12px;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas: 'top' 'mid' 'me';
 }
 .board-in.has-left.has-right { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--side-w); grid-template-areas: 'top top top' 'left mid right' 'left me right'; }
 .board-in.has-left:not(.has-right) { grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-areas: 'top top' 'left mid' 'left me'; }
 .board-in.has-right:not(.has-left) { grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-areas: 'top top' 'mid right' 'me right'; }
-.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* (content height: a stretched side column would make the fit-to-height measure grow with the zoom) */
+.side { align-self: start; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .side.left { grid-area: left; }
 .side.right { grid-area: right; }
 .top-row { grid-area: top; display: flex; gap: 14px; justify-content: space-evenly; align-items: flex-start; min-width: 0; }
 .top-row:empty { display: none; }
 .center-cell { grid-area: mid; position: relative; display: grid; place-items: center; min-height: 0; }
-.my-zone { grid-area: me; display: flex; align-items: flex-start; justify-content: center; gap: 16px; min-width: 0; }
+.my-zone { grid-area: me; align-self: end; display: flex; align-items: flex-end; justify-content: center; gap: 16px; min-width: 0; }
 
 /* ================================================================ seats: plate + animals */
 .seat-zone { position: relative; display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
@@ -109,12 +118,18 @@
   transition: box-shadow 0.25s, border-color 0.25s, filter 0.3s;
 }
 .t-seat:hover { filter: brightness(1.1); }
-.seat-zone.stacked .t-seat { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 5px 10px; border-radius: 12px; }
+.seat-zone.stacked .t-seat { width: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; padding: 5px 9px; border-radius: 12px; }
+.seat-zone.stacked .seat-stats { gap: 7px; }
+/* a top seat's plate on one line even over two or three cards */
+.top-row .seat-zone.stacked .t-seat { gap: 3px 7px; padding: 4px 8px; }
+.top-row .seat-zone.stacked .seat-status { font-size: 12px; padding: 0 7px; height: 22px; }
+.top-row .seat-zone.stacked .seat-name { font-size: 14px; }
+.top-row .seat-zone.stacked .seat-score { font-size: 17px; }
 .seat-zone.stacked .seat-top { flex: 0 1 auto; min-width: 120px; max-width: 100%; }
 /* a top seat's plate: the number of animals is plain to see under it */
 .top-row .seat-zone.stacked .seat-count { display: none; }
 .seat-zone.stacked .seat-id { grid-template-columns: auto auto; align-items: baseline; column-gap: 8px; }
-.seat-zone.stacked .seat-status { margin-left: auto; padding: 0 12px; flex: none; }
+.seat-zone.stacked .seat-status { margin-left: auto; padding: 0 9px; flex: none; }
 .seat-zone.stacked .seat-score { font-size: 19px; }
 .t-seat.st-active, .my-plate.st-active, .t-seat.st-defend, .my-plate.st-defend { border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow), 0 0 30px rgba(255, 160, 30, 0.6); }
 .t-seat.st-pass { filter: brightness(0.85); }
@@ -142,7 +157,7 @@
 .queue-badge.active { background: var(--yellow); color: #2a1200; }
 .queue-badge.done { opacity: 0.55; }
 .seat-qbadge { position: absolute; top: -9px; left: -8px; z-index: 3; }
-.seat-animals { display: flex; flex-wrap: wrap; gap: 10px 8px; align-items: flex-end; min-width: 0; padding-top: 2px; }
+.seat-animals { --row-gap: 8px; position: relative; display: flex; flex-wrap: wrap; gap: 10px var(--row-gap); align-items: flex-end; min-width: 0; padding-top: 2px; }
 .seat-empty, .my-empty {
   align-self: center; padding: 14px 16px; border: 2px dashed rgba(255, 220, 160, 0.22); border-radius: 10px;
   color: #d8c7a8; font-size: 14px; text-shadow: 0 1px 2px #000;
@@ -161,17 +176,32 @@
   position: relative; flex: none; width: 176px; padding: 9px 11px 10px; display: grid; gap: 6px; border-radius: 14px;
   border-color: color-mix(in srgb, var(--pc) 55%, #6e4a2a);
 }
+/* a narrow middle (side seats): my plate is a slim strip on top of my row */
+.my-zone.plate-top { flex-direction: column; align-items: stretch; gap: 8px; }
+.table .my-zone.plate-top .my-plate { width: auto; align-self: center; display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-radius: 12px; }
+.my-zone.plate-top .my-score { font-size: 24px; }
+.my-zone.plate-top .seat-status { padding: 0 12px; }
 .my-who { font-family: var(--font-display); font-size: 13px; text-transform: uppercase; color: var(--yellow); line-height: 1; }
 .my-score { font-family: var(--font-display); font-size: 32px; line-height: 1; color: var(--yellow); text-shadow: 0 2px 0 #000, 0 0 12px rgba(255, 190, 40, 0.35); }
-.my-animals { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 14px 12px; min-width: 0; flex: 1; }
+.my-animals { --row-gap: 12px; position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 14px var(--row-gap); min-width: 0; flex: 1; }
+/* where a new animal would go (hovering «Животным слева / справа»): an empty card slot at that end of my row */
+.ghost-slot {
+  flex: none; width: var(--aw, 150px); height: calc((var(--aw, 150px) - 6px) * var(--art-r, 0.7) + 36px); display: grid; place-items: center; pointer-events: none;
+  border: 3px dashed rgba(255, 226, 122, 0.85); border-radius: 11px; background: rgba(255, 210, 58, 0.12);
+  box-shadow: 0 0 22px rgba(255, 190, 40, 0.45), inset 0 0 18px rgba(255, 190, 40, 0.25); animation: ghost-in 0.18s ease-out;
+}
+.ghost-slot.beyond { position: absolute; bottom: 0; }
+.ghost-slot span { font-family: var(--font-display); font-size: 16px; color: #ffe27a; text-shadow: 0 2px 0 #000, 0 0 8px #000; text-transform: uppercase; }
+@keyframes ghost-in { from { opacity: 0; transform: scale(0.92); } }
 
 /* ================================================================ animal: the printed card + trait headers above */
 /* every animal is the same printed back (cream, dark green frame, the lizard); whose it is shows in the backing
    of the owner's colour around the whole stack, the number badge and the seat plate */
 .animal {
-  --food-h: 26px; --sh: 28px; --card-ink: #0b5a2a; --cream: #eef3e3;
-  position: relative; width: var(--aw, 104px); flex: none; display: flex; flex-direction: column; transition: transform 0.15s, filter 0.2s;
+  --food-h: 26px; --sh: 28px; --shc: calc(var(--sh) * 0.66); --card-ink: #0b5a2a; --cream: #eef3e3;
+  position: relative; z-index: var(--zi, auto); width: var(--aw, 104px); flex: none; display: flex; flex-direction: column; transition: transform 0.15s, filter 0.2s;
 }
+.animal.stack-open { z-index: 70; }
 .animal.sz-lg { --food-h: 30px; --sh: 32px; }
 .animal.sz-sm { --food-h: 24px; --sh: 25px; }
 .animal::before {
@@ -247,17 +277,44 @@
 .chip.tone-yellow .chip-en { color: #c2461e; }
 .chip.tone-blue { background: linear-gradient(180deg, #d3edfb, #b7def5); color: #134f86; }
 .chip.tone-blue .chip-en { color: #1f78c2; }
-/* a pair trait: red arrows, the partner's number; side by side one header lies across both (LinksLayer) */
+/* a loose pair link (animals that are not neighbours, or neighbours on two lines): red arrows, the partner's number */
 .chip-pair {
   flex: none; z-index: 2; min-width: 22px; height: 18px; padding: 0 4px; border-radius: 999px;
   display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--tc); box-shadow: 0 0 0 1.5px var(--card-ink);
 }
 .chip.pair .chip-pic { display: none; }
-.chip[data-bridge='from'] { z-index: 4; left: calc(var(--aw, 104px) / 2 - 3px); width: calc(var(--aw, 104px) + var(--bridge-gap, 8px)); border-radius: 8px 8px 0 0; box-shadow: 0 -2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
-.chip[data-bridge='from'] .chip-pair { display: none; }
-.chip[data-bridge='from'] .chip-pic { display: block; }
-.chip[data-bridge='to'] { visibility: hidden; }
+/* the bridge lane right above the card: a pair card lies across the gap to the right neighbour, centred on it and
+   overlapping both cards like the printed «COMMUNICATION» card between two lizards; several stack up there */
+.a-lane { position: relative; z-index: 3; flex: none; }
+/* where no pair card lies, the lane is a shaded recess of the backing (the cards' edges under it) */
+.a-lane::before {
+  content: ''; position: absolute; inset: 0 3px; border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 35%, #1a0d04), color-mix(in srgb, var(--pc) 55%, #1a0d04));
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
+}
+.chip.bridge {
+  position: absolute; z-index: 4; left: calc(var(--aw, 104px) / 2 + var(--row-gap, 8px) / 2 + 3px); width: calc(var(--aw, 104px) - 6px);
+  border: 2px solid var(--card-ink); border-bottom: 0; border-radius: 8px 8px 0 0;
+  box-shadow: 0 -2px 7px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
 .chip-fat { flex: none; display: inline-flex; }
+/* a crowded stack: one-line headers, the Russian name only */
+.chip.thin { height: var(--shc); padding-top: 1px; padding-bottom: 0; }
+.chip.thin .chip-en { display: none; }
+.chip.thin .chip-pic { height: calc(var(--shc) - 4px); width: calc(var(--pic-w, 30px) * 0.7 - 4px); }
+.chip.thin .chip-food { font-size: 12px; padding: 0 3px; }
+.chip.thin .chip-titles { line-height: 1; }
+/* «+N ещё»: the folded rest of the stack; hover (a tap on touch) unfolds the whole stack over the table */
+.chip.a-more {
+  justify-content: center; cursor: pointer; font: 700 13px/1 var(--font); color: #fff3dc; letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #5a3d22, #38230f); border-color: #b38b48;
+}
+.chip.a-more:hover { filter: brightness(1.2); }
+.a-traits-pop {
+  position: absolute; z-index: 20; left: -1px; right: -1px; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr); padding: 6px 4px 0;
+  border-radius: 10px 10px 0 0; background: color-mix(in srgb, var(--pc) 70%, #1a0d04);
+  box-shadow: 0 0 0 2px var(--yellow), 0 -10px 26px rgba(0, 0, 0, 0.75);
+}
 .animal.sz-sm .chip { gap: 2px; padding-left: 3px; padding-right: 2px; }
 .animal.sz-sm .a-num { min-width: 19px; height: 19px; font-size: 12px; }
 .animal.sz-sm .a-badge { width: 19px; height: 19px; }
@@ -275,7 +332,7 @@
   background: #b86e00; color: #fff; font-family: var(--font-display); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
 .animal.t-first .a-art, .animal.selected .a-art { outline: 3px solid var(--yellow); outline-offset: 2px; box-shadow: 0 0 22px rgba(255, 210, 58, 0.9), 0 5px 12px rgba(0, 0, 0, 0.7); }
-.animal.selected { transform: translateY(-5px); z-index: 5; }
+.animal.selected { transform: translateY(-5px); z-index: 30; }
 .animal.actionable { cursor: pointer; }
 .animal.actionable .a-art { animation: actionable 1.6s ease-in-out infinite; }
 @keyframes actionable { 50% { box-shadow: 0 0 0 2px #ffe9a0, 0 0 16px rgba(255, 220, 120, 0.75); } }
@@ -297,6 +354,10 @@
   position: absolute; left: 50%; bottom: -12px; /* under the card: the headers above stay readable */ translate: -50% 0; padding: 1px 10px; border-radius: 999px; white-space: nowrap;
   background: #c4140a; color: #fff; font-family: var(--font-display); font-weight: 400; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
 }
+/* my animals lie at the very bottom of the table: their crosshair and label stay inside the card */
+.my-animals .aim-mark { bottom: -4px; left: -6px; right: -6px; }
+.my-animals .aim-mark svg { bottom: 6px; right: 6px; width: 34px; height: 34px; }
+.my-animals .aim-mark b { bottom: 8px; }
 @keyframes aim-pulse { 50% { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55), 0 0 34px rgba(255, 58, 42, 1), inset 0 0 26px rgba(255, 58, 42, 0.5); } }
 @keyframes aim-spin { to { rotate: 360deg; } }
 
@@ -400,7 +461,7 @@
 .dp-identity { display: flex; align-items: center; gap: 10px; flex: none; }
 .dp-duel { display: flex; align-items: center; gap: 6px; --aw: 86px; --art-r: 0.7; }
 .dp-duel .animal { pointer-events: none; }
-.dp-duel .a-traits { display: none; }
+.dp-duel .a-traits, .dp-duel .a-lane { display: none; }
 .dp-duel-arrow { font-size: 26px; color: #ff4a3a; text-shadow: 0 0 8px #ff4a3a; }
 .dp-text { min-width: 0; flex: 1; }
 .dp-turn-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #c8b292; }
@@ -443,23 +504,47 @@
 .action-none { font-size: 14px; color: var(--text-dim); padding: 4px; }
 
 /* ================================================================ hand dock */
+/* a computer: a dark column on the right of the table (phones: the dock along the bottom) */
 .hand-dock {
-  position: relative; z-index: 25; min-width: 0;
-  background: linear-gradient(180deg, rgba(26, 15, 8, 0.98), rgba(12, 7, 4, 0.99)); border-top: 2px solid var(--brass-lo);
-  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55), inset 0 6px 14px rgba(0, 0, 0, 0.6);
+  position: relative; z-index: 25; min-width: 0; min-height: 0;
+  background: linear-gradient(90deg, rgba(26, 15, 8, 0.98), rgba(12, 7, 4, 0.99)); border-left: 2px solid var(--brass-lo);
+  box-shadow: -6px 0 18px rgba(0, 0, 0, 0.55), inset 6px 0 14px rgba(0, 0, 0, 0.6);
 }
-.hand { position: relative; width: 100%; margin-top: 10px; }
-.hand-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #b9a58f; font-size: 15px; }
-.hand-spectator { display: grid; place-items: center; height: 100%; color: #b9a58f; font-size: 15px; }
-.hand-card { position: absolute; bottom: 9px; transform-origin: 50% 120%; transform: rotate(var(--rot)); transition: transform 0.15s ease-out; }
+.hand { position: relative; width: 100%; }
+.hand-empty { color: #b9a58f; font-size: 15px; text-align: center; padding: 18px 6px; line-height: 1.3; }
+.hand-spectator { display: grid; place-items: center; height: 100%; padding: 10px; text-align: center; color: #b9a58f; font-size: 15px; }
+.hand-card { position: relative; flex: none; }
 .hand-card.is-hidden { visibility: hidden; }
-.hand-face { width: 100%; height: 100%; cursor: pointer; transition: transform 0.15s, box-shadow 0.15s; border-radius: 9px; }
-.hand-card:hover, .hand-card.open { transform: none; }
-.hand-card:hover .hand-face, .hand-card.open .hand-face { transform: translateY(-20px); }
+.hand-face { width: 100%; height: 100%; cursor: pointer; transition: box-shadow 0.15s; border-radius: 9px; }
 .hand-card.playable .pc { box-shadow: 0 0 0 1px #4e3620, 0 0 0 3px var(--yellow), 0 0 16px rgba(255, 190, 40, 0.6); }
-.hand-card.selected .hand-face { transform: translateY(-26px); }
 .hand-card.selected .pc { box-shadow: 0 0 0 3px var(--orange), 0 0 22px var(--orange); }
-.hpeek { position: absolute; left: 50%; bottom: calc(100% - 46px); z-index: 80; display: grid; gap: 6px; justify-items: stretch; }
+/* the column: the cards overlap like a fan held upright — every card shows its header(s), the last one is whole */
+.hand.col { height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; }
+.hand-head { flex: none; display: flex; align-items: baseline; justify-content: center; gap: 6px; font-family: var(--font-display); font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brass-hi); }
+.hand-head b { font-weight: 400; font-size: 19px; color: var(--yellow); }
+.hand-list {
+  flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--brass-lo) transparent;
+  display: flex; flex-direction: column; align-items: center; padding: 6px 4px 14px 10px;
+}
+.hand.col .hand-card { width: var(--cw); left: 0; transition: left 0.12s ease-out; }
+/* the whole last card gives way first when the column is short: its picture gets lower, the headers stay */
+.hand.col .hand-card.last { flex: 0 1 auto; min-height: calc(var(--cw) * 0.62); }
+.hand.col .hand-card.last .pc { min-height: 0; }
+.hand.col .hand-card:hover, .hand.col .hand-card.open { left: -8px; }
+.hand.col .hand-card.selected { left: -12px; }
+/* a card under the next one: its top only — the header and, for two traits, «или» and the second header */
+.pc.ctop {
+  height: auto; padding-bottom: calc(var(--cw) * 0.035); gap: calc(var(--cw) * 0.012); border-bottom: 0; border-radius: calc(var(--cw) * 0.07) calc(var(--cw) * 0.07) 0 0;
+  box-shadow: 0 0 0 1px #000, 0 -3px 7px rgba(0, 0, 0, 0.5);
+}
+.pc.ctop .pc-or { padding-block: 1px; }
+.hand-card.top.playable .pc { box-shadow: 0 0 0 1px #4e3620, 0 0 0 3px var(--yellow), 0 -4px 14px rgba(255, 190, 40, 0.5); }
+.hand-card.top.selected .pc { box-shadow: 0 0 0 3px var(--orange), 0 -4px 18px var(--orange); }
+/* a long hand: one-line headers (the Russian names), then the column scrolls */
+.hand.col.thin .pc-en { display: none; }
+.hand.col.thin .pc.ctop .pc-head { min-height: 0; }
+.hand.col.thin .pc.ctop .pc-or { font-size: 11px; }
+.hpeek { position: fixed; z-index: 80; display: grid; gap: 6px; justify-items: stretch; }
 .hpeek-card { cursor: zoom-in; border-radius: 14px; box-shadow: 0 0 0 2px var(--yellow), 0 16px 40px rgba(0, 0, 0, 0.85); }
 .hpeek-btns { display: grid; gap: 6px; }
 .hpeek-btn { font-size: 15px; padding: 9px 12px; }
@@ -566,6 +651,9 @@
 .aloupe-card .chip-en { font-size: 10px; }
 .aloupe-panel { width: 330px; padding: 12px 15px 14px; display: grid; gap: 7px; border: 3px solid var(--brass) !important; border-radius: 10px !important; font-size: 15px; line-height: 1.3; }
 .aloupe.phone .aloupe-panel { width: min(340px, calc(100vw - 16px)); }
+.aloupe-panel.many { width: min(620px, calc(100vw - 260px)); }
+.aloupe-panel.many .aloupe-traits { grid-template-columns: 1fr 1fr; align-items: start; }
+.aloupe-panel.many .tline-text { font-size: 13px; }
 .aloupe-head { display: flex; align-items: baseline; gap: 8px; }
 .aloupe-head b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1.1; }
 .aloupe-head small { color: var(--ink-dim); font-size: 14px; }
@@ -646,8 +734,8 @@
 
 /* ================================================================ journal drawer (ЭСБМ chat, tab «Игра») */
 .journal {
-  position: fixed; z-index: 90; right: 10px; top: 62px; width: min(440px, calc(100vw - 20px));
-  height: max(240px, calc(100vh - 62px - var(--dock-h, 200px) - 12px));
+  position: fixed; z-index: 90; right: calc(var(--hand-w, 0px) + 10px); top: 62px; width: min(440px, calc(100vw - 20px));
+  height: max(240px, calc(100vh - 62px - var(--dock-h, 0px) - 12px));
   display: grid; grid-template-rows: auto minmax(0, 1fr); border-radius: 12px !important; font-size: 15px;
 }
 .journal-tabs { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgba(80, 50, 20, 0.35); }
@@ -752,7 +840,9 @@
 /* ================================================================ short computer windows (1280×720, 1366×768) */
 /* below 960 px of height the centre is one row (the queue joins it; the phase is in the top bar); below 820 also
    thin wood margins, thinner strips and a compact plate */
-.table.cc .center-head { display: none; }
+.table.cc .center-head { max-width: 190px; }
+.table.cc .center-title { font-size: 19px; }
+.table.cc .center-sub { font-size: 13px; }
 .table.cc .center-row { gap: 12px; }
 .table.cc .piles { gap: 10px; }
 .table.cc .pile-card { width: 36px; height: 50px; }
@@ -774,17 +864,14 @@
 .table.short .animal.sz-lg .chip-en { font-size: 9px; }
 .table.short .seat-zone.stacked .t-seat { padding: 3px 10px; }
 
-/* the hand outside development: the cards tuck into a slim dock, only their tops show; hover still enlarges */
-.hand.tucked { height: 100%; margin-top: 0; overflow: visible; }
-.hand.tucked .hand-card { bottom: auto; top: 9px; }
-.hand.tucked .hand-card:hover .hand-face, .hand.tucked .hand-card.open .hand-face { transform: translateY(-14px); }
 
 /* ================================================================ tablet */
 .bp-tablet .tb-medals { display: none; }
 .bp-tablet .tb-phase { font-size: 16px; }
 
 /* ================================================================ phone (ЭСБМ refs 06/07) */
-.bp-phone { grid-template-rows: auto minmax(0, 1fr) var(--dock-h, 120px); }
+.bp-phone { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) var(--dock-h, 120px); }
+.bp-phone > .hand-dock { grid-column: 1; grid-row: 3; border-left: 0; border-top: 2px solid var(--brass-lo); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55), inset 0 6px 14px rgba(0, 0, 0, 0.6); }
 .topbar.narrow { gap: 8px; padding: 6px 8px; min-height: 56px; }
 .topbar.narrow .tb-status { max-width: none; column-gap: 8px; }
 .topbar.narrow .tb-round { font-size: 12px; padding-right: 8px; }
@@ -852,7 +939,7 @@
 /* the hand: a row of cards that scrolls sideways inside the dock */
 .hand.row { display: flex; gap: 6px; height: 100%; margin: 0; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; align-items: center; }
 .hand.row .hand-card { position: relative; bottom: auto; flex: none; transform: none; cursor: pointer; }
-.hand.row .hand-empty { position: static; flex: 1; }
+.hand.row .hand-empty { flex: 1; padding: 0; }
 .bp-phone .journal { top: 64px; height: calc(100dvh - 64px - var(--dock-h) - 10px); }
 .bp-phone .book-grid { padding: 8px; gap: 8px; }
 .bp-phone .modal { padding: 12px 10px; }
