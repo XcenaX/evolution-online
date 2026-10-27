@@ -327,6 +327,19 @@ describe('Specialization', () => {
     expect(s.log.some((e) => e.e === 'specialized' && e.trait === 'specA')).toBe(true);
     expect(canPlayTrait(s, 'A', 'specB', s.animals[a])).toBe(false);
   });
+
+  it('house rule: once per feeding phase, even if the animal is still hungry', () => {
+    let s = fly(feeding(table(2), 5));
+    const a = animal(s, 'A', ['specA', 'big']);
+    const b = animal(s, 'B');
+    // with nothing else to do, each sub-turn closes by itself
+    s = run(s, { t: 'specialize', by: 'A', animal: a });
+    s = run(s, { t: 'takeFood', by: 'B', animal: b });
+    expect(s.players[s.current].id).toBe('A');
+    expect(s.animals[a]).toMatchObject({ food: 1, specUsed: true });
+    expect(acts(s, 'A', 'specialize')).toEqual([]);
+    expect(acts(s, 'A', 'takeFood')).toHaveLength(1);
+  });
 });
 
 describe('Trematode', () => {

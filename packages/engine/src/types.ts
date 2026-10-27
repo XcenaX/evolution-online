@@ -46,6 +46,8 @@ export interface Animal {
   shelled?: boolean;
   /** Viviparous: gave birth this turn. */
   vivUsed?: boolean;
+  /** Specialization: took its token this turn (our house rule: once per feeding phase). */
+  specUsed?: boolean;
   /** Extra food need from hostile pair parasites (Trematode) on this animal: +1 per card. */
   pairNeed?: number;
   // «Континенты»

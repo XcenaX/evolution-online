@@ -323,7 +323,7 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
       if (has(a, 'metamorphose')) for (const card of droppable(s, a)) out.push({ t: 'metamorphose', by: pid, animal: a.id, card });
       const spec = specOf(a);
       // with the Continents the two types are one: any other Specialization in the location blocks it
-      if (spec && !all.some((o) => o.id !== a.id && sameLocation(s, a, o) && (cont ? specOf(o) : has(o, spec)))) out.push({ t: 'specialize', by: pid, animal: a.id });
+      if (spec && !a.specUsed && !all.some((o) => o.id !== a.id && sameLocation(s, a, o) && (cont ? specOf(o) : has(o, spec)))) out.push({ t: 'specialize', by: pid, animal: a.id });
     }
     for (const card of s.shells ?? []) for (const a of mine) if (canPlayTrait(s, pid, 'shell', a)) out.push({ t: 'takeShell', by: pid, card, animal: a.id });
     for (const a of mine) {
@@ -540,6 +540,7 @@ export function apply(state: GameState, intent: Intent): GameState {
     case 'specialize': {
       const a = s.animals[intent.animal];
       const spec = specOf(a)!;
+      a.specUsed = true;
       emit(s, { e: 'specialized', animal: a.id, trait: spec });
       // a red token, but not from the bank: Communication stays silent, nobody can ambush it
       schedule(s, { k: 'gain', animal: a.id, color: 'red', fromBank: false, via: spec });
@@ -753,6 +754,7 @@ function carryUsage(from: Animal, to: Animal, trait: TraitId) {
   if (trait === 'inkCloud') to.inkUsed ||= !!from.inkUsed;
   if (trait === 'intellect') to.intellectUsed ||= !!from.intellectUsed;
   if (trait === 'viviparous') to.vivUsed ||= !!from.vivUsed;
+  if (trait === 'specA' || trait === 'specB') to.specUsed ||= !!from.specUsed;
   if (trait === 'grazing') to.grazingUsed ||= from.grazingUsed;
   if (trait === 'homeothermy') to.homeoUsed ||= !!from.homeoUsed;
   if (trait === 'migration' || trait === 'flight') to.migrated ||= !!from.migrated;
@@ -1339,7 +1341,7 @@ function afterExtinction(s: GameState): void {
     a.hibernatedLastTurn = a.hibernating;
     a.hibernating = false;
     a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = a.shyAttacked = a.homeoUsed = false;
-    a.intellectUsed = a.inkUsed = a.shelled = a.vivUsed = false;
+    a.intellectUsed = a.inkUsed = a.shelled = a.vivUsed = a.specUsed = false;
     if (cont) a.paralysed = a.migrated = false;
   }
   for (const l of s.links) l.turnUsed = false;

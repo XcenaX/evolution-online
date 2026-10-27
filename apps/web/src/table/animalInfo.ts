@@ -22,6 +22,7 @@ export function stateLines(a: Animal): string[] {
   if (a.shelled) out.push('В раковине до конца хода: не атакуется и не ест');
   if (a.inkUsed) out.push('Чернила потрачены');
   if (a.intellectUsed) out.push('Интеллект потрачен');
+  if (a.specUsed) out.push('Специализация потрачена до следующего хода');
   if (a.pairNeed) out.push(`Трематоды: +${a.pairNeed} к еде`);
   // «Континенты»
   if (a.loc) out.push(a.loc === 'ocean' ? 'Живёт в Океане: +1 очко в конце' : `Живёт: ${LOC_NAMES[a.loc]}`);
