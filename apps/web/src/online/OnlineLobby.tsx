@@ -251,7 +251,14 @@ export function OnlineLobby({ onGame, onBack }: OnlineLobbyProps) {
           </div>
           <div className="olb-sets">
             <span className="olb-label">Части</span>
-            <SetPicker sets={normalSets(room.sets)} onChange={(sets) => act(session?.setSets(sets))} />
+            <SetPicker
+              sets={normalSets(room.sets)}
+              onChange={(sets) => act(session?.setSets(sets))}
+              short={room.short}
+              onShort={(short) => act(session?.setShort(short))}
+              gambler={room.gambler}
+              onGambler={(gambler) => act(session?.setGambler(gambler))}
+            />
           </div>
           <button className="olb-primary" disabled={!ready} onClick={() => act(session?.start())}>
             Начать игру
@@ -262,7 +269,7 @@ export function OnlineLobby({ onGame, onBack }: OnlineLobbyProps) {
         <div className="olb-card">
           <div className="olb-sets">
             <span className="olb-label">Части (выбирает хозяин)</span>
-            <SetPicker sets={normalSets(room.sets)} readOnly />
+            <SetPicker sets={normalSets(room.sets)} short={room.short} gambler={room.gambler} readOnly />
           </div>
           <p className="olb-hint">Ждём, пока хозяин начнёт игру…</p>
         </div>

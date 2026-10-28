@@ -159,9 +159,17 @@ export function attachSockets(io: EvoServer, rooms: RoomManager) {
       const { room, pid } = here(s);
       room.setSets(pid, p?.sets);
     });
+    on('room:short', (p) => {
+      const { room, pid } = here(s);
+      room.setShort(pid, p?.short);
+    });
+    on('room:gambler', (p) => {
+      const { room, pid } = here(s);
+      room.setGambler(pid, p?.gambler);
+    });
     on('room:start', (p) => {
       const { room, pid } = here(s);
-      room.start(pid, p?.sets ?? room.sets);
+      room.start(pid, p?.sets ?? room.sets, p?.short ?? room.short, p?.gambler ?? room.gambler);
     });
     on('room:replace', (p) => {
       const { room, pid } = here(s);

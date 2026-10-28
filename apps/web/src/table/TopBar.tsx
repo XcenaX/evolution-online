@@ -47,10 +47,12 @@ function SettingsMenu({ close }: { close: () => void }) {
   const speed = useDirector((s) => s.speed);
   const playing = useDirector((s) => s.playing);
   const sets = useDirector((s) => s.view?.sets) ?? ['base'];
+  const short = useDirector((s) => !!s.view?.short);
+  const gambler = useDirector((s) => !!s.view?.gambler);
   return (
     <div className="tb-settings">
       <div className="tb-set-title">Части в колоде</div>
-      <SetTags sets={sets} />
+      <SetTags sets={sets} short={short} gambler={gambler} />
       <div className="tb-set-title">Скорость показа ходов</div>
       <div className="seg">
         {([1, 2, 4] as Speed[]).map((x) => (
@@ -115,7 +117,7 @@ export function TopBar(props: {
   return (
     <header className={`topbar panel-wood ${props.phone ? 'narrow' : ''}`}>
       {props.code && !props.phone && <TableCode code={props.code} />}
-      <div className="tb-round" data-tip={`Части: ${(view.sets ?? ['base']).map((s) => SETS[s]).join(', ')}`}>
+      <div className="tb-round" data-tip={`Части: ${(view.sets ?? ['base']).map((s) => SETS[s]).join(', ')}${view.short ? ' · быстрая партия' : ''}${view.gambler ? ' · режим гэмблера' : ''}`}>
         <span>Ход {view.turn}</span>
         <span>{ph}</span>
       </div>

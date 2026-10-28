@@ -321,6 +321,14 @@ export class OnlineSession {
   setSets(sets: CardSet[]) {
     return this.call('room:sets', { sets });
   }
+  /** Host: a short game (half of every kind of card) or the full deck. */
+  setShort(short: boolean) {
+    return this.call('room:short', { short });
+  }
+  /** Host: gambler mode on or off (on brings «Время летать» in). */
+  setGambler(gambler: boolean) {
+    return this.call('room:gambler', { gambler });
+  }
   start(sets?: CardSet[]) {
     return this.call('room:start', sets ? { sets } : {});
   }

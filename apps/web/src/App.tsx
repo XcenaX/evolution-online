@@ -15,6 +15,8 @@ function botGame(s: BotSetup): GameSource {
     me: { id: 'me', name: 'Ты' },
     bots: Array.from({ length: s.count }, (_, i) => ({ name: BOT_NAMES[i], kind: s.kind })),
     sets: s.sets,
+    short: s.short,
+    gambler: s.gambler,
   });
 }
 

@@ -12,6 +12,7 @@ import {
   isFed,
   legalActions,
   need,
+  traitCount,
   type Animal,
   type GameState,
   type Intent,
@@ -116,6 +117,8 @@ function preyScore(s: GameState, pid: Pid, target: Animal, ignore?: string): num
   if (has(target, 'tailLoss') && ignore !== 'tailLoss') v -= 1;
   if (has(target, 'inkCloud') && !target.inkUsed && ignore !== 'inkCloud') v -= 1.5;
   if (has(target, 'shell') && ignore !== 'shell') v -= 1.5;
+  // gambler: any bare animal may be an Anglerfish (only what everybody sees, no peeking at the card)
+  if (s.gambler && target.owner !== pid && traitCount(s, target) === 0) v -= 2;
   return v;
 }
 

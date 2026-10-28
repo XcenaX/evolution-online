@@ -79,6 +79,48 @@ describe('lobby', () => {
     expect((await host.call('room:sets', { sets: ['base'] })).ok).toBe(false);
   });
 
+  it('a short game picked in the lobby: everybody sees it, the deck is halved, the snapshot keeps it', async () => {
+    const s = await boot();
+    const host = await client(s, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    const guest = await client(s, 'Боб');
+    expect((await guest.join(created.code)).ok).toBe(true);
+    expect(guest.room?.short).toBe(false);
+    expect((await guest.call('room:short', { short: true })).ok).toBe(false);
+    expect((await host.call('room:short', { short: 'yes' as never })).ok).toBe(false);
+    expect((await host.call('room:sets', { sets: ['base', 'fly'] })).ok).toBe(true);
+    expect((await host.call('room:short', { short: true })).ok).toBe(true);
+    await until(() => guest.room?.short === true, 'the guest sees the short game');
+    expect((await host.call('room:start', {})).ok).toBe(true);
+    const room = s.built.rooms.get(created.code)!;
+    expect(room.state!.short).toBe(true);
+    expect(cardCount(room.state!)).toBe((84 + 42) / 2);
+    expect(room.snapshot().short).toBe(true);
+    expect((await host.call('room:short', { short: false })).ok).toBe(false);
+  });
+
+  it('gambler mode picked in the lobby keeps «Время летать» in and adds the Anglerfish', async () => {
+    const s = await boot();
+    const host = await client(s, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    const guest = await client(s, 'Боб');
+    expect((await guest.join(created.code)).ok).toBe(true);
+    expect(guest.room?.gambler).toBe(false);
+    expect((await guest.call('room:gambler', { gambler: true })).ok).toBe(false);
+    expect((await host.call('room:gambler', { gambler: true })).ok).toBe(true);
+    await until(() => guest.room?.gambler === true && guest.room.sets.includes('fly'), 'the guest sees gambler mode with «Время летать»');
+    // while the mode is on, «Время летать» cannot be taken out
+    expect((await host.call('room:sets', { sets: ['base'] })).ok).toBe(true);
+    await until(() => !!host.room?.sets.includes('fly'), 'fly stays in');
+    expect((await host.call('room:start', {})).ok).toBe(true);
+    const room = s.built.rooms.get(created.code)!;
+    expect(room.state!.gambler).toBe(true);
+    expect(cardCount(room.state!)).toBe(84 + 42 + 12);
+    expect(room.snapshot().gambler).toBe(true);
+  });
+
   it('starts a «Континенты» game: 10 cards each, animals in locations', async () => {
     const s = await boot();
     const host = await client(s, 'Алиса');

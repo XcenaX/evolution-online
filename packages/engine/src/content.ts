@@ -208,6 +208,28 @@ export const deckFor = (sets: CardSet[]): [number, CardDef][] => sets.flatMap((s
 
 export const CARD_DEFS: Record<string, CardDef> = Object.fromEntries(Object.values(DECKS).flatMap((l) => l.map(([, d]) => [d.id, d])));
 
+/** Short game: half of every kind of card, as the rules advise for two players, so every trait still turns up.
+ *  Odd stacks round up and down in turn (the deck stays a half), a single card always stays. */
+export function halveDeck(list: [number, CardDef][]): [number, CardDef][] {
+  const merged = new Map<string, [number, CardDef]>();
+  for (const [n, d] of list) {
+    const m = merged.get(d.id);
+    if (m) m[0] += n;
+    else merged.set(d.id, [n, d]);
+  }
+  let odd = 0;
+  return [...merged.values()].map(([n, d]) => [n % 2 ? Math.max(1, (n + (odd++ % 2 ? -1 : 1)) / 2) : n / 2, d]);
+}
+
+/** Gambler mode: this many Anglerfish on top of the four of «Время летать». */
+export const GAMBLER_ANGLERS = 12;
+
+/** The deck list of a game: its sets, the gambler's Anglerfish, then halved for a short game. */
+export function deckForGame(sets: CardSet[], o: { short?: boolean; gambler?: boolean } = {}): [number, CardDef][] {
+  const list = o.gambler ? [...deckFor(sets), [GAMBLER_ANGLERS, card('anglerfish')] as [number, CardDef]] : deckFor(sets);
+  return o.short ? halveDeck(list) : list;
+}
+
 export function buildDeck(list: [number, CardDef][] = DECK_BASE): string[] {
   const out: string[] = [];
   for (const [n, d] of list) for (let i = 0; i < n; i++) out.push(d.id);

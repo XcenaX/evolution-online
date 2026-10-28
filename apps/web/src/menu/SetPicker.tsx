@@ -1,7 +1,9 @@
-// «Части»: which card sets make the deck — the base set (always), the gift cards, «Время летать», «Континенты».
+// «Части»: which card sets make the deck — the base set (always), the gift cards, «Время летать», «Континенты» —
+// how long the game is (the full deck or half of every kind of card) and the gambler mode (lots of Anglerfish).
 // Used by the start menu and by the host in the online lobby.
-import { SETS, type CardSet } from '@evo/engine';
+import { GAMBLER_ANGLERS, SETS, buildDeck, deckForGame, type CardSet } from '@evo/engine';
 import { traitArt } from '../art/print';
+import { plural } from '../text';
 import type { TraitId } from '@evo/engine';
 import './sets.css';
 
@@ -18,20 +20,47 @@ export function normalSets(sets: unknown): CardSet[] {
   return PARTS.map((p) => p.set).filter((s) => s === 'base' || list.includes(s));
 }
 
-export const cardsIn = (sets: CardSet[]) => PARTS.filter((p) => sets.includes(p.set)).reduce((n, p) => n + p.cards, 0);
+/** The gambler plays with the Anglerfish of «Время летать»: turning the mode on brings that part in. */
+export const withGambler = (sets: CardSet[], gambler: boolean): CardSet[] => (gambler ? normalSets([...sets, 'fly']) : sets);
 
-export function SetPicker({ sets, onChange, readOnly = false }: { sets: CardSet[]; onChange?: (s: CardSet[]) => void; readOnly?: boolean }) {
+export const cardsIn = (sets: CardSet[], o: { short?: boolean; gambler?: boolean } = {}) => buildDeck(deckForGame(sets, o)).length;
+
+const cards = (n: number) => `${n} ${plural(n, 'карта', 'карты', 'карт')}`;
+
+export function SetPicker({
+  sets,
+  onChange,
+  short = false,
+  onShort,
+  gambler = false,
+  onGambler,
+  readOnly = false,
+}: {
+  sets: CardSet[];
+  onChange?: (s: CardSet[]) => void;
+  short?: boolean;
+  onShort?: (short: boolean) => void;
+  gambler?: boolean;
+  onGambler?: (gambler: boolean) => void;
+  readOnly?: boolean;
+}) {
+  const locked = (s: CardSet) => s === 'base' || (gambler && s === 'fly');
   const toggle = (s: CardSet) => {
-    if (readOnly || s === 'base' || !onChange) return;
+    if (readOnly || locked(s) || !onChange) return;
     onChange(normalSets(sets.includes(s) ? sets.filter((x) => x !== s) : [...sets, s]));
   };
+  const pickShort = (v: boolean) => {
+    if (!readOnly && onShort && v !== short) onShort(v);
+  };
   const extra = sets.some((s) => s !== 'base');
+  const total = cardsIn(sets, { short, gambler });
+  const anglers = buildDeck(deckForGame(sets, { short, gambler })).filter((c) => c === 'anglerfish').length;
   return (
     <div className={`sets ${readOnly ? 'ro' : ''}`}>
       <div className="sets-chips" role="group" aria-label="Части">
         {PARTS.map((p) => {
           const on = sets.includes(p.set);
-          const fixed = p.set === 'base';
+          const fixed = locked(p.set);
           return (
             <button
               key={p.set}
@@ -40,7 +69,7 @@ export function SetPicker({ sets, onChange, readOnly = false }: { sets: CardSet[
               aria-pressed={on}
               disabled={readOnly || fixed}
               onClick={() => toggle(p.set)}
-              title={p.note}
+              title={p.set === 'fly' && gambler ? 'Нужно гэмблеру: в этой части удильщики' : p.note}
             >
               <span className="set-box" aria-hidden>
                 {on ? '✓' : ''}
@@ -49,24 +78,53 @@ export function SetPicker({ sets, onChange, readOnly = false }: { sets: CardSet[
               <span className="set-text">
                 <b>{SETS[p.set]}</b>
                 <small>
-                  {p.cards} карт · {p.note}
+                  {p.cards} карт · {p.set === 'fly' && gambler ? 'нужна гэмблеру' : p.note}
                 </small>
               </span>
             </button>
           );
         })}
       </div>
+      <div className="sets-len" role="group" aria-label="Длина партии">
+        <button type="button" className={!short ? 'on' : ''} aria-pressed={!short} disabled={readOnly} onClick={() => pickShort(false)}>
+          <b>Долгая</b>
+          <small>вся колода</small>
+        </button>
+        <button type="button" className={short ? 'on' : ''} aria-pressed={short} disabled={readOnly} onClick={() => pickShort(true)}>
+          <b>Быстрая</b>
+          <small>половина колоды</small>
+        </button>
+      </div>
+      <button
+        type="button"
+        className={`set-chip set-gambler ${gambler ? 'on' : ''}`}
+        aria-pressed={gambler}
+        disabled={readOnly}
+        onClick={() => !readOnly && onGambler?.(!gambler)}
+        title="Удильщик вскрывается, только если напали на него самого — угадай, кто из пустых зверей с зубами"
+      >
+        <span className="set-box" aria-hidden>
+          {gambler ? '✓' : ''}
+        </span>
+        <img src={traitArt('anglerfish')} alt="" draggable={false} />
+        <span className="set-text">
+          <b>Режим гэмблера</b>
+          <small>+{GAMBLER_ANGLERS} удильщиков · защищают только себя</small>
+        </span>
+      </button>
       <p className="sets-hint">
-        В колоде {cardsIn(sets)} карт.
+        {short ? `В колоде ${cards(total)} из ${cardsIn(sets, { gambler })}: от каждого вида половина — все свойства на месте.` : `В колоде ${cards(total)}.`}
+        {gambler ? ` Удильщиков ${anglers}: нападая на пустое животное, гадаешь — обед это или удильщик.` : ''}
         {sets.includes('continents') ? ' С Континентами у каждого 10 карт в руке.' : ''}
-        {extra ? ' С дополнениями вдвоём-втроём партия длинная — правила советуют играть половиной колоды.' : ''}
+        {extra && !short ? ' С дополнениями партия длинная — попробуй быструю.' : ''}
+        {short && !extra ? ' С одним базовым набором быстрая партия впятером и больше — всего 1–2 хода.' : ''}
       </p>
     </div>
   );
 }
 
 /** The active parts as small tags (the table header, the game over window, the lobby for guests). */
-export function SetTags({ sets }: { sets: CardSet[] }) {
+export function SetTags({ sets, short = false, gambler = false }: { sets: CardSet[]; short?: boolean; gambler?: boolean }) {
   return (
     <span className="sets-tags">
       {normalSets(sets).map((s) => (
@@ -74,6 +132,8 @@ export function SetTags({ sets }: { sets: CardSet[] }) {
           {SETS[s]}
         </span>
       ))}
+      {short && <span className="sets-tag short">Быстрая</span>}
+      {gambler && <span className="sets-tag gambler">Гэмблер</span>}
     </span>
   );
 }

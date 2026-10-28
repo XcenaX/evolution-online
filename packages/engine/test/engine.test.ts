@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apply, applyWithFrames, buildDeck, canAttack, cardCount, createGame, deckFor, legalActions, need, scoreOf, viewFor, type GameState } from '../src';
+import { apply, applyWithFrames, buildDeck, canAttack, cardCount, createGame, deckFor, halveDeck, legalActions, need, scoreOf, viewFor, type CardSet, type GameState } from '../src';
 import { animal, feeding, hand, link, run, table } from './harness';
 
 const eaten = (s: GameState, id: number) => !s.animals[id];
@@ -16,6 +16,21 @@ describe('setup', () => {
   it('is deterministic by seed', () => {
     const mk = () => createGame({ seed: 42, players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
     expect(mk().deck).toEqual(mk().deck);
+  });
+
+  it('short game: half of every kind of card, none of them lost', () => {
+    const all = ['base', 'gift', 'fly', 'continents'] as const;
+    const kinds = (deck: string[]) => new Set(deck);
+    for (const sets of [['base'], ['base', 'gift'], [...all]] as CardSet[][]) {
+      const full = buildDeck(deckFor(sets));
+      const half = buildDeck(halveDeck(deckFor(sets)));
+      expect(half.length).toBe(Math.round(full.length / 2));
+      expect(kinds(half)).toEqual(kinds(full));
+    }
+    const s = createGame({ seed: 1, sets: [...all], short: true, players: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }] });
+    expect(cardCount(s)).toBe(93);
+    expect(s.short).toBe(true);
+    expect(viewFor(s, 'A').short).toBe(true);
   });
 });
 

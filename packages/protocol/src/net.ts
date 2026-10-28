@@ -42,6 +42,10 @@ export interface RoomState {
   finished: boolean;
   /** Card sets of the game: picked by the host in the lobby (everybody sees them), fixed at the start. */
   sets: CardSet[];
+  /** Short game (half of every kind of card): picked by the host next to the sets. */
+  short: boolean;
+  /** Gambler mode (12 more Anglerfish, each guarding only itself; «Время летать» always in): picked by the host. */
+  gambler: boolean;
   minSeats: number;
   maxSeats: number;
   /** The seat of the viewer (null: a spectator). */
@@ -90,8 +94,12 @@ export interface C2S {
   'room:remove': { pid: Pid };
   /** Host, before the start: the card sets of the game (must include 'base'). */
   'room:sets': { sets: CardSet[] };
-  /** `sets` must include 'base'; defaults to the sets picked in the lobby. */
-  'room:start': { sets?: CardSet[] };
+  /** Host, before the start: a short game (half of every kind of card) or the full deck. */
+  'room:short': { short: boolean };
+  /** Host, before the start: gambler mode on or off (on adds «Время летать» to the sets). */
+  'room:gambler': { gambler: boolean };
+  /** `sets` must include 'base'; `sets`, `short` and `gambler` default to what was picked in the lobby. */
+  'room:start': { sets?: CardSet[]; short?: boolean; gambler?: boolean };
   /** Host: turn an absent human seat into a bot (only after the player is gone for a minute). */
   'room:replace': { pid: Pid };
   'game:intent': { intent: Intent };
@@ -110,6 +118,8 @@ export interface C2SAck {
   'room:addBot': Ack;
   'room:remove': Ack;
   'room:sets': Ack;
+  'room:short': Ack;
+  'room:gambler': Ack;
   'room:start': Ack;
   'room:replace': Ack;
   'game:intent': Ack;

@@ -12,6 +12,8 @@ const games = Number(arg('games', '200'));
 const [pMin, pMax] = arg('players', '2-4').split('-').map(Number);
 const kinds = arg('bots', 'heuristic,random').split(',') as BotKind[];
 const check = args.includes('--check');
+const short = args.includes('--short');
+const gambler = args.includes('--gambler');
 const seed0 = Number(arg('seed', '1'));
 const sets = arg('sets', 'base').split(',') as CardSet[];
 
@@ -24,7 +26,7 @@ const t0 = Date.now();
 for (let g = 0; g < games; g++) {
   const n = pMax ? pMin + (g % (pMax - pMin + 1)) : pMin;
   const lineup = Array.from({ length: n }, (_, i) => kinds[(i + g) % kinds.length]);
-  const run = playGame(seed0 + g, lineup, { check, sets });
+  const run = playGame(seed0 + g, lineup, { check, sets, short, gambler });
   steps += run.steps;
   if (run.error) {
     errors++;

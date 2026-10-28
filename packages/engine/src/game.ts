@@ -1,5 +1,5 @@
 // Game flow: setup, the four phases, intents and their legality.
-import { CARD_DEFS, TRAITS, buildDeck, deckFor, type CardSet, type Loc, type PairTraitId, type TraitId } from './content';
+import { CARD_DEFS, TRAITS, buildDeck, deckForGame, type CardSet, type Loc, type PairTraitId, type TraitId } from './content';
 import { nextRandom, rollDie, seedFrom, shuffle } from './rng';
 import {
   asRevealed,
@@ -94,6 +94,10 @@ export interface NewGameOptions {
   deck?: string[];
   /** Card sets to build the deck from; defaults to the base set. */
   sets?: CardSet[];
+  /** Short game: half of every kind of card in the deck. */
+  short?: boolean;
+  /** Gambler mode: «Время летать» with 12 more Anglerfish, each turning up only when attacked itself. */
+  gambler?: boolean;
   /** Cards dealt at the start: 6, or 10 with the Continents. */
   handSize?: number;
 }
@@ -128,12 +132,16 @@ export function createGame(opts: NewGameOptions): GameState {
   const n = opts.players.length;
   if (n < 2 || n > 8) throw new Error('2–8 players');
   const seed = seedFrom(opts.seed);
-  const sets = opts.sets ?? ['base'];
-  const defs = [...(opts.deck ?? buildDeck(deckFor(sets)))];
+  // the gambler plays with the Anglerfish of «Время летать», so that part is always in
+  const asked = opts.sets ?? ['base'];
+  const sets: CardSet[] = opts.gambler && !asked.includes('fly') ? [...asked, 'fly'] : asked;
+  const defs = [...(opts.deck ?? buildDeck(deckForGame(sets, opts)))];
   const cards: Record<Cid, string> = {};
   const s: GameState = {
     seed,
     sets,
+    ...(opts.short ? { short: true } : {}),
+    ...(opts.gambler ? { gambler: true } : {}),
     rng: seed,
     players: opts.players.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot, hand: [], discard: [], animals: [], passed: false })),
     cards,
@@ -1113,8 +1121,8 @@ function defenseOptions(s: GameState, atk: Attack): DefenseOption[] {
   // Anglerfish: an animal without traits is attacked — a face-down Anglerfish without traits may turn up and strike
   if (traitCount(s, t) === 0) {
     const self = isHiddenAngler(s, t);
-    // (only one in the predator's location can strike it)
-    const anglers = self ? [t] : player(s, t.owner).animals.map((id) => s.animals[id]).filter((a) => isHiddenAngler(s, a) && sameLocation(s, a, pred));
+    // (only one in the predator's location can strike it; the gambler's Anglerfish guards nobody but itself)
+    const anglers = self ? [t] : s.gambler ? [] : player(s, t.owner).animals.map((id) => s.animals[id]).filter((a) => isHiddenAngler(s, a) && sameLocation(s, a, pred));
     for (const ang of anglers) {
       const ignores = attackChoices(s, asRevealed(ang), pred, { intellect: true });
       // turning up stops the attack even when the strike itself is impossible

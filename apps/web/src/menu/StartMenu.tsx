@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import type { BotKind } from '@evo/bots';
 import { LizardBack, TraitPic } from '../art/print';
 import type { CardSet, TraitId } from '@evo/engine';
-import { SetPicker, normalSets } from './SetPicker';
+import { SetPicker, normalSets, withGambler } from './SetPicker';
 import './menu.css';
 
 export interface BotSetup {
@@ -12,6 +12,10 @@ export interface BotSetup {
   kind: BotKind;
   /** Card sets of the deck (the base one always among them). */
   sets: CardSet[];
+  /** Short game: half of every kind of card. */
+  short: boolean;
+  /** Gambler mode: lots of Anglerfish, each guarding only itself. */
+  gambler: boolean;
 }
 
 const KEY = 'evo.bots';
@@ -20,11 +24,17 @@ export function savedSetup(): BotSetup {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '');
     if (v && v.count >= 1 && v.count <= 7 && (v.kind === 'heuristic' || v.kind === 'random'))
       // (older saves had a «gift» flag instead of the list of sets)
-      return { count: v.count, kind: v.kind, sets: normalSets(v.sets ?? (v.gift ? ['base', 'gift'] : ['base'])) };
+      return {
+        count: v.count,
+        kind: v.kind,
+        sets: withGambler(normalSets(v.sets ?? (v.gift ? ['base', 'gift'] : ['base'])), v.gambler === true),
+        short: v.short === true,
+        gambler: v.gambler === true,
+      };
   } catch {
     /* nothing saved */
   }
-  return { count: 3, kind: 'heuristic', sets: ['base'] };
+  return { count: 3, kind: 'heuristic', sets: ['base'], short: false, gambler: false };
 }
 
 const PARADE: TraitId[] = ['carnivorous', 'swimming', 'running', 'mimicry', 'fatTissue', 'symbiosis', 'camouflage', 'sharpVision', 'poisonous'];
@@ -84,7 +94,14 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
         </div>
         <div className="menu-field">
           <span>Части</span>
-          <SetPicker sets={setup.sets} onChange={(sets) => setSetup({ ...setup, sets })} />
+          <SetPicker
+            sets={setup.sets}
+            onChange={(sets) => setSetup({ ...setup, sets })}
+            short={setup.short}
+            onShort={(short) => setSetup({ ...setup, short })}
+            gambler={setup.gambler}
+            onGambler={(gambler) => setSetup({ ...setup, gambler, sets: withGambler(setup.sets, gambler) })}
+          />
         </div>
         <button className="btn gold big" onClick={start}>
           Начать партию

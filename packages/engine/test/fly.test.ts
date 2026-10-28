@@ -161,6 +161,82 @@ describe('Anglerfish', () => {
     expect(s.animals[g]).toBeDefined();
   });
 
+  it('a pair trait counts as a trait: on the attacked animal or on the Anglerfish', () => {
+    let s = fly(feeding(table(2), 0));
+    const pred = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B');
+    const w = animal(s, 'B');
+    const g = angler(s, 'B');
+    link(s, 'cooperation', v, w);
+    expect(acts(run(s, { t: 'attack', by: 'A', predator: pred, target: v }), 'B', 'defend').some((x) => x.t === 'defend' && x.choice === 'angler')).toBe(false);
+    s.links = [];
+    link(s, 'cooperation', g, w);
+    expect(acts(run(s, { t: 'attack', by: 'A', predator: pred, target: v }), 'B', 'defend').some((x) => x.t === 'defend' && x.choice === 'angler')).toBe(false);
+  });
+
+  it('works against an Ambush and after Mimicry turns the attack to an animal without traits', () => {
+    let s = fly(feeding(table(2), 3));
+    const v = animal(s, 'A');
+    const g = angler(s, 'A');
+    const amb = animal(s, 'B', ['carnivorous', 'ambush']);
+    s = run(s, { t: 'takeFood', by: 'A', animal: v });
+    s = run(s, { t: 'ambush', by: 'B', predator: amb });
+    expect(acts(s, 'A', 'defend')).toContainEqual({ t: 'defend', by: 'A', choice: 'angler', angler: g });
+
+    let m = fly(feeding(table(2), 0));
+    const pred = animal(m, 'A', ['carnivorous']);
+    const mim = animal(m, 'B', ['mimicry']);
+    const bare = animal(m, 'B');
+    const g2 = angler(m, 'B');
+    m = run(m, { t: 'attack', by: 'A', predator: pred, target: mim });
+    m = run(m, { t: 'defend', by: 'B', choice: 'mimicry', redirect: bare });
+    expect(acts(m, 'B', 'defend')).toContainEqual({ t: 'defend', by: 'B', choice: 'angler', angler: g2 });
+  });
+
+  it('once turned up, it is a Carnivore and guards nobody; without an Anglerfish the owner is still asked (bluff)', () => {
+    let s = fly(feeding(table(3), 0));
+    const p1 = animal(s, 'A', ['carnivorous']);
+    const p2 = animal(s, 'C', ['carnivorous']);
+    const v = animal(s, 'B');
+    const g = angler(s, 'B');
+    s = run(s, { t: 'attack', by: 'A', predator: p1, target: v }, { t: 'defend', by: 'B', choice: 'angler', angler: g });
+    s.current = 2;
+    s.feeding.mainDone = false;
+    s = run(s, { t: 'attack', by: 'C', predator: p2, target: v });
+    expect(s.pending).toMatchObject({ kind: 'defense', who: 'B' });
+    expect(acts(s, 'B', 'defend')).toEqual([{ t: 'defend', by: 'B', choice: 'accept' }]);
+  });
+
+  it('gambler mode: 12 more Anglerfish, «Время летать» always in, halved in a short game', () => {
+    const players = [{ id: 'A', name: 'A' }, { id: 'B', name: 'B' }];
+    const anglers = (g: GameState) => Object.values(g.cards).filter((c) => c === 'anglerfish').length;
+    const s = createGame({ seed: 1, sets: ['base'], gambler: true, players });
+    expect(s.sets).toEqual(['base', 'fly']);
+    expect(s.gambler).toBe(true);
+    expect(anglers(s)).toBe(16);
+    expect(cardCount(s)).toBe(84 + 42 + 12);
+    expect(anglers(createGame({ seed: 1, sets: ['base', 'fly'], gambler: true, short: true, players }))).toBe(8);
+    expect(viewFor(s, 'A').gambler).toBe(true);
+  });
+
+  it('gambler mode: an Anglerfish turns up only when it is attacked itself — a guess, not a guard', () => {
+    let s = fly(feeding(table(2), 0));
+    s.gambler = true;
+    const pred = animal(s, 'A', ['carnivorous']);
+    const v = animal(s, 'B');
+    const g = angler(s, 'B');
+    // a plain bare animal: no Anglerfish to call, but the owner is still asked, so the pause tells nothing
+    let t = run(s, { t: 'attack', by: 'A', predator: pred, target: v });
+    expect(t.pending).toMatchObject({ kind: 'defense', who: 'B' });
+    expect(acts(t, 'B', 'defend')).toEqual([{ t: 'defend', by: 'B', choice: 'accept' }]);
+    t = run(t, { t: 'defend', by: 'B', choice: 'accept' });
+    expect(t.animals[v]).toBeUndefined();
+    // guessed the Anglerfish: it turns up and eats the predator
+    t = run(s, { t: 'attack', by: 'A', predator: pred, target: g });
+    expect(t.log.some((e) => e.e === 'anglerRevealed' && e.animal === g)).toBe(true);
+    expect(t.animals[pred]).toBeUndefined();
+  });
+
   it('does not work once the attacked animal or the Anglerfish has a trait', () => {
     let s = fly(feeding(table(2), 0));
     const pred = animal(s, 'A', ['carnivorous']);

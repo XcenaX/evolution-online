@@ -23,7 +23,7 @@ export function GameOver({ view, onClose, onRestart, onExit }: { view: PlayerVie
         <div className="go-title">{won ? 'Твой вид победил!' : `Победа: ${r.winners.map(name).join(', ')}`}</div>
         <div className="go-sub">{won ? 'Естественный отбор на твоей стороне' : 'Эволюция бывает жестока. Ещё партию?'}</div>
         <div className="go-sets">
-          <SetTags sets={view.sets ?? ['base']} />
+          <SetTags sets={view.sets ?? ['base']} short={!!view.short} gambler={!!view.gambler} />
         </div>
         <div className="go-table-wrap">
           <table className="go-table">

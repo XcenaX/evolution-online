@@ -205,6 +205,10 @@ export interface GameState {
   seed: number;
   /** Card sets in the deck (absent in older saves = base only). */
   sets?: CardSet[];
+  /** Short game: the deck holds half of every kind of card. */
+  short?: boolean;
+  /** Gambler mode: 12 more Anglerfish, each turning up only when attacked itself. */
+  gambler?: boolean;
   rng: number;
   players: PlayerState[];
   /** cid -> card def id */

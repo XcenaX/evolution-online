@@ -110,6 +110,10 @@ export interface RoomSnapshot {
   seed: number;
   /** Absent in older saves: base set only. */
   sets?: CardSet[];
+  /** Absent in older saves: the full deck. */
+  short?: boolean;
+  /** Absent in older saves: no gambler mode. */
+  gambler?: boolean;
   hostPid: Pid | null;
   nextPid: number;
   started: boolean;
@@ -129,6 +133,8 @@ export class Room {
   finished = false;
   seed = 0;
   sets: CardSet[] = ['base'];
+  short = false;
+  gambler = false;
   state: GameState | null = null;
   intents: Intent[] = [];
   /** Number of intents applied; clients detect a missed update by a gap in it. */
@@ -165,6 +171,8 @@ export class Room {
       lastActivity: this.lastActivity,
       seed: this.seed,
       sets: this.sets,
+      ...(this.short ? { short: true } : {}),
+      ...(this.gambler ? { gambler: true } : {}),
       hostPid: this.hostPid,
       nextPid: this.nextPid,
       started: this.started,
@@ -177,7 +185,7 @@ export class Room {
   static restore(snap: RoomSnapshot, hooks: RoomHooks, timing: Timing = DEFAULT_TIMING, now = Date.now()): Room {
     if (snap.v !== 1) throw new Error(`unknown snapshot version ${snap.v}`);
     const room = new Room(snap.code, hooks, timing, now);
-    Object.assign(room, { lastActivity: snap.lastActivity, hostPid: snap.hostPid, nextPid: snap.nextPid, seed: snap.seed, sets: snap.sets ?? ['base'] });
+    Object.assign(room, { lastActivity: snap.lastActivity, hostPid: snap.hostPid, nextPid: snap.nextPid, seed: snap.seed, sets: snap.sets ?? ['base'], short: !!snap.short, gambler: !!snap.gambler });
     room.seats = snap.seats.map((s) => ({ ...s, timeouts: 0, auto: false, runAuto: false, goneAt: s.bot ? null : now }));
     if (snap.started) {
       let state = createGame(room.gameOptions());
@@ -196,6 +204,8 @@ export class Room {
     return {
       seed: this.seed,
       sets: this.sets,
+      short: this.short,
+      gambler: this.gambler,
       players: this.seats.map((s) => ({ id: s.pid, name: s.name, isBot: s.bot !== null })),
     };
   }
@@ -365,19 +375,50 @@ export class Room {
     return [...new Set(sets as CardSet[])];
   }
 
+  /** The gambler plays with the Anglerfish of «Время летать»: that part stays in while the mode is on. */
+  private withGamblerSets(sets: CardSet[]): CardSet[] {
+    return this.gambler && !sets.includes('fly') ? [...sets, 'fly'] : sets;
+  }
+
   /** Host picks the card sets in the lobby: everybody in the room sees them before the start. */
   setSets(by: Pid | null, sets: unknown) {
     this.requireHost(by);
     this.requireLobby();
-    this.sets = this.parseSets(sets);
+    this.sets = this.withGamblerSets(this.parseSets(sets));
     this.touch();
     this.hooks.room(this);
   }
 
-  start(by: Pid | null, sets: unknown = this.sets) {
+  /** Host picks a short game (half of every kind of card) or the full deck, in the lobby. */
+  setShort(by: Pid | null, short: unknown) {
     this.requireHost(by);
     this.requireLobby();
-    this.sets = this.parseSets(sets);
+    this.short = this.parseFlag(short);
+    this.touch();
+    this.hooks.room(this);
+  }
+
+  /** Host turns gambler mode on or off, in the lobby. */
+  setGambler(by: Pid | null, gambler: unknown) {
+    this.requireHost(by);
+    this.requireLobby();
+    this.gambler = this.parseFlag(gambler);
+    this.sets = this.withGamblerSets(this.sets);
+    this.touch();
+    this.hooks.room(this);
+  }
+
+  private parseFlag(v: unknown): boolean {
+    if (typeof v !== 'boolean') throw new RoomError('bad_request', 'Непонятная настройка партии');
+    return v;
+  }
+
+  start(by: Pid | null, sets: unknown = this.sets, short: unknown = this.short, gambler: unknown = this.gambler) {
+    this.requireHost(by);
+    this.requireLobby();
+    this.short = this.parseFlag(short);
+    this.gambler = this.parseFlag(gambler);
+    this.sets = this.withGamblerSets(this.parseSets(sets));
     if (this.seats.length < MIN_SEATS) throw new RoomError('not_enough_players', `Нужно хотя бы ${MIN_SEATS} игрока`);
     this.seed = randomInt(1, 2 ** 31 - 1);
     const { state, frames } = createGameWithFrames(this.gameOptions());
@@ -524,6 +565,8 @@ export class Room {
       started: this.started,
       finished: this.finished,
       sets: this.sets,
+      short: this.short,
+      gambler: this.gambler,
       minSeats: MIN_SEATS,
       maxSeats: MAX_SEATS,
       you: viewer && this.seat(viewer) ? viewer : null,

@@ -18,9 +18,9 @@ export interface GameRun {
   error?: string;
 }
 
-export function playGame(seed: number, kinds: BotKind[], opts: { check?: boolean; maxSteps?: number; sets?: CardSet[] } = {}): GameRun {
+export function playGame(seed: number, kinds: BotKind[], opts: { check?: boolean; maxSteps?: number; sets?: CardSet[]; short?: boolean; gambler?: boolean } = {}): GameRun {
   const players = kinds.map((k, i) => ({ id: `p${i + 1}`, name: `${k}-${i + 1}`, isBot: true }));
-  let s = createGame({ seed, players, sets: opts.sets });
+  let s = createGame({ seed, players, sets: opts.sets, short: opts.short, gambler: opts.gambler });
   const total = cardCount(s);
   const rand = botRand(seed * 7919 + 13);
   const max = opts.maxSteps ?? 20000;
