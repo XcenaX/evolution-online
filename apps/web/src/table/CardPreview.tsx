@@ -1,5 +1,5 @@
 // Full-screen zoom of a hand card (ЭСБМ zoom overlay): the card big, the ways to play it as big buttons.
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { CARD_DEFS, LOC_NAMES, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
@@ -88,8 +88,8 @@ export function chooseSide(cid: Cid, side: 0 | 1, legal: Intent[]) {
   select({ kind: 'trait', cid, side });
 }
 
-/** `gallery`: the hand, to swipe through (ЭСБМ zoom «1/8 листай свайпом»). */
-export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; view: PlayerView; legal: Intent[]; gallery?: Cid[] }) {
+/** `gallery`: the hand, to swipe through (ЭСБМ zoom «1/8 листай свайпом»). `clock`: online, null between clocks. */
+export function CardPreview({ cid: start, view, legal, gallery, clock }: { cid: Cid; view: PlayerView; legal: Intent[]; gallery?: Cid[]; clock?: ReactNode }) {
   const list = gallery && gallery.includes(start) ? gallery : [start];
   const [i, setI] = useState(list.indexOf(start));
   const swipe = useRef<number | null>(null);
@@ -104,7 +104,12 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
   // Continents: a row of placing buttons per continent and their title take more room than one row
   const locRows = new Set(legal.filter((i) => i.t === 'playAnimal' && i.cid === cid && i.loc).map((i) => (i.t === 'playAnimal' ? i.loc : ''))).size;
   const more = locRows ? 58 * (locRows - 1) + 26 : 0;
-  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190) - more) / 1.38));
+  const clockH = clock !== undefined ? 40 : 0;
+  // a phone stacks the buttons, «слева» and «справа» sharing a row: each row past the third takes room from the card
+  const ends = !locRows && legal.some((i) => i.t === 'playAnimal' && i.cid === cid && i.side === 'left');
+  const rows = (asAnimal ? 1 : 0) + def.traits.filter((_, s) => sideOk(s)).length + 1;
+  const stack = window.innerWidth <= 760 && !locRows ? Math.max(0, rows - 3) * 52 + 10 : 0;
+  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190) - more - clockH - stack) / 1.38));
   const any = !!asAnimal || def.traits.some((_, s) => sideOk(s));
   return (
     <motion.div className="zoom-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={cancel} onContextMenu={(e) => (e.preventDefault(), cancel())}>
@@ -121,6 +126,7 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
           if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
         }}
       >
+        {clock !== undefined && <div className="zoom-clock">{clock}</div>}
         <div className="zoom-card" style={{ width: w, height: Math.round(w * 1.38) }}>
           <CardFace def={view.cards[cid]} w={w} />
         </div>
@@ -138,7 +144,7 @@ export function CardPreview({ cid: start, view, legal, gallery }: { cid: Cid; vi
             </button>
           </div>
         )}
-        <div className="zoom-actions">
+        <div className={`zoom-actions ${ends ? 'ends' : ''}`}>
           <AnimalButtons cid={cid} legal={legal} className="btn" />
           {def.traits.map((t, side) =>
             sideOk(side) ? (

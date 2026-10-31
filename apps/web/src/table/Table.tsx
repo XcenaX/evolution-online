@@ -382,6 +382,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       {clockBar && <span className="me-hint-clock">{clockBar}</span>}
     </div>
   ) : null;
+  // the zooms cover the header: online they carry the clock themselves (an empty row between clocks, so they do not jump)
+  const zoomClock = status?.code ? clockBar : undefined;
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
 
   return (
@@ -532,6 +534,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
             key="az"
             view={view}
             me={me}
+            clock={zoomClock}
             ids={view.players.find((p) => p.id === view.animals[zoomAnimal]!.owner)?.animals ?? [zoomAnimal]}
             start={zoomAnimal}
             actionsOf={(id) => (feedingMine && view.animals[id]?.owner === me ? actionsOf(id, legal, view) : null)}
@@ -541,7 +544,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       </AnimatePresence>
       <AnimatePresence>{journalOpen && <Journal key="j" onClose={() => useSel.setState({ journal: false })} />}</AnimatePresence>
       <AnimatePresence>{book && <TraitBook key="b" sets={view.sets ?? ['base']} onClose={() => setBook(false)} />}</AnimatePresence>
-      <AnimatePresence>{sel.kind === 'card' && <CardPreview key="pv" cid={sel.cid} view={view} legal={myTurn && view.phase === 'development' ? legal : []} gallery={mine?.hand ?? undefined} />}</AnimatePresence>
+      <AnimatePresence>{sel.kind === 'card' && <CardPreview key="pv" cid={sel.cid} view={view} legal={myTurn && view.phase === 'development' ? legal : []} gallery={mine?.hand ?? undefined} clock={zoomClock} />}</AnimatePresence>
       {sel.kind === 'animal' && myTurn && !phone && <ActionPopover id={sel.id} actions={myActions} />}
       {error && <div className="toast">{error}</div>}
       {status && status.conn !== 'online' && <div className="conn-lost">Нет связи — переподключаемся…</div>}

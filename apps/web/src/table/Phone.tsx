@@ -253,7 +253,7 @@ export function OppSheet({ view, pid, me, actor, item, onClose }: { view: Player
 }
 
 /** Full-screen animal: big card, every trait's text, who may attack it; swipe to the neighbours; actions if any. */
-export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: string; actionsOf: (id: Cid) => Intent[] | null; onClose(): void }) {
+export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: string; clock?: ReactNode; actionsOf: (id: Cid) => Intent[] | null; onClose(): void }) {
   const [i, setI] = useState(Math.max(0, p.ids.indexOf(p.start)));
   const labels = useDirector((s) => s.labels);
   const touch = useRef<number | null>(null);
@@ -280,6 +280,7 @@ export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: st
           if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
         }}
       >
+        {p.clock !== undefined && <div className="zoom-clock">{p.clock}</div>}
         <div className="azoom-card">
           <AnimalCard a={a} view={p.view} label={labels[id] ?? ''} size="lg" mine={a.owner === p.me} still />
         </div>

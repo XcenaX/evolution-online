@@ -653,6 +653,9 @@
 .zoom-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .zoom-actions .btn { min-width: 150px; font-size: 17px; }
 .zoom-hint { color: var(--text-dim); font-size: 14px; }
+.zoom-clock { width: 100%; max-width: 360px; min-height: 28px; display: flex; }
+.zoom-clock .clock { flex: 1; min-width: 0; padding: 2px 12px; border: 1px solid var(--brass); border-radius: 999px; background: rgba(20, 11, 4, 0.92); }
+.table:has(.zoom-clock) .tb-timer { visibility: hidden; }
 
 /* ================================================================ loupe of an animal */
 .aloupe { position: fixed; z-index: 2500; pointer-events: none; display: flex; gap: 12px; align-items: flex-start; animation: loupe-in 0.12s ease-out; }
@@ -1007,10 +1010,15 @@
 .azoom-name { font-family: var(--font-display); font-weight: 400; font-size: 19px; }
 .azoom .zoom-actions { position: sticky; bottom: 0; z-index: 2; padding: 8px 0 4px; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.85) 30%); }
 .azoom .zoom-backdrop, .zoom-backdrop.azoom { align-items: start; }
+.azoom .zoom-clock { position: sticky; top: 0; z-index: 2; grid-column: 1 / -1; justify-self: center; }
 @media (max-width: 760px), (max-height: 500px) {
   .zoom-box { width: 100%; padding: 8px; gap: 10px; }
   .zoom-actions { width: min(100%, 520px); display: grid; grid-template-columns: 1fr; gap: 8px; }
   .zoom-actions .btn { min-width: 0; min-height: 50px; font-size: 16px; }
+  /* «слева» and «справа» share a row: a trait name is too long for half of it */
+  .zoom-actions.ends { grid-template-columns: 1fr 1fr; }
+  .zoom-actions.ends > .btn:not(.as-animal) { grid-column: 1 / -1; }
+  .zoom-actions.ends .btn { min-height: 44px; padding: 6px 10px; font-size: 14px; }
 }
 @media (max-height: 500px) {
   .bp-phone .topbar.narrow { min-height: 48px; padding: 4px 8px; }
@@ -1032,6 +1040,7 @@
 .zoom-box.land { grid-template-columns: auto minmax(0, 340px); grid-template-rows: auto 1fr auto; align-items: center; column-gap: 16px; }
 .zoom-box.land .zoom-card { grid-row: 1 / span 3; }
 .zoom-box.land .zoom-actions { grid-template-columns: 1fr; width: 100%; }
+.zoom-box.land .zoom-actions.ends { grid-template-columns: 1fr 1fr; }
 .zoom-box.land .zoom-actions .btn { min-height: 42px; padding: 8px 12px; }
 
 /* ================================================================ centre in the top bar (computer)
