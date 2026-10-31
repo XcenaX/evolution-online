@@ -9,7 +9,7 @@ import { cancel, select, setGhost } from './select';
 /**
  * The buttons to play a card as an animal: with animals on the table, «← Животным слева» and «Животным справа →»
  * (pair traits go between neighbours, so the end matters; hovering one shows the empty slot there), otherwise one
- * «Сыграть животным».
+ * «Сыграть животным». Continents: a continent with animals offers «← Слева» and «Справа →», an empty one its name.
  */
 export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; legal: Intent[]; className: string; onDone?: () => void }) {
   const right = legal.find((i) => i.t === 'playAnimal' && i.cid === cid && i.side === undefined);
@@ -36,26 +36,29 @@ export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; leg
         {places.map((x) => (
           <div key={x.loc} className={`loc-place-row loc-${x.loc}`}>
             {x.left && (
-              <button
-                className={`${className} lp-btn lp-side as-animal left`}
-                title={`${LOC_NAMES[x.loc]}: в начало ряда (слева)`}
-                aria-label={`${LOC_NAMES[x.loc]}, слева`}
-                onPointerEnter={() => setGhost('left', x.loc)}
-                onPointerLeave={() => setGhost(null)}
-                onClick={() => play(x.left!)}
-              >
-                ←
-              </button>
+              <>
+                <span className="lp-name">{LOC_NAMES[x.loc]}</span>
+                <button
+                  className={`${className} lp-btn as-animal left`}
+                  title={`${LOC_NAMES[x.loc]}: в начало ряда`}
+                  aria-label={`${LOC_NAMES[x.loc]}, слева`}
+                  onPointerEnter={() => setGhost('left', x.loc)}
+                  onPointerLeave={() => setGhost(null)}
+                  onClick={() => play(x.left!)}
+                >
+                  ← Слева
+                </button>
+              </>
             )}
             <button
-              className={`${className} lp-btn lp-main as-animal right`}
-              title={x.left ? `${LOC_NAMES[x.loc]}: в конец ряда (справа)` : `Новое животное — ${LOC_NAMES[x.loc]}`}
+              className={`${className} lp-btn as-animal right`}
+              title={x.left ? `${LOC_NAMES[x.loc]}: в конец ряда` : `Новое животное — ${LOC_NAMES[x.loc]}`}
+              aria-label={x.left ? `${LOC_NAMES[x.loc]}, справа` : undefined}
               onPointerEnter={() => setGhost('right', x.loc)}
               onPointerLeave={() => setGhost(null)}
               onClick={() => play(x.right!)}
             >
-              {LOC_NAMES[x.loc]}
-              {x.left ? ' →' : ''}
+              {x.left ? 'Справа →' : LOC_NAMES[x.loc]}
             </button>
           </div>
         ))}
@@ -103,13 +106,14 @@ export function CardPreview({ cid: start, view, legal, gallery, clock }: { cid: 
   const land = window.innerHeight < 500 && window.innerWidth > window.innerHeight;
   // Continents: a row of placing buttons per continent and their title take more room than one row
   const locRows = new Set(legal.filter((i) => i.t === 'playAnimal' && i.cid === cid && i.loc).map((i) => (i.t === 'playAnimal' ? i.loc : ''))).size;
-  const more = locRows ? 58 * (locRows - 1) + 26 : 0;
+  const more = locRows ? 52 * (locRows - 1) : 0;
   const clockH = clock !== undefined ? 40 : 0;
   // a phone stacks the buttons, «слева» and «справа» sharing a row: each row past the third takes room from the card
   const ends = !locRows && legal.some((i) => i.t === 'playAnimal' && i.cid === cid && i.side === 'left');
   const rows = (asAnimal ? 1 : 0) + def.traits.filter((_, s) => sideOk(s)).length + 1;
-  const stack = window.innerWidth <= 760 && !locRows ? Math.max(0, rows - 3) * 52 + 10 : 0;
-  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190) - more - clockH - stack) / 1.38));
+  const stack = window.innerWidth <= 760 ? Math.max(0, rows - 3) * 52 + 10 : 0;
+  // (the phone zoom scrolls: a card stays readable even when its buttons do not fit a small screen)
+  const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.max(190, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190) - more - clockH - stack) / 1.38)));
   const any = !!asAnimal || def.traits.some((_, s) => sideOk(s));
   return (
     <motion.div className="zoom-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={cancel} onContextMenu={(e) => (e.preventDefault(), cancel())}>

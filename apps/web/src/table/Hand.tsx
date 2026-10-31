@@ -134,8 +134,8 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
   const def = CARD_DEFS[p.view.cards[p.cid]]!;
   const sides = def.traits.map((t, side) => ({ t, side: side as 0 | 1, ok: p.legal.some((x) => x.t === 'playTrait' && x.cid === p.cid && x.side === side) }));
   const animalWays = p.legal.filter((x) => x.t === 'playAnimal' && x.cid === p.cid);
-  // (Continents: one row of buttons per continent, plus its title)
-  const animalRows = animalWays.some((x) => x.t === 'playAnimal' && x.loc) ? new Set(animalWays.map((x) => (x.t === 'playAnimal' ? x.loc : ''))).size + 0.5 : animalWays.length;
+  // (Continents: one row of buttons per continent with its name above, plus their title)
+  const animalRows = animalWays.some((x) => x.t === 'playAnimal' && x.loc) ? new Set(animalWays.map((x) => (x.t === 'playAnimal' ? x.loc : ''))).size * 1.4 + 0.5 : animalWays.length;
   const nBtn = sides.filter((s) => s.ok).length + animalRows + 1;
   // as big as the window allows: the card and its buttons stay on screen at 1280×720
   const peekW = Math.round(Math.max(190, Math.min(260, (innerHeight - 70 - nBtn * 46 - 24) / 1.38)));
