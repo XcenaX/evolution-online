@@ -889,6 +889,14 @@
 .topbar.narrow .tb-status { max-width: none; column-gap: 8px; }
 .topbar.narrow .tb-round { font-size: 12px; padding-right: 8px; }
 .topbar.narrow .tb-phase { font-size: 14px; line-height: 1.15; }
+.topbar.narrow .tb-timer { display: flex; min-height: 20px; }
+.topbar.narrow .tb-timer .clock { flex: 1; min-width: 0; }
+/* a narrow phone: the clock takes a row of its own under the status */
+@media (max-width: 559px) {
+  .topbar.narrow .tb-status { row-gap: 2px; }
+  .topbar.narrow .tb-timer { grid-column: 1 / -1; width: auto; }
+  .topbar.narrow .tb-status:has(.tb-timer) .tb-phase { min-height: 2.3em; }
+}
 .tb-icon.round { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: 50%; }
 .journal-toggle.round { width: 48px; height: 48px; padding: 0; justify-content: center; border-radius: 50%; }
 .bp-phone .board { inset: 4px; }
@@ -943,7 +951,13 @@
 .bp-phone .animal { --sh: 25px; }
 .bp-phone .animal .chip-en { display: none; }
 .bp-phone .animal .chip-titles { font-size: 13px; }
-.bp-phone .dp.decision-panel { padding: 8px 10px; }
+.bp-phone .dp.decision-panel { padding: 8px 10px; grid-template-columns: minmax(0, 1fr); }
+/* a narrow phone: the prompt takes the whole strip, the clock and «Отмена» go under it */
+@media (max-width: 559px) {
+  .bp-phone .dp-slim { flex-wrap: wrap; row-gap: 6px; }
+  .bp-phone .dp-slim .dp-text { flex-basis: 100%; }
+  .bp-phone .dp-slim-clock { flex: 1 1 0; min-width: 0; }
+}
 .bp-phone .dp-wrap { position: fixed; top: auto; bottom: calc(var(--dock-h) + 8px); translate: none; padding: 0 6px; }
 .bp-phone .dp-head { gap: 8px; }
 .bp-phone .dp-duel, .bp-phone .dp-icon { display: none; }
@@ -953,7 +967,7 @@
 .hand.row { display: flex; gap: 6px; height: 100%; margin: 0; padding: 6px 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; align-items: center; }
 .hand.row .hand-card { position: relative; bottom: auto; flex: none; transform: none; cursor: pointer; }
 .hand.row .hand-empty { flex: 1; padding: 0; }
-.bp-phone .journal { top: 64px; height: calc(100dvh - 64px - var(--dock-h) - 10px); }
+.bp-phone .journal { top: 76px; height: calc(100dvh - 76px - var(--dock-h) - 10px); }
 .bp-phone .book-grid { padding: 8px; gap: 8px; }
 .bp-phone .modal { padding: 12px 10px; }
 .bp-phone .go-table { font-size: 13px; }

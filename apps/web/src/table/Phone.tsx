@@ -47,6 +47,7 @@ export function PhoneHeader(p: {
   status: Status;
   me: string;
   code?: string;
+  clock?: ReactNode;
   journalOpen: boolean;
   unread: number;
   onJournal(): void;
@@ -71,6 +72,8 @@ export function PhoneHeader(p: {
           <span>{PHASE_SHORT[p.phase]}</span>
         </div>
         <div className="tb-phase">{p.status.text}</div>
+        {/* online: kept empty between clocks, so the table does not jump */}
+        {p.code && <div className="tb-timer">{p.clock}</div>}
       </div>
       <button className={`journal-toggle round ${p.unread > 0 && !p.journalOpen ? 'has-unread' : ''}`} onClick={p.onJournal} aria-label="Журнал">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>

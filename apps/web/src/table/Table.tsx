@@ -372,17 +372,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   );
   const decision = <DecisionPanel view={view} legal={legal} sel={sel} me={me} idle={idle} clock={clock} />;
   const mainAction = <MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />;
-  // a computer: what to do now (and the online move clock) in a strip at the top of my zone; target prompts and
-  // the defence panel take its place there
-  const showHint = !phone && !targetMode && sel.kind !== 'intellect' && !(view.pending && view.pending.who === me) && view.phase !== 'gameOver';
-  const hint = showHint ? (
+  // what to do now and the online move clock: a computer shows them in a strip at the top of my zone, a phone in the
+  // header; target prompts and the defence panel take their place and show the clock themselves
+  const showHint = !targetMode && sel.kind !== 'intellect' && !(view.pending && view.pending.who === me) && view.phase !== 'gameOver';
+  const clockBar = showHint && idle && clock ? <ClockBar clock={clock} mine={clock.pid === me} /> : null;
+  const hint = showHint && !phone ? (
     <div className={`me-hint tone-${st.tone}`} role="status" aria-live="polite">
       <span className="me-hint-text">{st.text}</span>
-      {idle && clock && (
-        <span className="me-hint-clock">
-          <ClockBar clock={clock} mine={clock.pid === me} />
-        </span>
-      )}
+      {clockBar && <span className="me-hint-clock">{clockBar}</span>}
     </div>
   ) : null;
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
@@ -405,6 +402,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           status={st}
           me={me}
           code={status?.code}
+          clock={clockBar}
           journalOpen={journalOpen}
           unread={unread}
           onJournal={() => useSel.setState({ journal: !journalOpen })}
