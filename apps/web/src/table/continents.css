@@ -237,10 +237,5 @@
 .cb-tag span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cb-row { --row-gap: 8px; position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px var(--row-gap); min-width: 0; }
 
-.cb-row .animal.mini { width: 58px; }
-.cb-row .animal.mini .a-art { width: 58px; }
-.cb-row .mini-food { font-size: 13px; }
-.mini-no { position: absolute; left: 2px; top: 0; font-size: 12px; font-weight: 700; color: var(--pc); filter: brightness(0.7); }
-
 .cb-foot { zoom: var(--ui, 1); display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 44px; }
 .cb-foot .my-act { flex: none; }

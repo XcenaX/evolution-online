@@ -1,8 +1,7 @@
 // «Континенты» on a large screen: the whole table is split into the three locations. Every location is a column with
 // its food bank, what it needs and its predators; inside it the animals lie in groups by player, mine at the bottom of
 // each column. The player plates stand in a strip on top (a hover lights that player's animals, a click opens their
-// card). The others' animals with no traits lie as small tiles — all of them, so the size never gives away an
-// Anglerfish. The columns scale as a whole to fit the window, so the text grows with the cards.
+// card). The columns scale as a whole to fit the window, so the text grows with the cards.
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { LOCS, need, type Animal, type Loc, type PlayerView, type Remnant } from '@evo/engine';
@@ -15,7 +14,6 @@ import { colorOf, opponentsOf } from './layout';
 import type { AnimalPairs } from './pairs';
 import { rowPairs } from './pairs';
 import { Avatar, seatStatus, whoName, type QueueItem } from './players';
-import { MiniAnimal } from './Phone';
 import { SCORE_TIP, liveScore } from './score';
 import { DiscardCount, HandFan } from './Seat';
 import { SeatExpanded } from './SeatExpanded';
@@ -33,8 +31,6 @@ const STACK_ROWS = 5;
 export const boardFits = (w: number, h: number) => w >= 1600 && h >= 800;
 /** The bar, the plates and the hand keep up with a window larger than Full HD (a zoomed-out browser). */
 export const uiScale = (w: number) => Math.max(1, Math.min(1.8, w / 1920));
-
-const isBare = (view: PlayerView, a: Animal) => a.traits.length === 0 && !view.links.some((l) => l.a === a.id || l.b === a.id);
 
 export interface BoardProps {
   view: PlayerView;
@@ -104,11 +100,9 @@ function Group({ p, pid, loc, focus }: { p: BoardProps; pid: string; loc: Loc; f
         className="cb-row"
         ghost={ghost}
         remnant={p.remnant}
-        card={(a, pairs, zi) => {
-          if (mine) return p.myCard(a, pairs, zi);
-          if (isBare(view, a)) return <MiniAnimal key={a.id} a={a} view={view} target={p.targetOf(a)} no={(labels[a.id] ?? '').split(' · ').pop()} onTap={() => p.onAnimal(a)} />;
-          return <AnimalCard key={a.id} a={a} view={view} label={labels[a.id] ?? ''} size="md" target={p.targetOf(a)} pickLabel={p.pickLabel} pairs={pairs} zi={zi} stackRows={STACK_ROWS} onClick={() => p.onAnimal(a)} />;
-        }}
+        card={(a, pairs, zi) =>
+          mine ? p.myCard(a, pairs, zi) : <AnimalCard key={a.id} a={a} view={view} label={labels[a.id] ?? ''} size="md" target={p.targetOf(a)} pickLabel={p.pickLabel} pairs={pairs} zi={zi} stackRows={STACK_ROWS} onClick={() => p.onAnimal(a)} />
+        }
       />
     </div>
   );
