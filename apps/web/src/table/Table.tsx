@@ -9,10 +9,11 @@ import { FxLayer } from '../director/FxLayer';
 import { ActionPopover } from './ActionPopover';
 import { AnimalCard, RemnantCard, type TargetState } from './AnimalCard';
 import { PlayerRows } from './AnimalRow';
-import { playerRows, rowCards } from './pairs';
+import { playerRows, rowCards, type AnimalPairs } from './pairs';
 import { isContinents } from './Banks';
 import { AnimalLoupe } from './AnimalLoupe';
 import { Candles } from './Candles';
+import { ContinentsBoard, boardFits, uiScale } from './ContinentsBoard';
 import { CardPreview } from './CardPreview';
 import { ClockBar, NoticeToast, useSourceStatus } from './Clock';
 import { Center, CenterBar } from './Center';
@@ -82,6 +83,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // 6+ players on a tall board, or a table two rows cannot hold: three rows of opponents instead of two; what still
   // does not fit is laid out wider and scaled down
   const { scale, three: tall } = view ? boardPlan(view, vp.bp, boardW, meas.avail) : { scale: 1, three: false };
+  // Continents in a large window: the table is the three locations instead of the players' zones
+  const locBoard = !!view && isContinents(view) && vp.bp !== 'phone' && boardFits(vp.w, vp.h);
 
   // the sizes below are chosen to fit (tall stacks thin and fold their headers); when even that does not fit, the
   // whole table is scaled down (CSS zoom) to the height under the top bar, like ЭСБМ fits its stage; below MIN_ZOOM it
@@ -119,7 +122,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     for (const c of Array.from(inner.children)) ro.observe(c);
     fit();
     return () => ro.disconnect();
-  }, [vp.bp, view === null, seats, tall, scale]);
+  }, [vp.bp, view === null, seats, tall, scale, locBoard]);
 
   // a new set of legal actions drops whatever was being chosen (a card zoom just for reading stays)
   useEffect(() => {
@@ -392,12 +395,38 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const zoomClock = status?.code ? clockBar : undefined;
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
   const kicks = source.kick && status?.kickable.length ? { pids: status.kickable, kick: source.kick } : null;
+  const ui = locBoard ? uiScale(vp.w) : 1;
+  const myAnimal = (a: Animal, pairs: AnimalPairs, zi: number, stackRows: number) => {
+    const id = a.id;
+    const acts = feedingMine ? actionsOf(id, legal, view).length > 0 : false;
+    return (
+      <AnimalCard
+        key={id}
+        a={a}
+        view={view}
+        label={labels[id] ?? ''}
+        size="lg"
+        mine
+        target={targetOf(a)}
+        pickLabel={pickLabel}
+        pairs={pairs}
+        zi={zi}
+        stackRows={stackRows}
+        selected={sel.kind === 'animal' && sel.id === id}
+        actionable={acts && !targetMode && !(sel.kind === 'animal' && sel.id === id)}
+        onClick={(e) => {
+          e.stopPropagation();
+          onAnimal(a);
+        }}
+      />
+    );
+  };
 
   return (
     <KickContext.Provider value={kicks}>
     <div
-      className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''}`}
-      style={{ ['--dock-h' as string]: `${dockH}px`, ['--hand-w' as string]: `${handW}px` }}
+      className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''} ${locBoard ? 'loc-board' : ''}`}
+      style={{ ['--dock-h' as string]: `${dockH}px`, ['--hand-w' as string]: `${Math.round(handW * ui)}px`, ['--ui' as string]: ui }}
       onContextMenu={(e) => {
         if (sel.kind !== 'none') {
           e.preventDefault();
@@ -426,7 +455,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         status={st}
         me={me}
         phone={phone}
-        center={<CenterBar view={view} me={me} />}
+        center={<CenterBar view={view} me={me} banks={!locBoard} />}
         code={status?.code}
         journalOpen={journalOpen}
         unread={unread}
@@ -439,6 +468,25 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         <div className="tavern-vignette" />
         <Candles />
         <main ref={boardRef} className="board" data-stage onClick={() => sel.kind === 'animal' && cancel()}>
+          {locBoard ? (
+            <ContinentsBoard
+              view={view}
+              me={me}
+              actor={actor}
+              vw={vp.w}
+              vh={vp.h}
+              itemOf={itemOf}
+              targetOf={targetOf}
+              onAnimal={onAnimal}
+              pickLabel={pickLabel}
+              ghost={ghost ? { side: ghost, loc: ghostLoc } : null}
+              myCard={(a, pairs, zi) => myAnimal(a, pairs, zi, 6)}
+              remnant={(r) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="md" stackRows={5} />}
+              prompt={decision}
+              hint={hint}
+              action={mainAction}
+            />
+          ) : (
           <div
             ref={innerRef}
             className="board-in"
@@ -491,35 +539,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               empty={<div className="my-empty">{view.phase === 'development' ? 'У тебя пока нет животных — сыграй карту из руки «животным»' : 'Животных нет'}</div>}
               emptyLoc={<span className="loc-empty">{view.phase === 'development' ? 'пусто' : 'никого'}</span>}
               remnant={(r) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="lg" stackRows={myStackRows} />}
-              card={(a, pairs, zi) => {
-                const id = a.id;
-                const acts = feedingMine ? actionsOf(id, legal, view).length > 0 : false;
-                return (
-                  <AnimalCard
-                    key={id}
-                    a={a}
-                    view={view}
-                    label={labels[id] ?? ''}
-                    size="lg"
-                    mine
-                    target={targetOf(a)}
-                    pickLabel={pickLabel}
-                    pairs={pairs}
-                    zi={zi}
-                    stackRows={myStackRows}
-                    selected={sel.kind === 'animal' && sel.id === id}
-                    actionable={acts && !targetMode && !(sel.kind === 'animal' && sel.id === id)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAnimal(a);
-                    }}
-                  />
-                );
-              }}
+              card={(a, pairs, zi) => myAnimal(a, pairs, zi, myStackRows)}
             />
           </section>
           )}
           </div>
+          )}
         </main>
         <div className="tavern-rim" />
       </div>

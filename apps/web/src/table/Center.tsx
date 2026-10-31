@@ -212,7 +212,7 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
  * The centre in the top bar (a computer): the deck and my discard, the food bank with its cubes and dice, and the
  * turn queue — where the status line used to be, so the whole table is free for the animals.
  */
-export function CenterBar({ view, me }: { view: PlayerView; me: string }) {
+export function CenterBar({ view, me, banks = true }: { view: PlayerView; me: string; banks?: boolean }) {
   const food = view.feeding.food;
   const mine = view.players.find((p) => p.id === me);
   const feedingLike = view.phase === 'feeding';
@@ -239,7 +239,7 @@ export function CenterBar({ view, me }: { view: PlayerView; me: string }) {
         )}
       </div>
       {isContinents(view) ? (
-        <Banks view={view} size="bar" />
+        banks && <Banks view={view} size="bar" />
       ) : (
       <div className={`tbc-bank bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
         <small className="tbc-bank-title">Кормовая база</small>

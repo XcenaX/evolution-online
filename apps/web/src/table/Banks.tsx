@@ -32,7 +32,7 @@ export function diceOf(v: PlayerView, loc: Loc): number[] {
 }
 
 /** One location's tray. `size`: 'bar' — the top bar, 'phone' — the centre on a phone. */
-function Bank({ view, loc, size }: { view: PlayerView; loc: Loc; size: 'bar' | 'phone' }) {
+export function Bank({ view, loc, size }: { view: PlayerView; loc: Loc; size: 'bar' | 'phone' }) {
   const feeding = view.phase === 'feeding';
   const food = view.feeding.banks?.[loc] ?? 0;
   const max = size === 'bar' ? 5 : 4;

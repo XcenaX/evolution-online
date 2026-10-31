@@ -13,6 +13,7 @@ import { AnimalCard, type TargetState } from './AnimalCard';
 import { TraitLine } from './Cards';
 import { PHASE_SHORT } from './Center';
 import { colorOf } from './layout';
+import { loupe } from './loupeStore';
 import { inviteLink } from '../online/session';
 import { Avatar, seatStatus, whoName, type QueueItem } from './players';
 import { liveScore } from './score';
@@ -150,7 +151,7 @@ export function PhoneHeader(p: {
 }
 
 /** A tiny animal for the opponent plates: creature thumbnail and its trait icons (effects land on it too). */
-function MiniAnimal({ a, view, target, onTap }: { a: Animal; view: PlayerView; target: TargetState; onTap(): void }) {
+export function MiniAnimal({ a, view, target, no, onTap }: { a: Animal; view: PlayerView; target: TargetState; no?: string; onTap(): void }) {
   const mark = useDirector((s) => s.marks[`a${a.id}`]);
   const hidden = useDirector((s) => !!s.hidden[`a${a.id}`]);
   const links = view.links.filter((l) => l.a === a.id || l.b === a.id);
@@ -164,9 +165,16 @@ function MiniAnimal({ a, view, target, onTap }: { a: Animal; view: PlayerView; t
         e.stopPropagation();
         onTap();
       }}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') loupe.enter(a.id, e.currentTarget);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'touch') loupe.leave(e.currentTarget);
+      }}
     >
       <span className="a-art">
         <img className="a-liz" src={LIZARD} alt="" draggable={false} />
+        {no && <span className="mini-no">{no}</span>}
         <span className="mini-food a-food">
           {a.hibernating ? '✓' : `${Math.min(a.food, need(a))}/${need(a)}`}
         </span>
