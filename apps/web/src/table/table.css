@@ -157,7 +157,14 @@
 .queue-badge.active { background: var(--yellow); color: #2a1200; }
 .queue-badge.done { opacity: 0.55; }
 .seat-qbadge { position: absolute; top: -9px; left: -8px; z-index: 3; }
-.seat-animals { --row-gap: 8px; position: relative; display: flex; flex-wrap: wrap; gap: 10px var(--row-gap); align-items: flex-end; min-width: 0; padding-top: 2px; }
+/* an opponent's animals keep to one line: the seat is as wide as they are; a crowded row closes the gaps and then
+   overlaps the cards (a margin: a flex gap cannot go negative), the later ones on top so their numbers show */
+.seat-animals { --row-gap: var(--card-gap, 8px); position: relative; display: flex; flex-wrap: nowrap; gap: 0; align-items: flex-end; min-width: 0; padding-top: 2px; }
+.seat-animals .animal + .animal { margin-left: var(--row-gap); }
+.seat-zone.overlap .animal { z-index: auto; }
+.seat-zone.overlap .animal:hover { z-index: 50; }
+/* (a pair card still lies over the lane of its right neighbour) */
+.seat-zone.overlap .a-lane:has(> .bridge) { z-index: 4; }
 .seat-empty, .my-empty {
   align-self: center; padding: 14px 16px; border: 2px dashed rgba(255, 220, 160, 0.22); border-radius: 10px;
   color: #d8c7a8; font-size: 14px; text-shadow: 0 1px 2px #000;
@@ -1111,3 +1118,4 @@
 .my-side .me-hint.tone-wait .me-hint-text { font-size: 14px; }
 .my-side .me-hint-clock { flex: none; width: 100%; }
 .table.short .my-side .me-hint-text { font-size: 14px; }
+.my-zone.plate-top .my-side .me-hint { width: auto; min-width: 0; max-width: 420px; padding: 3px 12px; }

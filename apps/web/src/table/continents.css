@@ -47,6 +47,7 @@
 }
 .loc-row { position: relative; flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 10px 8px; min-width: 0; }
 .my-animals .loc-row { gap: 14px 12px; }
+.seat-animals .loc-row { flex-wrap: nowrap; gap: 0; }
 .loc-band {
   flex: none; height: 16px; margin: 4px -6px 0; display: grid; place-items: center; overflow: hidden; border-radius: 0 0 8px 8px;
   background: linear-gradient(180deg, var(--loc-band1), var(--loc-band2)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 2px rgba(0, 0, 0, 0.5);

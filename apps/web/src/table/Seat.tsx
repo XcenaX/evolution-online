@@ -52,6 +52,8 @@ export function Seat(props: {
   artR?: number;
   /** Exact width of the seat (top row): its animals in one row. */
   zoneW?: number;
+  /** Gap between the cards in px: negative when a crowded row overlaps them. */
+  cardGap?: number;
   /** Plate above the animals (side seats, phones) instead of to the left. */
   stacked?: boolean;
   pickLabel?: string;
@@ -67,8 +69,9 @@ export function Seat(props: {
   const color = colorOf(view, pid);
   // narrow cards use the short trait names (the loupe has the full ones)
   const size = props.aw >= 136 ? 'md' : 'sm';
+  const overlap = (props.cardGap ?? 0) < 0;
   return (
-    <div className={`seat-zone ${props.stacked ? 'stacked' : ''} st-${st.key}`} data-seat={pid} style={{ ['--pc' as string]: color, ['--aw' as string]: `${props.aw}px`, ['--art-r' as string]: props.artR ?? 0.7, width: props.zoneW, flex: props.zoneW ? '0 1 auto' : undefined }}>
+    <div className={`seat-zone ${props.stacked ? 'stacked' : ''} ${overlap ? 'overlap' : ''} st-${st.key}`} data-seat={pid} style={{ ['--pc' as string]: color, ['--aw' as string]: `${props.aw}px`, ['--art-r' as string]: props.artR ?? 0.7, ['--card-gap' as string]: props.cardGap === undefined ? undefined : `${props.cardGap}px`, width: props.zoneW, flex: props.zoneW ? '0 1 auto' : undefined }}>
       <div
         ref={plateRef}
         className={`t-seat panel-wood st-${st.key} ${open ? 'expanded' : ''}`}
