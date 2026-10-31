@@ -361,20 +361,30 @@ describe('game', () => {
     expect(host.intentsSent).toBe(0);
   }, 120_000);
 
-  it('lets the host replace a human who has been gone long enough', async () => {
-    const s = await boot({ timing: { replaceAfterMs: 150, turnMs: 60_000, awayTurnMs: 60_000 } });
+  it('lets the host put a bot in the place of another player at once, online or not', async () => {
+    const s = await boot({ timing: { turnMs: 60_000, awayTurnMs: 60_000 } });
     const { host, guest } = await startedTable(s);
     const pid = guest.pid!;
-    const early = await host.call('room:replace', { pid });
-    expect(early.ok).toBe(false); // still connected
-    guest.close();
-    await until(() => host.room?.seats.find((x) => x.pid === pid)?.connected === false, 'guest away');
-    const tooSoon = await host.call('room:replace', { pid });
-    expect(tooSoon.ok).toBe(false);
-    await new Promise((r) => setTimeout(r, 200));
-    expect((await host.call('room:replace', { pid })).ok).toBe(true);
+    expect((await guest.call('room:replace', { pid: host.pid! })).ok).toBe(false); // only the host
+    expect((await host.call('room:replace', { pid: host.pid! })).ok).toBe(false); // not the host's own seat
+    expect((await host.call('room:replace', { pid })).ok).toBe(true); // the player is still connected
     await until(() => host.room?.seats.find((x) => x.pid === pid)?.bot === 'heuristic', 'seat is a bot');
     expect(host.notices.some((n) => n.includes('Боб'))).toBe(true);
+    await host.call('game:sync', {});
+    await until(() => host.last?.view.players.find((p) => p.id === pid)?.isBot === true, 'the table shows a bot');
+    // the kicked player stays in the room as a spectator and cannot move any more
+    await until(() => guest.room?.you === null, 'guest is a spectator');
+    expect((await guest.call('game:intent', { intent: { t: 'pass', by: pid } })).ok).toBe(false);
+  });
+
+  it('lets the host replace a player who is gone', async () => {
+    const s = await boot({ timing: { turnMs: 60_000, awayTurnMs: 60_000 } });
+    const { host, guest } = await startedTable(s);
+    const pid = guest.pid!;
+    guest.close();
+    await until(() => host.room?.seats.find((x) => x.pid === pid)?.connected === false, 'guest away');
+    expect((await host.call('room:replace', { pid })).ok).toBe(true);
+    await until(() => host.room?.seats.find((x) => x.pid === pid)?.bot === 'heuristic', 'seat is a bot');
   });
 });
 

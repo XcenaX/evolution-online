@@ -31,6 +31,7 @@ import { Tip } from './Tip';
 import { TopBar } from './TopBar';
 import { TraitBook } from './TraitBook';
 import { AnimalZoom, OppChip, OppSheet, PhoneHeader } from './Phone';
+import { KickContext } from './SeatExpanded';
 import './table.css';
 import './fly.css';
 import './continents.css';
@@ -385,8 +386,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // the zooms cover the header: online they carry the clock themselves (an empty row between clocks, so they do not jump)
   const zoomClock = status?.code ? clockBar : undefined;
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
+  const kicks = source.kick && status?.kickable.length ? { pids: status.kickable, kick: source.kick } : null;
 
   return (
+    <KickContext.Provider value={kicks}>
     <div
       className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''}`}
       style={{ ['--dock-h' as string]: `${dockH}px`, ['--hand-w' as string]: `${handW}px` }}
@@ -552,5 +555,6 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       {view.result && idle && !resultHidden && <GameOver view={view} onClose={() => setResultHidden(true)} onRestart={onRestart} onExit={onExit} />}
       <Tip />
     </div>
+    </KickContext.Provider>
   );
 }

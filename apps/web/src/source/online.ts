@@ -18,9 +18,17 @@ export function onlineSource(session: OnlineSession): GameSource {
     },
     idle() {},
     close: () => session.close(),
+    kick: async (pid) => {
+      const r = await session.replace(pid);
+      if (!r.ok) throw r.message;
+    },
     onStatus(cb) {
       let notice: SourceStatus['notice'] = null;
-      const emit = () => cb({ conn: session.conn, turn: session.room?.turn ?? null, notice, code: session.room?.code });
+      const kickable = () => {
+        const r = session.room;
+        return r?.host && r.started && !r.finished ? r.seats.filter((s) => !s.bot && s.pid !== r.you).map((s) => s.pid) : [];
+      };
+      const emit = () => cb({ conn: session.conn, turn: session.room?.turn ?? null, notice, code: session.room?.code, kickable: kickable() });
       const offs = [
         session.onRoom(emit),
         session.onConn(emit),
