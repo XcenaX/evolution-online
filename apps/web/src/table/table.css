@@ -1064,7 +1064,12 @@
    the piles, the food bank and the queue stand in the top bar; 5+ players: a second row of opponents in the middle
    of the table; what to do now, prompts and the defence panel open at the top of my zone; my plate and the main
    button on the left of my animals */
-.mid-row { grid-area: mid; display: flex; gap: 14px; justify-content: space-evenly; align-items: flex-start; min-width: 0; }
+.mid-row { grid-area: mid; align-self: end; display: flex; gap: 14px; justify-content: space-evenly; align-items: flex-start; min-width: 0; }
+/* a tall screen: the second row takes half of the free height and stands at its bottom, my zone keeps the other half
+   for the prompts (a fixed height: otherwise the fr rows both grow to the taller one and the board scrolls) */
+.board-in:has(> .mid-row) { height: 100%; grid-template-rows: auto 1fr 1fr; }
+.mid-row.second { grid-area: mid2; }
+.board-in:has(> .mid-row.second) { grid-template-rows: auto 1fr 1fr 1fr; grid-template-areas: 'top' 'mid' 'mid2' 'me'; }
 .tb-center { display: flex; align-items: center; gap: 14px; min-width: 0; margin-left: 4px; }
 .tbc-piles { display: flex; gap: 10px; }
 .tbc-pile { display: inline-flex; align-items: center; gap: 6px; }

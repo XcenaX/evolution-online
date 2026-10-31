@@ -32,6 +32,9 @@ import { TopBar } from './TopBar';
 import { TraitBook } from './TraitBook';
 import { AnimalZoom, OppChip, OppSheet, PhoneHeader } from './Phone';
 import { KickContext } from './SeatExpanded';
+
+/** From this height of the board (px) there is room for three rows of opponents. */
+const TALL_BOARD = 950;
 import './table.css';
 import './fly.css';
 import './continents.css';
@@ -74,6 +77,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // measured (unzoomed): the room inside the board, the height of everything above my zone and of the centre strip
   const [meas, setMeas] = useState({ avail: 0, upper: 0, centre: 0 });
   const seats = view?.players.length ?? 0;
+  // 6+ players on a tall board: three rows of opponents instead of two
+  const tall = seats >= 6 && meas.avail >= TALL_BOARD;
 
   // the sizes below are chosen to fit (tall stacks thin and fold their headers); when even that does not fit, the
   // whole table is scaled down (CSS zoom) to the height under the top bar, like ЭСБМ fits its stage; below 0.75 it
@@ -93,9 +98,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
         // the top row spans the board; the side seats (5+ players) sit under it, beside the centre and my zone
         const top = h('.top-row');
-        const mid = h('.mid-row');
+        const mid = Array.from(inner.querySelectorAll(':scope > .mid-row')).reduce((m, row) => m + row.getBoundingClientRect().height / z + gap, 0);
         const centre = (inner.querySelector(':scope > .center-cell > .center')?.getBoundingClientRect().height ?? 0) / z;
-        const upper = top + (top ? gap : 0) + (mid ? mid + gap : 0) + centre;
+        const upper = top + (top ? gap : 0) + mid + centre;
         const natural = upper + gap + h('.my-zone') + pad;
         next = Math.max(0.75, Math.min(1, el.clientHeight / natural));
         const avail = el.clientHeight - pad;
@@ -111,7 +116,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     for (const c of Array.from(inner.children)) ro.observe(c);
     fit();
     return () => ro.disconnect();
-  }, [vp.bp, view === null, seats]);
+  }, [vp.bp, view === null, seats, tall]);
 
   // a new set of legal actions drops whatever was being chosen (a card zoom just for reading stays)
   useEffect(() => {
@@ -235,10 +240,13 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // opponents: one row along the top; from 5 players the seats that used to stand at the sides make a second row in
   // the middle of the table (clockwise: the left ones first, then the right ones)
   const midSeats = phone ? [] : [...sides.left.slice().reverse(), ...sides.right];
-  const seatRows: string[][] = midSeats.length ? [sides.top, midSeats] : [sides.top];
-  // each row gets up to ~42 % of the height (two rows ~29 % each); a tall stack thins and folds its headers rather
-  // than shrinking the cards below a readable size
-  const rowBudget = (avail - centreH - gaps * seatRows.length) * (seatRows.length > 1 ? 0.29 : 0.42);
+  // a tall board: three rows in seat order instead, 2-3 seats in each, so the cards get wider
+  const cut1 = Math.ceil(opps.length / 3);
+  const cut2 = cut1 + Math.ceil((opps.length - cut1) / 2);
+  const seatRows: string[][] = tall ? [opps.slice(0, cut1), opps.slice(cut1, cut2), opps.slice(cut2)] : midSeats.length ? [sides.top, midSeats] : [sides.top];
+  // each row gets up to ~42 % of the height (two rows ~29 % each, three ~22 %); a tall stack thins and folds its
+  // headers rather than shrinking the cards below a readable size
+  const rowBudget = (avail - centreH - gaps * seatRows.length) * [0.42, 0.29, 0.22][seatRows.length - 1];
   const layoutRow = (pids: string[]) => {
     const cap = pids.length <= 3 ? 176 : 136;
     // all the seats of a row share one card size, each seat as wide as its animals (a seat with many animals gets
@@ -447,10 +455,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               ))}
             </div>
           ) : (
-            <div className={`top-row n${sides.top.length}`}>{sides.top.map(seat)}</div>
+            <div className={`top-row n${seatRows[0].length}`}>{seatRows[0].map(seat)}</div>
           )}
-          {/* 5+ players: the second row of opponents in the middle of the table */}
-          {midSeats.length > 0 && <div className={`mid-row n${midSeats.length}`}>{midSeats.map(seat)}</div>}
+          {/* 5+ players: the other rows of opponents in the middle of the table */}
+          {seatRows.slice(1).map((pids, i) => (
+            <div key={i} className={`mid-row n${pids.length} ${i ? 'second' : ''}`}>
+              {pids.map(seat)}
+            </div>
+          ))}
           {phone ? (
             <div className="center-cell">
               <Center view={view} phase={phase} me={me} compact action={mainAction} />
