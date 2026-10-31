@@ -1,7 +1,7 @@
 // The bodies of the «ТВОЙ ВЫБОР» panel: the defence (with the «Время летать» reactions — the shell, the ink cloud,
 // turning up an Anglerfish), the Ambush window and the Intellect choice. Every trait choice is a button in the
 // trait's colour with its picture; the ignore choices show the traits of the animal they are about.
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { LOC_NAMES, TRAITS, pendingAttack, type Cid, type Intent, type PlayerView, type TraitId } from '@evo/engine';
 import { director } from '../director/director';
 import { TraitPic } from '../art/print';
@@ -185,9 +185,12 @@ export function Defence(props: Props) {
               // each choice in the colour and with the picture of the trait it gives up
               const t = traitOf(i.card) ?? 'tailLoss';
               return (
-                <TraitButton key={k} trait={t} onClick={() => act(i)} data-tip={TRAITS[t].text}>
-                  Отбросить «{TRAITS[t].name}»
-                </TraitButton>
+                <Fragment key={k}>
+                  {i === tails[0] && <div className="dp-step-title dp-shed-title">Какое свойство отбросить?</div>}
+                  <TraitButton trait={t} className="btn dp-shed" onClick={() => act(i)} data-tip={TRAITS[t].text}>
+                    <span className="dp-shed-verb">Отбросить </span>«{TRAITS[t].name}»
+                  </TraitButton>
+                </Fragment>
               );
             }
             case 'accept':
