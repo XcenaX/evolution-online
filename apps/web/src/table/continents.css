@@ -217,8 +217,8 @@
 .rb-need.short b { color: #ff9d8a; }
 .rb-hunters { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-display); font-size: 20px; color: #ffb4a6; }
 
-.rb-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; overflow: hidden auto; scrollbar-width: thin; }
-.rb-row { position: relative; flex: none; display: grid; gap: 6px; min-height: 76px; border-radius: 10px; background: color-mix(in srgb, var(--pc) 9%, rgba(0, 0, 0, 0.26)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc) 50%, transparent); transition: grid-template-columns 0.22s ease, box-shadow 0.2s; }
+.rb-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow: hidden auto; scrollbar-width: thin; }
+.rb-row { position: relative; flex: 1 0 auto; display: grid; gap: 6px; min-height: 76px; border-radius: 10px; background: color-mix(in srgb, var(--pc) 9%, rgba(0, 0, 0, 0.26)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc) 50%, transparent); transition: grid-template-columns 0.22s ease, box-shadow 0.2s; }
 .rb-row.me { background: color-mix(in srgb, var(--yellow) 12%, rgba(0, 0, 0, 0.26)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--yellow) 70%, transparent); }
 .rb-row.st-active, .rb-row.st-defend { box-shadow: inset 0 0 0 2px var(--yellow), 0 0 12px rgba(255, 210, 58, 0.45); }
 

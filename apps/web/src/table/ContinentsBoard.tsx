@@ -22,9 +22,8 @@ import { SeatExpanded } from './SeatExpanded';
 const AW = 112;
 const AW_MINE = 136;
 const AW_FLOAT = 140;
-/** Trait headers shown in a row before the stack folds (the floating panel shows them all). */
-const STACK_ROWS = 2;
-const STACK_MINE = 3;
+/** How a row of the table is drawn: the fewer rows, the taller the cards and the more traits show unfolded. */
+const rowLook = (rows: number) => (rows <= 3 ? { art: 0.85, stack: 6, grow: 1.35 } : rows === 4 ? { art: 0.72, stack: 4, grow: 1.2 } : rows === 5 ? { art: 0.6, stack: 3, grow: 1.1 } : { art: 0.5, stack: 2, grow: 1 });
 /** Below this the text is too small to read: the rows scroll instead. */
 const Z_MIN = 0.62;
 const Z_LIMIT = 2.4;
@@ -100,7 +99,8 @@ function Cell({ p, pid, loc, float }: { p: BoardProps; pid: string; loc: Loc; fl
   const ref = useRef<HTMLDivElement>(null);
   const mine = pid === me;
   const aw = float ? AW_FLOAT : mine ? AW_MINE : AW;
-  const stack = float ? 99 : mine ? STACK_MINE : STACK_ROWS;
+  const look = rowLook(view.players.length);
+  const stack = float ? 99 : mine ? look.stack + 1 : look.stack;
   const ghost = !float && mine && p.ghost && p.ghost.loc === loc ? p.ghost.side : null;
   const n = rowPairs(view, pid, loc).ids.length + (view.remnants ?? []).filter((r) => r.owner === pid && r.loc === loc).length;
   const [gap, setGap] = useState(8);
@@ -114,7 +114,7 @@ function Cell({ p, pid, loc, float }: { p: BoardProps; pid: string; loc: Loc; fl
     return () => ro.disconnect();
   }, [n, aw, float]);
   return (
-    <div ref={ref} className={`rb-cell loc-${loc}`} data-loc-area={float ? undefined : `${pid}:${loc}`} style={{ ['--aw' as string]: `${aw}px`, ['--art-r' as string]: 0.5, ['--g' as string]: `${gap}px` }}>
+    <div ref={ref} className={`rb-cell loc-${loc}`} data-loc-area={float ? undefined : `${pid}:${loc}`} style={{ ['--aw' as string]: `${aw}px`, ['--art-r' as string]: float ? 0.5 : look.art, ['--g' as string]: `${gap}px` }}>
       <AnimalRow
         view={view}
         pid={pid}
@@ -163,7 +163,7 @@ export function ContinentsBoard(p: BoardProps) {
   const rows = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const zMax = Math.max(1.1, Math.min(Z_LIMIT, vw / 1500));
+  const zMax = Math.max(1.1, Math.min(Z_LIMIT, (vw / 1500) * rowLook(view.players.length).grow));
   const wide = hunt ?? open;
   const cols = `${PLATE_W}px ${LOCS.map((l) => (wide ? (l === wide ? '5fr' : '1fr') : '1fr')).join(' ')}`;
   const seated = view.players.some((x) => x.id === me);
