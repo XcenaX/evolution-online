@@ -68,6 +68,14 @@ function tokensOn(cid: Cid): { p: Pt; color: 'red' | 'blue' | 'green' }[] {
   return out;
 }
 
+/** The first frame after the extinction takes the food and the shelters off the animals: they float away, not blink out. */
+function tokensLeave(b: Beat, at0: number) {
+  const { prev, next } = b;
+  const leaving = Object.values(next.animals).filter((a) => (prev.animals[a.id]?.food ?? 0) > a.food || (prev.animals[a.id]?.cover && !a.cover));
+  let k = 0;
+  for (const a of leaving) for (const t of tokensOn(a.id)) b.fx({ kind: 'vanish', at: t.p, color: t.color, ms: 650 }, at0 + Math.min(300, k++ * 20));
+}
+
 /** Where a red token for this animal comes from: its location's bank (Continents), else the food bank. */
 function bankOf(v: PlayerView, cid: Cid): string[] {
   const loc = v.animals[cid]?.loc;
@@ -301,12 +309,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
     }
     case 'dealt': {
       const from = pin(at.deck);
-      // the first deal after extinction is where the eaten food leaves the animals: let it float away, not blink out
-      const leaving = Object.values(next.animals).filter((a) => (prev.animals[a.id]?.food ?? 0) > a.food || (prev.animals[a.id]?.cover && !a.cover));
       const switchAt = e.to === me ? 0 : 600;
-      let k = 0;
-      for (const a of leaving)
-        for (const t of tokensOn(a.id)) b.fx({ kind: 'vanish', at: t.p, color: t.color, ms: 650 }, switchAt + Math.min(300, k++ * 20));
+      tokensLeave(b, switchAt);
       if (e.to === me) {
         const had = new Set(prev.players.find((p) => p.id === me)?.hand ?? []);
         const fresh = (next.players.find((p) => p.id === me)?.hand ?? []).filter((c) => !had.has(c));
@@ -429,7 +433,8 @@ export function choreograph(e: GameEvent, b: Beat): void {
     case 'plantPlayed': {
       const from = e.by === me ? pin(at.hand(e.cid), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
       if (e.by === me) b.hide(`h${e.cid}`);
-      b.fx({ kind: 'showcase', side: e.trait ?? 'parasitic', from, to: at.plant(e.parasite ?? e.plant), by: e.by === me ? 'Ты' : b.who(e.by), pair: false, ms: 1000 });
+      // (a new Parasite is not on the table yet: its card lands on the host)
+      b.fx({ kind: 'showcase', side: e.trait ?? 'parasitic', from, to: at.plant(e.plant), by: e.by === me ? 'Ты' : b.who(e.by), pair: false, ms: 1000 });
       b.switchAt(960);
       b.mark(`p${e.plant}`, 'gain', 960, 400);
       if (e.plant2 !== undefined) {
@@ -462,6 +467,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
     case 'plantDied': {
       const where = pin(at.plant(e.plant));
       const why = e.reason === 'food' ? 'Нет еды' : e.reason === 'host' ? 'Хозяин погиб' : 'Съело ядовитое';
+      tokensLeave(b, 0);
       b.mark(`p${e.plant}`, 'wither', 0, 720);
       b.fx({ kind: 'floater', at: where, text: `${PLANTS[e.kind].name}: ${why}`, tone: 'bad', ms: 800 });
       b.switchAt(700);

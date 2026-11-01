@@ -116,6 +116,7 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
   const { view, pid } = props;
   const p = view.players.find((x) => x.id === pid);
   const labels = useDirector((s) => s.labels);
+  const plantNames = useDirector((s) => s.plantNames);
   if (!p) return null;
   const st = seatStatus(view, pid, props.actor);
   const name = pid === props.me ? 'Ты' : p.name;
@@ -182,7 +183,7 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
               </div>
               <div className="sx-animal-state">{stateLines(a).join(' · ')}</div>
               {[...a.traits].reverse().map((t) => (
-                <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t)} />
+                <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t, plantNames)} />
               ))}
               {links.map((l) => {
                 const partner = l.a === id ? l.b : l.a;

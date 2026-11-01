@@ -267,6 +267,7 @@ function PlantFacts({ plant: p, view }: { plant: Plant; view: PlayerView }) {
         {host && <span>Растёт на: {names[host.id] ?? plantShort(host.kind)}</span>}
         {p.struck && <span>Уже нападало в эту фазу питания</span>}
         {p.poisoned && <span>Съело ядовитое: погибнет в вымирание</span>}
+        {p.rescued && <span>Спасено без еды: получит фишку в конце роста</span>}
       </div>
       <div className="aloupe-attack ploupe-grow">Рост: {growthLine(p.kind)}</div>
       {(p.traits.length > 0 || links.length > 0) && (
