@@ -63,7 +63,7 @@ function landLook(rows: number, room: number): RowLook {
   const shown = rows <= ROWS_LAND ? rows : ROWS_SCROLL;
   const rowH = Math.max(72, Math.floor((room - ROW_GAP_LAND * (Math.ceil(shown) - 1)) / shown));
   // the frame, the food row and the cell's padding
-  const art = Math.max(24, Math.min(58, Math.round(rowH * 0.34)));
+  const art = Math.max(24, Math.min(58, Math.round(rowH * 0.34) - 2));
   const stack = Math.max(0.66, (rowH - 36 - art) / 25);
   return { art: art / (AW_LAND - 6), stack, grow: 1, aw: AW_LAND, awMine: AW_MINE_LAND, rowH };
 }
@@ -335,8 +335,10 @@ export function ContinentsBoard(p: BoardProps) {
     if (!el) return;
     const a = r.getBoundingClientRect();
     const b = el.getBoundingClientRect();
+    // (my row stays in sight at the bottom: the others scroll under it)
+    const floor = el.closest('.rb-row.me') ? a.bottom : (r.querySelector('.rb-row.me')?.getBoundingClientRect().top ?? a.bottom);
     if (b.top < a.top) r.scrollBy({ top: b.top - a.top - 4, behavior: 'smooth' });
-    else if (b.bottom > a.bottom) r.scrollBy({ top: b.bottom - a.bottom + 4, behavior: 'smooth' });
+    else if (b.bottom > floor) r.scrollBy({ top: b.bottom - floor + 4, behavior: 'smooth' });
   }, [land, aim, cont, page, marked]);
 
   useEffect(() => {

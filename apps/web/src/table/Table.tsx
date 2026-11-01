@@ -148,7 +148,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     for (const c of Array.from(inner.children)) ro.observe(c);
     fit();
     return () => ro.disconnect();
-  }, [vp.bp, view === null, seats, tall, scale, deskRows]);
+  }, [vp.bp, view === null, seats, tall, scale, deskRows, land]);
 
   useEffect(() => {
     if (view?.phase === 'development') setHandPref(null);
