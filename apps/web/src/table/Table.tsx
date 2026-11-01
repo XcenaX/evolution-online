@@ -459,7 +459,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const mainAction = <MainAction view={view} legal={legal} sel={sel} idle={idle} onShowResult={() => setResultHidden(false)} />;
   // what to do now and the online move clock: a computer shows them in a strip at the top of my zone, a phone in the
   // header; target prompts and the defence panel take their place and show the clock themselves
-  const showHint = !targetMode && sel.kind !== 'intellect' && !(view.pending && view.pending.who === me) && view.phase !== 'gameOver';
+  const showHint = !targetMode && sel.kind !== 'intellect' && sel.kind !== 'plantIgnore' && !(view.pending && view.pending.who === me) && view.phase !== 'gameOver';
   const clockBar = showHint && idle && clock ? <ClockBar clock={clock} mine={clock.pid === me} /> : null;
   const hint = showHint && !phone ? (
     <div className={`me-hint tone-${st.tone}`} role="status" aria-live="polite">

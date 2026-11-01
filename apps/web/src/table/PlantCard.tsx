@@ -194,7 +194,9 @@ export function PlantBand({ view, ui, strip = false }: { view: PlayerView; ui: P
   const picking = (view.plants?.table ?? []).some((p) => ui.targetOf(p) === 'valid');
   // a phone: what is to be picked comes into sight
   useEffect(() => {
-    if (strip && picking) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!strip || !picking) return;
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    ref.current?.querySelector('.plant.t-valid')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }, [strip, picking]);
   return (
     <div ref={ref} className={`plant-band ${strip ? 'strip' : ''} ${cont ? 'by-loc' : ''}`}>

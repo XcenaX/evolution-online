@@ -3,14 +3,14 @@
    violet), a green frame (the Carnivorous plant red, the Fungus pink), a dark window for the tokens. */
 
 /* ================================================================ one plant */
-.plant { --pw: 112px; --ink: #125523; --field: #ebf4e3; --win: #125523; position: relative; flex: none; width: var(--pw); display: flex; flex-direction: column; justify-content: flex-end; transition: filter 0.2s; }
+.plant { --ink: #125523; --field: #ebf4e3; --win: #125523; position: relative; flex: none; width: var(--pw, 112px); display: flex; flex-direction: column; justify-content: flex-end; transition: filter 0.2s; }
 .plant.k-carnivorous { --ink: #d81d26; --field: #fbe6e2; }
 .plant.k-fungi { --ink: #d8808c; --field: #f9d9dc; }
 .plant.k-parasitic { --ink: #732c78; --field: #f0e4f2; --win: #4d1f55; }
 .p-card { position: relative; z-index: 2; display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; background: var(--field); border: 3px solid var(--ink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); transition: transform 0.3s ease; }
 /* it has attacked this feeding phase: the box says to turn the card */
 .plant.struck .p-card { transform: rotate(-7deg); }
-.p-pic { position: relative; height: calc((var(--pw) - 6px) * 0.56); display: grid; place-items: center; overflow: hidden; }
+.p-pic { position: relative; height: calc((var(--pw, 112px) - 6px) * 0.56); display: grid; place-items: center; overflow: hidden; }
 .p-art { max-width: 72%; height: 84%; margin-bottom: 12%; object-fit: contain; pointer-events: none; user-select: none; }
 .plant.k-carnivorous .p-art, .plant.k-fungi .p-art { width: 100%; max-width: none; height: 100%; margin: 0; object-fit: cover; }
 .plant.k-parasitic .p-art { height: 74%; }
@@ -79,8 +79,8 @@
 .plant-band { grid-area: plants; display: flex; align-items: stretch; gap: 8px; min-width: 0; }
 .plant-group { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; gap: 8px; padding: 2px 8px 5px; border-radius: 10px; background: rgba(40, 80, 30, 0.22); box-shadow: inset 0 0 0 1.5px rgba(150, 200, 104, 0.3); }
 .plant-group[class*='loc-'] { background: rgba(var(--loc-rgb), 0.14); box-shadow: inset 0 0 0 1.5px rgba(var(--loc-rgb), 0.42); }
-.pg-head { flex: none; width: 72px; display: grid; align-content: center; gap: 2px; color: #f6e8c6; }
-.pg-head > b { font-family: var(--font-display); font-weight: 400; font-size: 12.5px; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; color: var(--loc-ink, #cfe9b0); overflow-wrap: anywhere; }
+.pg-head { flex: none; width: 76px; display: grid; align-content: center; gap: 2px; color: #f6e8c6; }
+.pg-head > b { font-family: var(--font-display); font-weight: 400; font-size: 11.5px; line-height: 1.05; text-transform: uppercase; color: var(--loc-ink, #cfe9b0); }
 .p-tally { display: grid; gap: 1px; font-size: 13px; line-height: 1.1; }
 .p-tally > span { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
 .p-tally b { font-family: var(--font-display); font-weight: 400; font-size: 16px; color: var(--yellow); }
@@ -89,7 +89,8 @@
 .table.short .plant-group { padding-bottom: 4px; }
 
 /* a phone: a strip that scrolls sideways */
-.plant-band.strip { width: 100%; overflow-x: auto; scrollbar-width: none; margin-top: 6px; padding-bottom: 2px; }
+.center-cell:has(> .plant-band.strip) { grid-template-columns: minmax(0, 1fr); }
+.plant-band.strip { grid-area: auto; justify-self: stretch; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-top: 6px; padding-bottom: 2px; }
 .plant-band.strip .plant-group { flex: none; flex-grow: 0 !important; padding: 0 6px 4px; }
 .plant-band.strip .pg-head { width: 58px; }
 .plant-band.strip .pg-head > b { font-size: 11px; }
