@@ -80,14 +80,8 @@ export function AnimalButtons({ cid, legal, className, onDone }: { cid: Cid; leg
   return null;
 }
 
-/** Play a hand card as one of its traits: a single possible target is played at once, otherwise pick on the table. */
-export function chooseSide(cid: Cid, side: 0 | 1, legal: Intent[]) {
-  const opts = legal.filter((i): i is Extract<Intent, { t: 'playTrait' }> => i.t === 'playTrait' && i.cid === cid && i.side === side);
-  if (opts.length === 1 && opts[0].target2 === undefined) {
-    cancel();
-    director.send(opts[0]);
-    return;
-  }
+/** Play a hand card as one of its traits: the target is picked on the table, even when there is only one. */
+export function chooseSide(cid: Cid, side: 0 | 1) {
   select({ kind: 'trait', cid, side });
 }
 
@@ -152,7 +146,7 @@ export function CardPreview({ cid: start, view, legal, gallery, clock }: { cid: 
           <AnimalButtons cid={cid} legal={legal} className="btn" />
           {def.traits.map((t, side) =>
             sideOk(side) ? (
-              <TraitButton key={side} trait={t} className="btn" onClick={() => chooseSide(cid, side as 0 | 1, legal)}>
+              <TraitButton key={side} trait={t} className="btn" onClick={() => chooseSide(cid, side as 0 | 1)}>
                 Как «{TRAITS[t].name}»
               </TraitButton>
             ) : null,

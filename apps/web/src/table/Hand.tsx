@@ -185,7 +185,7 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
               className="btn hpeek-btn"
               onClick={() => {
                 p.onDone();
-                chooseSide(p.cid, s.side, p.legal);
+                chooseSide(p.cid, s.side);
               }}
             >
               Как «{TRAITS[s.t].name}»
