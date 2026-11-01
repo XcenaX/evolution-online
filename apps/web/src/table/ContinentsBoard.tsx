@@ -54,6 +54,8 @@ export interface BoardProps {
   hunt: Loc | null;
   /** Something on the table is to be picked: nothing floats over it. */
   picking: boolean;
+  /** I feed my animals now: my row is what I click, it does not float. */
+  feeding: boolean;
   /** One of my animals, as the table draws it. */
   myCard(a: Animal, pairs: AnimalPairs, zi: number, stackRows: number): ReactNode;
   remnant(r: Remnant, stackRows: number): ReactNode;
@@ -124,7 +126,7 @@ function Cell({ p, pid, loc, float }: { p: BoardProps; pid: string; loc: Loc; fl
           mine && !float ? (
             p.myCard(a, pairs, zi, stack)
           ) : (
-            <AnimalCard key={a.id} a={a} view={view} label={labels[a.id] ?? ''} size={float ? 'md' : 'sm'} still={float} target={float ? undefined : p.targetOf(a)} pickLabel={p.pickLabel} pairs={pairs} zi={zi} stackRows={stack} onClick={float ? undefined : () => p.onAnimal(a)} />
+            <AnimalCard key={a.id} a={a} view={view} label={labels[a.id] ?? ''} size={float ? 'md' : 'sm'} mine={mine} still={float} target={float ? undefined : p.targetOf(a)} pickLabel={p.pickLabel} pairs={pairs} zi={zi} stackRows={stack} onClick={float ? undefined : () => p.onAnimal(a)} />
           )
         }
       />
@@ -154,7 +156,7 @@ function Head({ view, loc, open, narrow, onClick }: { view: PlayerView; loc: Loc
 }
 
 export function ContinentsBoard(p: BoardProps) {
-  const { view, me, vw, vh, hunt, picking } = p;
+  const { view, me, vw, vh, hunt, picking, feeding } = p;
   const [open, setOpen] = useState<Loc | null>(null);
   const [float, setFloat] = useState<{ pid: string; top: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -200,10 +202,10 @@ export function ContinentsBoard(p: BoardProps) {
 
   // nothing floats over what is to be picked
   useEffect(() => {
-    if (!picking) return;
+    if (!picking && !feeding) return;
     clearTimeout(timer.current);
-    setFloat(null);
-  }, [picking]);
+    setFloat((f) => (picking || f?.pid === me ? null : f));
+  }, [picking, feeding, me]);
   // the panel stays on the board: from the lower rows it grows up
   useLayoutEffect(() => {
     const el = panel.current;
@@ -215,8 +217,7 @@ export function ContinentsBoard(p: BoardProps) {
 
   const enter = (pid: string, el: HTMLElement) => {
     clearTimeout(timer.current);
-    // (my own row is where I click: nothing covers it)
-    if (picking || pid === me) return;
+    if (picking || (feeding && pid === me)) return;
     timer.current = setTimeout(() => setFloat({ pid, top: el.offsetTop }), HOVER_MS);
   };
   const leave = () => clearTimeout(timer.current);

@@ -492,6 +492,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               ghost={ghost ? { side: ghost, loc: ghostLoc } : null}
               hunt={hunt}
               picking={targetMode}
+              feeding={feedingMine}
               myCard={(a, pairs, zi, stackRows) => myAnimal(a, pairs, zi, stackRows, 'md')}
               remnant={(r, stackRows) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="sm" stackRows={stackRows} />}
               prompt={decision}
