@@ -78,10 +78,11 @@ export function defenceLine(a: Animal): string | null {
 }
 
 /** A note on a trait line: the fat on it, or that it does not work now (Neoplasm, paralysis). */
-export function traitNote(a: Animal, t: Animal['traits'][number]): string | undefined {
+export function traitNote(a: Animal, t: Animal['traits'][number], plantNames?: Record<number, string>): string | undefined {
   if (isOff(a, t.cid)) return 'выключено Неоплазией';
   if (a.paralysed) return 'паралич';
   if (a.drugged) return 'Лекарственное';
+  if (t.plant !== undefined) return `ест только: ${plantNames?.[t.plant] ?? 'своё растение'}`;
   if (t.trait === 'fatTissue') return t.fat ? 'жир запасён' : 'жира нет';
   return undefined;
 }

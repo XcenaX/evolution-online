@@ -8,7 +8,7 @@ import { Shelter, Token } from '../art/bits';
 import { TraitPic } from '../art/print';
 import { ClockBar, type MoveClock } from './Clock';
 import { Ambush, CounterPick, Defence, Follow, GrowFirst, HoneyPick, IntellectStep, PlantIgnoreStep, Regenerate, act } from './Decisions';
-import { plantSideArt, plantSideName, plantSideText } from './plants';
+import { isPlants, plantSideArt, plantSideName, plantSideText } from './plants';
 import { cancel, type Selection } from './select';
 
 /** The big button in the centre of the table. */
@@ -116,8 +116,10 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
         : t === 'rStrategy'
           ? 'Выбери любое животное'
           : 'Выбери своё животное';
+    // (with the Plants a Specialization is a bond to one plant, not what its card says)
+    const note = isPlants(view) && (t === 'specA' || t === 'specB') ? 'С Растениями: животное ест только с выбранного растения, его свойства не мешают.' : d.text;
     body = (
-      <Slim icon={<TraitPic trait={t} className="dp-pic" />} kicker="Твой ход · свойство" title={`«${d.name}»`} prompt={what} note={d.text} clock={clockEl} />
+      <Slim icon={<TraitPic trait={t} className="dp-pic" />} kicker="Твой ход · свойство" title={`«${d.name}»`} prompt={what} note={note} clock={clockEl} />
     );
   } else if (idle && legal.length && sel.kind === 'plantTrait') {
     const side = CARD_DEFS[view.cards[sel.cid]].plant!;

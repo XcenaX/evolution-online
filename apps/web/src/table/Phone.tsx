@@ -279,6 +279,7 @@ export function PlantSheet({ view, id, legal, onClose }: { view: PlayerView; id:
 export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: string; clock?: ReactNode; actionsOf: (id: Cid) => Intent[] | null; onClose(): void }) {
   const [i, setI] = useState(Math.max(0, p.ids.indexOf(p.start)));
   const labels = useDirector((s) => s.labels);
+  const plantNames = useDirector((s) => s.plantNames);
   const touch = useRef<number | null>(null);
   const id = p.ids[i];
   const a = p.view.animals[id];
@@ -312,7 +313,7 @@ export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: st
           <div className="aloupe-food">{foodLine(a)}</div>
           <div className="aloupe-states">{stateLines(a).join(' · ')}</div>
           {[...a.traits].reverse().map((t) => (
-            <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t)} />
+            <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t, plantNames)} />
           ))}
           {links.map((l) => (
             <TraitLine key={`l${l.id}`} trait={l.trait} note={`⇄ ${labels[l.a === id ? l.b : l.a] ?? ''}`} />

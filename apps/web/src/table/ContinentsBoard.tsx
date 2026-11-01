@@ -263,7 +263,7 @@ export function ContinentsBoard(p: BoardProps) {
   );
 
   return (
-    <div ref={root} className="rb" data-bank>
+    <div ref={root} className={`rb ${isPlants(view) ? 'with-plants' : ''}`} data-bank>
       <div className="rb-heads" style={{ gridTemplateColumns: cols }}>
         <span />
         {LOCS.map((loc) => (

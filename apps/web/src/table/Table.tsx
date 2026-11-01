@@ -247,8 +247,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       if (!plantPicking) return undefined;
       return plantTargets.has(p.id) ? 'valid' : 'dim';
     },
-    // a carnivorous plant strikes back at the first who eats from it
-    pickOf: (p) => (sel.kind === 'plantPick' && sel.mode === 'food' && p.kind === 'carnivorous' && !p.struck ? 'контратака!' : undefined),
+    // what picking this plant means: a carnivorous plant strikes back at the first who eats from it; a plant in reach
+    // only through Intellect spends it
+    pickOf: (p) => {
+      if (sel.kind !== 'plantPick' || sel.mode !== 'food') return undefined;
+      const t = plantTargets.get(p.id);
+      if (t?.length === 1 && t[0].t === 'takePlantFood' && t[0].ignore) return 'Интеллект';
+      return p.kind === 'carnivorous' && !p.struck ? 'контратака!' : undefined;
+    },
     selected: sel.kind === 'plant' ? sel.id : null,
     actionable: (p) => feedingMine && !targetMode && sel.kind !== 'plant' && plantActions(p.id, legal).length > 0,
     onPlant: (p) => {

@@ -49,7 +49,8 @@
 .plant.t-first .p-card, .plant.selected .p-card { outline: 3px solid var(--yellow); outline-offset: 1px; box-shadow: 0 0 22px rgba(255, 210, 58, 0.9); }
 .plant.actionable { cursor: pointer; }
 .plant.actionable .p-card { animation: actionable 1.6s ease-in-out infinite; }
-.plant .a-pick { z-index: 4; top: -9px; }
+/* (on its food row: the trait strips above stay readable) */
+.plant .a-pick { z-index: 4; top: auto; bottom: -7px; }
 
 /* temporary marks */
 .plant.m-arrive { animation: m-arrive 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
@@ -96,9 +97,11 @@
 
 /* the large table of locations: a row under the heads, in the columns of the locations */
 .rb-plants { flex: none; display: grid; gap: 6px; transition: grid-template-columns 0.22s ease; }
-.rb-plant-cell { min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 1px 4px 4px; overflow: hidden; border-radius: 8px; background: rgba(var(--loc-rgb), 0.12); }
+.rb-plant-cell { min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 1px 4px 6px; border-radius: 8px; background: rgba(var(--loc-rgb), 0.12); }
 .rb-plant-cell.loc-ocean { align-items: center; }
-.rb-plant-cell:hover { overflow: visible; }
+
+/* the room under the rows stays ready for a prompt: picking a plant does not cut my row */
+.rb.with-plants .rb-foot { min-height: 66px; }
 
 /* the location's head: no dice, no tray of cubes */
 .rb-head .lbank .bank-count { font-size: 21px; }
@@ -153,8 +156,8 @@
 .pcard.k-parasitic .pcard-side { color: #4d1f55; }
 .pcard-side b { font-size: calc(var(--pcw) * 0.036); }
 .pcard-side span { font-size: calc(var(--pcw) * 0.034); }
-.pcard-side p { margin: 4px 0 0; padding-right: 22%; font-size: calc(var(--pcw) * 0.03); line-height: 1.15; }
-.pcard-art { position: absolute; right: 3%; bottom: 7%; height: 54%; max-width: 24%; object-fit: contain; }
+.pcard-side p { margin: 4px 0 0; font-size: calc(var(--pcw) * 0.03); line-height: 1.15; }
+.pcard-art { position: absolute; right: 3%; bottom: 7%; height: 40%; max-width: 20%; object-fit: contain; }
 .pcard-apple { position: absolute; left: 5%; top: 11%; width: 8%; }
 .ploupe { flex-direction: column; align-items: stretch; gap: 8px; }
 .ploupe .aloupe-panel { width: auto; padding: 9px 12px 10px; gap: 5px; }

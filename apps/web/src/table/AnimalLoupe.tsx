@@ -53,6 +53,7 @@ export function place(card: RectLike, vw: number, vh: number, w: number, h: numb
 export function AnimalLoupe({ view, me, except }: { view: PlayerView; me: string; except?: number }) {
   const target = useLoupe((s) => s.target);
   const labels = useDirector((s) => s.labels);
+  const plantNames = useDirector((s) => s.plantNames);
   const [shown, setShown] = useState<{ id: number; rect: DOMRect } | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -140,7 +141,7 @@ export function AnimalLoupe({ view, me, except }: { view: PlayerView; me: string
         <div className="aloupe-traits">
           {a.traits.length + links.length === 0 && <div className="aloupe-none">Свойств нет — просто зверь. Ест 1 еду.</div>}
           {[...a.traits].reverse().map((t) => (
-            <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t)} />
+            <TraitLine key={t.cid} trait={t.trait} note={traitNote(a, t, plantNames)} />
           ))}
           {links.map((l) => {
             const partner = l.a === a.id ? l.b : l.a;
