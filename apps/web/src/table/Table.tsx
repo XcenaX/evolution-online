@@ -105,11 +105,11 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // 6+ players on a tall board, or a table two rows cannot hold: three rows of opponents instead of two; what still
   // does not fit is laid out wider and scaled down
   const { scale, three: tall } = view ? boardPlan(view, vp.bp, boardW, meas.avail) : { scale: 1, three: false };
-  // Continents in a large window: the table is the three locations instead of the players' zones
-  const locBoard = !!view && isContinents(view) && vp.bp !== 'phone' && boardFits(vp.w, vp.h);
+  // a large window: a row per player (with the Continents across the three locations) instead of the players' zones
+  const deskRows = !!view && vp.bp !== 'phone' && boardFits(vp.w, vp.h);
   // a phone on its side: that table with one location in sight
   const land = !!view && vp.land;
-  const rowBoard = locBoard || land;
+  const rowBoard = deskRows || land;
 
   // the sizes below are chosen to fit (tall stacks thin and fold their headers); when even that does not fit, the
   // whole table is scaled down (CSS zoom) to the height under the top bar, like ЭСБМ fits its stage; below MIN_ZOOM it
@@ -148,14 +148,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     for (const c of Array.from(inner.children)) ro.observe(c);
     fit();
     return () => ro.disconnect();
-  }, [vp.bp, view === null, seats, tall, scale, locBoard]);
+  }, [vp.bp, view === null, seats, tall, scale, deskRows]);
 
   useEffect(() => {
     if (view?.phase === 'development') setHandPref(null);
   }, [view?.phase]);
   // the mouse at the very right edge brings the hand out, and it stays until a click outside it
   useEffect(() => {
-    if (!locBoard) return;
+    if (!deskRows) return;
     const move = (e: MouseEvent) => {
       if (e.clientX >= window.innerWidth - HAND_EDGE && e.clientY > 60 * uiScale(window.innerWidth)) setHandPref(true);
     };
@@ -168,7 +168,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       window.removeEventListener('mousemove', move);
       window.removeEventListener('pointerdown', down, true);
     };
-  }, [locBoard]);
+  }, [deskRows]);
 
   // a new set of legal actions drops whatever was being chosen (a card zoom just for reading stays)
   useEffect(() => {
@@ -311,7 +311,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // the room inside the board: measured once laid out, estimated before
   const avail = (meas.avail || vp.h - (phone ? 120 : 54) - dockH - (short ? 16 : 28) - (short ? 12 : 22)) / scale;
   // the band of plants across the top of the table (measured when known)
-  const bandH = isPlants(view) && !phone && !locBoard ? (meas.plants || 112) + 8 : 0;
+  const bandH = isPlants(view) && !phone && !deskRows ? (meas.plants || 112) + 8 : 0;
   // ...and across it: scaled down, the table is laid out that much wider
   const layoutW = boardW / scale;
   // a computer has the centre (piles, food bank, queue) in the top bar; phones keep it on the table
@@ -485,14 +485,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const zoomClock = status?.code ? clockBar : undefined;
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'plantAttack' ? 'под прицелом' : 'выбрать';
   const kicks = source.kick && status?.kickable.length ? { pids: status.kickable, kick: source.kick } : null;
-  const ui = locBoard ? uiScale(vp.w) : 1;
+  const ui = deskRows ? uiScale(vp.w) : 1;
   // a predator choosing its target: its location opens by itself
   const hunter = sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'plantPick' ? sel.animal : sel.kind === 'specPlant' ? sel.target : null;
   const hunt = (hunter !== null && view.animals[hunter]?.loc) || (sel.kind === 'plantAttack' && plantOf(view, sel.plant)?.loc) || null;
   // the hand comes when it is what I play from, and leaves when the table is to be picked from
   const handAuto = view.phase === 'development' && !!mine && !mine.passed;
   const handOpen = !rowBoard || (sel.kind !== 'trait' && !targetMode && (handPref ?? handAuto));
-  handShown.current = locBoard && handOpen;
+  handShown.current = deskRows && handOpen;
   // a phone on its side shows one location: what I must decide comes into sight, the tabs tell where else to look
   const focus = !land ? null : view.pending?.who === me ? decisionLoc(view) : feedingMine ? (view.feeding.loc ?? null) : null;
   const marks: Partial<Record<Loc, number>> = {};
@@ -524,7 +524,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         actionable={acts && !targetMode && !(sel.kind === 'animal' && sel.id === id)}
         onClick={(e) => {
           // (on the large table a click with nothing to do opens my row)
-          if (!locBoard || feedingMine || targetMode) e.stopPropagation();
+          if (!deskRows || feedingMine || targetMode) e.stopPropagation();
           onAnimal(a);
         }}
       />
@@ -564,7 +564,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         status={st}
         me={me}
         phone={phone}
-        center={<CenterBar view={view} me={me} banks={!locBoard} />}
+        center={<CenterBar view={view} me={me} banks={!deskRows} />}
         code={status?.code}
         journalOpen={journalOpen}
         unread={unread}

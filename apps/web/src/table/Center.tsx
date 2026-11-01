@@ -260,8 +260,8 @@ export function CenterBar({ view, me, banks = true }: { view: PlayerView; me: st
           </span>
         )}
       </div>
-      {isContinents(view) ? (
-        banks && <Banks view={view} size="bar" />
+      {!banks ? null : isContinents(view) ? (
+        <Banks view={view} size="bar" />
       ) : isPlants(view) ? null : (
       <div className={`tbc-bank bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
         <small className="tbc-bank-title">Кормовая база</small>

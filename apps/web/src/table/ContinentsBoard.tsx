@@ -1,11 +1,11 @@
-// «Континенты» on a large screen: a row per player across the three locations, so a row reads as a player and a column
-// as a location. The heads hold each location's food bank, what it needs and its predators; a click opens a location
+// The row table of a large screen: a row per player. With «Континенты» it runs across the three locations, so a row reads
+// as a player and a column as a location; without them a row is one wide cell and the head holds the one food bank. The heads hold each location's food bank, what it needs and its predators; a click opens a location
 // wide, and choosing a target for a predator opens its location by itself. A row keeps to one line (a crowded cell
 // overlaps its cards, long stacks fold); a click floats that player over the table with every trait unfolded, a hover on
 // a card there shows the loupe. The whole board scales to fit the window, so the text grows with the cards.
 // A phone on its side (`land`) uses the same board with one location in sight: every row holds the three locations on a
 // sliding track (all the cards stay laid out, effects keep finding them), tabs and a swipe move the track. Without the
-// Continents the track is one page: rows at full width. It never scales: rows that do not fit scroll.
+// Continents the track is one page: rows at full width. There it never scales: rows that do not fit scroll.
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { LOCS, LOC_NAMES, need, type Animal, type Loc, type PlayerView, type Remnant } from '@evo/engine';
@@ -14,7 +14,7 @@ import { Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { AnimalRow } from './AnimalRow';
-import { Bank, isContinents } from './Banks';
+import { Bank, FoodBank, isContinents } from './Banks';
 import { PlantRow, type PlantUi } from './PlantCard';
 import { foodOn, isPlants, plantsOf } from './plants';
 import { colorOf, opponentsOf } from './layout';
@@ -166,7 +166,7 @@ function Cell({ p, pid, loc, look, float }: { p: BoardProps; pid: string; loc: L
     return () => ro.disconnect();
   }, [n, aw, float]);
   return (
-    <div ref={ref} className={`rb-cell ${loc ? `loc-${loc}` : ''}`} data-loc-area={float || !loc ? undefined : `${pid}:${loc}`} style={{ ['--aw' as string]: `${aw}px`, ['--art-r' as string]: float ? 0.5 : mine && p.land ? look.art * ((AW_LAND - 6) / (aw - 6)) : look.art, ['--g' as string]: `${gap}px` }}>
+    <div ref={ref} className={`rb-cell ${loc ? `loc-${loc}` : 'loc-all'}`} data-loc-area={float || !loc ? undefined : `${pid}:${loc}`} style={{ ['--aw' as string]: `${aw}px`, ['--art-r' as string]: float ? 0.5 : mine && p.land ? look.art * ((AW_LAND - 6) / (aw - 6)) : look.art, ['--g' as string]: `${gap}px` }}>
       <AnimalRow
         view={view}
         pid={pid}
@@ -207,26 +207,32 @@ function Cell({ p, pid, loc, look, float }: { p: BoardProps; pid: string; loc: L
   );
 }
 
-function Head({ view, loc, open, narrow, mark, onClick }: { view: PlayerView; loc: Loc; open: boolean; narrow: boolean; mark?: number; onClick(): void }) {
-  const animals = Object.values(view.animals).filter((a): a is Animal => a?.loc === loc);
+/** A location's head; `loc` null: the table without locations (no way to open it). */
+function Head({ view, loc, open, narrow, mark, onClick }: { view: PlayerView; loc: Loc | null; open: boolean; narrow: boolean; mark?: number; onClick?(): void }) {
+  const animals = Object.values(view.animals).filter((a): a is Animal => !!a && (!loc || a.loc === loc));
   const wanted = animals.reduce((n, a) => n + (a.hibernating ? 0 : Math.max(0, need(a) - a.food)), 0);
   const hunters = animals.filter((a) => a.traits.some((t) => t.trait === 'carnivorous')).length;
   const feeding = view.phase === 'feeding';
   // with the Plants the food of a continent lies on its plants (only the Ocean keeps its bank)
   const onPlants = isPlants(view) && loc !== 'ocean';
-  const food = onPlants ? foodOn(view, loc) : (view.feeding.banks?.[loc] ?? 0);
+  const food = onPlants ? foodOn(view, loc) : loc ? (view.feeding.banks?.[loc] ?? 0) : view.feeding.food;
+  const here = feeding && !!loc && view.feeding.loc === loc;
+  const name = loc ? LOC_NAMES[loc] : 'Растения';
+  const tone = loc ? `loc-${loc}` : 'loc-all one';
   return (
-    <div className={`rb-head loc-${loc} ${open ? 'open' : ''} ${narrow ? 'narrow' : ''} ${feeding && view.feeding.loc === loc ? 'here' : ''}`} role="button" onClick={onClick}>
+    <div className={`rb-head ${tone} ${open ? 'open' : ''} ${narrow ? 'narrow' : ''} ${here ? 'here' : ''}`} role={loc ? 'button' : undefined} onClick={onClick}>
       {onPlants ? (
-        <div className={`lbank loc-${loc} on ${feeding && view.feeding.loc === loc ? 'here' : ''}`} data-tip={`${LOC_NAMES[loc]}: на растениях ${food} еды`}>
-          <small className="lbank-name">{LOC_NAMES[loc]}</small>
+        <div className={`lbank ${tone} on ${here ? 'here' : ''}`} data-tip={`${name}: на растениях ${food} еды`}>
+          <small className="lbank-name">{name}</small>
           <span className="lbank-body">
             <Token color="red" size={14} />
             <b className="bank-count">{food}</b>
           </span>
         </div>
-      ) : (
+      ) : loc ? (
         <Bank view={view} loc={loc} size="bar" />
+      ) : (
+        <FoodBank view={view} />
       )}
       <span className="rb-stats">
         <span className={`rb-need ${feeding && wanted > food ? 'short' : ''}`} data-tip="Сколько еды нужно, чтобы наелись все животные локации (без запаса жира)">
@@ -236,10 +242,12 @@ function Head({ view, loc, open, narrow, mark, onClick }: { view: PlayerView; lo
           <TraitIcon trait="carnivorous" size={15} /> {hunters}
         </span>
       </span>
-      <span className="rb-wide">
-        <small>{open ? 'Свернуть' : 'Раскрыть'}</small>
-        <b aria-hidden>{open ? '⤡' : '⤢'}</b>
-      </span>
+      {loc && (
+        <span className="rb-wide">
+          <small>{open ? 'Свернуть' : 'Раскрыть'}</small>
+          <b aria-hidden>{open ? '⤡' : '⤢'}</b>
+        </span>
+      )}
       {!!mark && (
         <i className="rb-mark" aria-label={`Здесь можно выбрать: ${mark}`}>
           {mark}
@@ -264,9 +272,9 @@ export function ContinentsBoard(p: BoardProps) {
   const swiped = useRef(false);
   const zMax = Math.max(1.1, Math.min(Z_LIMIT, (vw / 1500) * rowLook(view.players.length).grow));
   const wide = hunt ?? open;
-  const cols = land ? `${PLATE_LAND}px minmax(0, 1fr)` : `${PLATE_W}px ${LOCS.map((l) => (wide ? (l === wide ? '5fr' : '1fr') : '1fr')).join(' ')}`;
+  const cols = land ? `${PLATE_LAND}px minmax(0, 1fr)` : !cont ? `${PLATE_W}px minmax(0, 1fr)` : `${PLATE_W}px ${LOCS.map((l) => (wide ? (l === wide ? '5fr' : '1fr') : '1fr')).join(' ')}`;
   const look: RowLook = land ? landLook(view.players.length, room) : rowLook(view.players.length);
-  const locs: (Loc | null)[] = land && !cont ? [null] : LOCS;
+  const locs: (Loc | null)[] = cont ? LOCS : [null];
   const pageIx = Math.max(0, locs.indexOf(page));
   const seated = view.players.some((x) => x.id === me);
 
@@ -421,19 +429,20 @@ export function ContinentsBoard(p: BoardProps) {
     </div>
   );
 
+  const cell = (pid: string) => (loc: Loc | null) => <Cell key={loc ?? 'all'} p={p} pid={pid} loc={loc} look={look} />;
   const row = (pid: string) => (
     <div key={pid} className={`rb-row ${pid === me ? 'me' : ''} st-${seatStatus(view, pid, p.actor).key}`} data-pid={pid} style={{ gridTemplateColumns: cols, ['--pc' as string]: colorOf(view, pid) }} onClick={(e) => toggle(pid, e.currentTarget)}>
       <Plate p={p} pid={pid} />
-      {land ? track(locs.map((loc) => <Cell key={loc ?? 'all'} p={p} pid={pid} loc={loc} look={look} />)) : LOCS.map((loc) => <Cell key={loc} p={p} pid={pid} loc={loc} look={look} />)}
+      {land ? track(locs.map(cell(pid))) : locs.map(cell(pid))}
     </div>
   );
   const plantCell = (loc: Loc | null) => (
-    <div key={loc ?? 'all'} className={`rb-plant-cell ${loc ? `loc-${loc}` : ''}`}>
+    <div key={loc ?? 'all'} className={`rb-plant-cell ${loc ? `loc-${loc}` : 'loc-all'}`}>
       {loc === 'ocean' ? <span className="pg-empty">в Океане растений нет</span> : <PlantRow view={view} plants={plantsOf(view, loc)} ui={p.plantUi} max={land ? 92 : undefined} empty={<span className="pg-empty">нет растений</span>} />}
     </div>
   );
-  // (the piles in the strip hold the bank of a game without locations)
-  const bankHere = !land || cont;
+  // (without locations the head's bank is the anchor of the food, unless there is none: the Plants)
+  const bankHere = cont || isPlants(view);
 
   return (
     <div
@@ -445,15 +454,17 @@ export function ContinentsBoard(p: BoardProps) {
     >
       {land ? (
         <div className="rb-heads">
-          {cont && LOCS.map((loc) => <Head key={loc} view={view} loc={loc} open={page === loc} narrow={false} mark={marks[loc]} onClick={() => setPage(loc)} />)}
+          {locs.map((loc) => (
+            <Head key={loc ?? 'all'} view={view} loc={loc} open={!loc || page === loc} narrow={false} mark={loc ? marks[loc] : undefined} onClick={loc ? () => setPage(loc) : undefined} />
+          ))}
           {p.bar}
           <div className="my-act">{p.action}</div>
         </div>
       ) : (
         <div className="rb-heads" style={{ gridTemplateColumns: cols }}>
           <span />
-          {LOCS.map((loc) => (
-            <Head key={loc} view={view} loc={loc} open={wide === loc} narrow={!!wide && wide !== loc} onClick={() => !hunt && setOpen(open === loc ? null : loc)} />
+          {locs.map((loc) => (
+            <Head key={loc ?? 'all'} view={view} loc={loc} open={!!loc && wide === loc} narrow={!!wide && wide !== loc} onClick={loc ? () => !hunt && setOpen(open === loc ? null : loc) : undefined} />
           ))}
         </div>
       )}
@@ -464,7 +475,7 @@ export function ContinentsBoard(p: BoardProps) {
         ) : (
           <div className="rb-plants" style={{ gridTemplateColumns: cols }}>
             <span />
-            {LOCS.map(plantCell)}
+            {locs.map(plantCell)}
           </div>
         ))}
       <div ref={rows} className="rb-rows">
@@ -489,14 +500,16 @@ export function ContinentsBoard(p: BoardProps) {
             top: float.top,
             ['--pc' as string]: colorOf(view, float.pid),
             maxHeight: land ? `calc(100% - ${rows.current?.offsetTop ?? 0}px)` : undefined,
-            gridTemplateColumns: land ? `${PLATE_W}px minmax(0, 1fr)` : `${PLATE_W}px ${LOCS.map((l) => `minmax(0, ${Math.max(rowPairs(view, float.pid, l).ids.length, 0.6)}fr)`).join(' ')}`,
+            gridTemplateColumns: land || !cont ? `${PLATE_W}px minmax(0, 1fr)` : `${PLATE_W}px ${LOCS.map((l) => `minmax(0, ${Math.max(rowPairs(view, float.pid, l).ids.length, 0.6)}fr)`).join(' ')}`,
           }}
         >
           <button type="button" className="sx-close rb-float-x" onClick={() => setFloat(null)} aria-label="Закрыть" title="Закрыть (Esc)">
             ✕
           </button>
           <Plate p={p} pid={float.pid} float />
-          {land ? <Cell p={p} pid={float.pid} loc={cont ? page : null} look={look} float /> : LOCS.map((loc) => <Cell key={loc} p={p} pid={float.pid} loc={loc} look={look} float />)}
+          {(land && cont ? [page] : locs).map((loc) => (
+            <Cell key={loc ?? 'all'} p={p} pid={float.pid} loc={loc} look={look} float />
+          ))}
         </div>
       )}
     </div>

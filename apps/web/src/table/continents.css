@@ -4,6 +4,7 @@
 /* ================================================================ location palette */
 .loc-laurasia { --loc-rgb: 150, 200, 104; --loc-edge: #8fc05c; --loc-ink: #d4efb0; --loc-deep: #2f5a18; --loc-band1: #c9e6a6; --loc-band2: #97c46a; }
 .loc-gondwana { --loc-rgb: 236, 186, 104; --loc-edge: #dcaa5c; --loc-ink: #ffdea6; --loc-deep: #6a4410; --loc-band1: #fbe2b4; --loc-band2: #e7b86c; }
+.loc-all { --loc-rgb: 214, 170, 96; --loc-edge: #c9a35a; --loc-ink: #ffe6b0; --loc-deep: #5a3d12; --loc-band1: #f3dfb4; --loc-band2: #d9b873; }
 .loc-ocean { --loc-rgb: 104, 150, 206; --loc-edge: #7faad8; --loc-ink: #d2e6ff; --loc-deep: #173f6a; --loc-band1: #c3d6ea; --loc-band2: #8aa8c8; }
 
 /* ================================================================ food banks */
@@ -199,7 +200,7 @@
   .cpanel .cp-foot .cp-formula { padding-right: 0; font-size: 14px; }
 }
 
-/* ================================================================ a row per player across the locations (a large window) */
+/* ================================================================ a row per player (a large window): across the locations, or one wide cell */
 .table.loc-board { grid-template-columns: minmax(0, 1fr); grid-template-rows: calc(54px * var(--ui, 1)) minmax(0, 1fr); }
 .loc-board > .topbar { zoom: var(--ui, 1); }
 .loc-board .board { inset: 8px; overflow: hidden; scrollbar-gutter: auto; }
@@ -217,6 +218,9 @@
 .rb-head.narrow .rb-wide small { display: none; }
 .target-mode .rb-wide { display: none; }
 .rb-head.here { border-color: var(--yellow); box-shadow: 0 0 12px rgba(255, 190, 40, 0.45); }
+/* the head of a table without locations: nothing to open */
+.rb-head.one { cursor: default; }
+.rb-head.one:hover { filter: none; border-color: rgba(var(--loc-rgb), 0.55); box-shadow: none; }
 .rb-head.narrow { justify-content: center; }
 .rb-head.narrow .rb-stats { display: none; }
 .rb-stats { flex: none; display: inline-flex; align-items: center; gap: 14px; }
@@ -308,6 +312,7 @@
 .rb-land .rb-head .bank-token:not(:first-child), .rb-land .rb-head .lbank-more { display: none; }
 .rb-land .rb-head .bank-count { font-size: 17px; }
 .rb-land .rb-stats { margin-left: auto; gap: 7px; }
+.rb-land .rb-head:has(.rb-mark) .rb-stats { padding-right: 13px; }
 .rb-land .rb-need { font-size: 11.5px; white-space: nowrap; }
 .rb-land .rb-need b, .rb-land .rb-hunters { font-size: 15px; }
 .rb-mark { position: absolute; z-index: 2; top: -6px; right: -4px; min-width: 19px; height: 19px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; font: 700 12px/1 var(--font); color: #2a1200; background: var(--yellow); box-shadow: 0 0 0 1.5px #3a1d05, 0 0 10px rgba(255, 210, 58, 0.9); animation: hand-call 1.8s ease-in-out infinite; }
