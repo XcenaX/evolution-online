@@ -248,7 +248,7 @@ function playNext() {
     switched = true;
     const e = frame.e;
     const phase: PhaseShown | null =
-      e.e === 'phase' ? e.phase : e.e === 'gameOver' ? 'gameOver' : null;
+      e.e === 'phase' ? (e.phase === 'growth' ? null : e.phase) : e.e === 'gameOver' ? 'gameOver' : null;
     set({ view: next, ...(phase ? { phase } : {}) });
     ensureLabels(next);
   };

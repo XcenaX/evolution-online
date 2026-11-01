@@ -76,7 +76,7 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
     case 'turnStart':
       return { text: `Ход ${e.turn}${e.last ? ' — последний!' : ''} Первым ходит ${who(e.first)}`, kind: 'turn' };
     case 'phase':
-      if (e.phase === 'food') return null;
+      if (e.phase === 'food' || e.phase === 'growth') return null;
       return { text: e.phase === 'extinction' ? 'Фаза вымирания' : e.phase === 'feeding' ? 'Фаза питания' : 'Фаза развития', kind: 'phase' };
     case 'animalPlayed':
       return { text: `${who(e.by)}: новое животное (${an(e.animal)})`, kind: 'play' };
@@ -157,6 +157,22 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
       return { text: `Рекомбинация: ${an(e.a)} и ${an(e.b)} меняются свойствами`, kind: 'play' };
     case 'regenerated':
       return { text: `${an(e.animal)} отрастает на месте съеденного`, kind: 'play' };
+    // «Растения»: the journal lines come with the plants table
+    case 'plantNew':
+    case 'plantPlayed':
+    case 'plantGrew':
+    case 'plantFood':
+    case 'plantCovers':
+    case 'plantDied':
+    case 'specDropped':
+    case 'cover':
+    case 'plantIgnored':
+    case 'plantAttack':
+    case 'drugged':
+    case 'honey':
+    case 'parasiteFed':
+    case 'anglerPlant':
+      return null;
   }
 }
 

@@ -43,6 +43,20 @@ export function eventBeatMs(e: GameEvent): number {
     // Continents: three rolls, one per location, in the panel
     case 'foodRolled': return e.banks ? 3200 : 2600;
     case 'food': return 650;
+    case 'plantNew': return 700;
+    case 'plantPlayed': return 1100;
+    case 'plantGrew': return 350;
+    case 'plantFood': return 500;
+    case 'plantCovers': return 250;
+    case 'plantDied': return 900;
+    case 'specDropped': return 900;
+    case 'cover': return 800;
+    case 'plantIgnored': return 900;
+    case 'plantAttack': return 2000;
+    case 'drugged': return 1100;
+    case 'honey': return 1100;
+    case 'parasiteFed': return 800;
+    case 'anglerPlant': return 1700;
     case 'fatUsed': return 900;
     case 'grazed': return 850;
     case 'hibernated': return 950;

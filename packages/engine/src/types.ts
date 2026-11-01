@@ -1,4 +1,4 @@
-import type { CardSet, Loc, PairTraitId, TraitId } from './content';
+import type { CardSet, Loc, PairTraitId, PlantKind, PlantTraitId, TraitId } from './content';
 
 export type Pid = string;
 /** Physical card instance id. An animal's id is the cid of the card it was played from. */
@@ -12,7 +12,59 @@ export interface TraitOnAnimal {
   /** Printed on the animal card itself (a revealed Anglerfish is a Carnivore): `cid` is the animal's own card,
    *  it cannot be dropped and goes away only with the animal. */
   innate?: boolean;
+  /** Specialization in a game with plants: the one plant this animal eats from. */
+  plant?: number;
 }
+
+/** «Растения»: a plant on the table. Its id numbers plants of this game and is no card id. */
+export interface Plant {
+  id: number;
+  kind: PlantKind;
+  /** The Parasitic plant is a card of the lizard deck. */
+  cid?: Cid;
+  /** Red tokens: they stay from turn to turn. */
+  food: number;
+  /** Shelter tokens lying on it. */
+  covers: number;
+  /** With the Continents: Laurasia or Gondwana. */
+  loc?: Loc;
+  /** Trait cards on it (Mycorrhiza lies in `PlantsState.links`). */
+  traits: { cid: Cid; trait: PlantTraitId }[];
+  /** Parasitic plant: the plant it grows on. */
+  host?: number;
+  /** Carnivorous plant: already attacked in this feeding phase. */
+  struck?: boolean;
+  /** Carnivorous plant: ate a Poisonous animal, dies at the extinction. */
+  poisoned?: boolean;
+  /** Survived the extinction without food: gets one token at the end of the growth phase. */
+  rescued?: boolean;
+}
+
+/** A Mycorrhiza card between two plants. */
+export interface PlantLink {
+  cid: Cid;
+  a: number;
+  b: number;
+}
+
+/** Everything of the Plants, in one place: absent in other games. */
+export interface PlantsState {
+  /** In the order they came into play. */
+  table: Plant[];
+  /** The plant deck, top first. Hidden: `viewFor` gives only `deckCount`. */
+  deck: PlantKind[];
+  /** The common discard of plant cards. */
+  discard: PlantKind[];
+  /** Lizard-deck cards that lay on dead plants: out of the game, nobody's discard. */
+  trash: Cid[];
+  links: PlantLink[];
+  nextId: number;
+}
+
+/** What may keep an animal from eating from a plant. `noFruit`: a predator, and the plant has no apple. */
+export type PlantBar = 'aquatic' | 'tree' | 'rootVegetable' | 'noFruit';
+/** What Intellect or Specialization ignores on a plant: a bar, Officinalis, or the counter-attack. */
+export type PlantIgnore = PlantBar | 'officinalis' | 'counter';
 
 export interface Animal {
   id: Cid;
@@ -59,6 +111,15 @@ export interface Animal {
   migrated?: boolean;
   /** Rebuilt by Regeneration in this extinction: brings no card at the deal. */
   regenerated?: boolean;
+  // «Растения»
+  /** A shelter token lies on it till the extinction: nothing can attack it. */
+  cover?: boolean;
+  /** Officinalis: all its traits are off till the end of the feeding phase. */
+  drugged?: boolean;
+  /** Officinalis: counts as fed through the extinction, when its traits are back. */
+  dosed?: boolean;
+  /** Grazing: the plant it took food from in this sub-turn. */
+  atePlant?: number;
 }
 
 /** Regeneration: the trait cards of an eaten animal, lying in its row until a new animal card is put under them. */
@@ -110,6 +171,8 @@ export interface Attack {
   ignore?: TraitId;
   /** How the attack began: a hunt in one's own sub-turn (none), an Ambush on a feeding animal, an Anglerfish strike. */
   via?: 'ambush' | 'anglerfish';
+  /** A Carnivorous plant attacks: `predator` is minus this plant's id (no animal has such an id). */
+  plant?: number;
 }
 
 export type Decision =
@@ -126,7 +189,13 @@ export type Decision =
   /** Continents: `migrant` moves `from` → `to`; which of `who`'s Suckerfish (in `options`) follow it? One at a time, null — none (more). */
   | { kind: 'follow'; who: Pid; migrant: Cid; from: Loc; to: Loc; options: Cid[] }
   /** Regeneration at extinction: which hand card becomes the animal under the remnant `remnant` (viewFor hides the options from others). */
-  | { kind: 'regenerate'; who: Pid; remnant: Cid; options: Cid[] };
+  | { kind: 'regenerate'; who: Pid; remnant: Cid; options: Cid[] }
+  /** Carnivorous plant strikes back at `target`: the player to the right of the taker picks the one trait it ignores. */
+  | { kind: 'counter'; who: Pid; plant: number; target: Cid; options: TraitId[] }
+  /** Honey plant: whose hand `who` draws a random card from. */
+  | { kind: 'honey'; who: Pid; animal: Cid; options: Pid[] }
+  /** Plants with the Continents: the continents hold as many plants, the First player says where new ones start. */
+  | { kind: 'growFirst'; who: Pid };
 
 export type DefenseOption =
   | { t: 'running' }
@@ -139,6 +208,9 @@ export type DefenseOption =
   /** Reveal this face-down Anglerfish and strike the predator, ignoring one of the listed traits (null = none).
    *  Only the defender sees these options: viewFor strips them for everybody else. */
   | { t: 'angler'; angler: Cid; ignores: (TraitId | null)[] }
+  /** A Carnivorous plant attacks: reveal this Anglerfish and take a token from the plant instead. Empty `ignores`: it
+   *  cannot reach the plant, the attack goes on. Only the defender sees these options. */
+  | { t: 'anglerPlant'; angler: Cid; ignores: (PlantBar | null)[] }
   | { t: 'accept' };
 
 /** An Ambush predator that may attack, and the target traits it may ignore (Intellect; null = none). */
@@ -149,16 +221,19 @@ export interface AmbushOption {
 
 /** One step of effect resolution. Effects run from a stack so a reaction window can pause them mid-chain. */
 export type Task =
-  /** The animal gets a token (and its pair traits fire). */
-  | { k: 'gain'; animal: Cid; color: 'red' | 'blue'; fromBank: boolean; via?: TraitId; from?: Cid }
+  /** The animal gets a token (and its pair traits fire). `plant`: it comes from this plant. */
+  | { k: 'gain'; animal: Cid; color: 'red' | 'blue'; fromBank: boolean; via?: TraitId; from?: Cid; plant?: number }
   /** A pair trait of `animal` reacts to the token it just got. */
-  | { k: 'link'; link: number; animal: Cid; color: 'red' | 'blue'; fromBank: boolean }
-  /** The animal takes a red token from the food bank: reaction windows first, then the token. */
-  | { k: 'bank'; animal: Cid; via?: TraitId; from?: Cid }
+  | { k: 'link'; link: number; animal: Cid; color: 'red' | 'blue'; fromBank: boolean; plant?: number }
+  /** The animal takes a red token from the food bank or a plant: reaction windows first, then the token.
+   *  `settled`: the plant's counter-attack is over (or there is none). */
+  | { k: 'bank'; animal: Cid; via?: TraitId; from?: Cid; plant?: number; ignore?: PlantIgnore; settled?: boolean }
   /** Ask these players, in order, whether they ambush the animal. */
   | { k: 'ambushAsk'; animal: Cid; seats: Pid[] }
-  /** The red token leaves the bank for the animal (if it is still alive and can take it). */
-  | { k: 'bankGive'; animal: Cid; via?: TraitId; from?: Cid }
+  /** The red token leaves the bank or the plant for the animal (if it is still alive and can take it). */
+  | { k: 'bankGive'; animal: Cid; via?: TraitId; from?: Cid; plant?: number; ignore?: PlantIgnore }
+  /** Honey plant: the owner of this animal draws a card from a fuller hand. */
+  | { k: 'honey'; animal: Cid }
   | { k: 'attack'; atk: Attack }
   /** The first scavenger from seat `start` clockwise (in the victim's location) gets a blue token. */
   | { k: 'scavenger'; victim: Cid; start: number; loc?: Loc }
@@ -230,6 +305,8 @@ export interface GameState {
   shells?: Cid[];
   /** Regeneration: trait cards of eaten animals waiting for a new animal card (absent in older saves). */
   remnants?: Remnant[];
+  /** «Растения»: the plants and their decks (absent in other games). */
+  plants?: PlantsState;
   /** Engine work still to do after the pending decision is answered (top = last). Empty between intents. */
   stack?: Task[];
   log: GameEvent[];
@@ -240,16 +317,35 @@ export type Intent =
   /** A new animal goes to the right end of the row, or to the left one with `side: 'left'`.
    *  Continents: `loc` (Laurasia or Gondwana) is required, the row is that location's row. */
   | { t: 'playAnimal'; by: Pid; cid: Cid; side?: 'left'; loc?: 'laurasia' | 'gondwana' }
-  | { t: 'playTrait'; by: Pid; cid: Cid; side: 0 | 1; target: Cid; target2?: Cid }
+  /** `plant`: Specialization in a game with plants names its plant. */
+  | { t: 'playTrait'; by: Pid; cid: Cid; side: 0 | 1; target: Cid; target2?: Cid; plant?: number }
+  /** Play the plant side of a card on a plant. Mycorrhiza takes two plants (`plant2`); a Parasitic plant grows on `plant`. */
+  | { t: 'playPlantTrait'; by: Pid; cid: Cid; plant: number; plant2?: number }
   | { t: 'pass'; by: Pid }
   | { t: 'takeFood'; by: Pid; animal: Cid }
+  /** Take a red token from a plant. Main action. `ignore`: what Intellect (once per turn) or Specialization ignores. */
+  | { t: 'takePlantFood'; by: Pid; animal: Cid; plant: number; ignore?: PlantIgnore }
+  /** Take a shelter token from a plant. Main action. */
+  | { t: 'takeCover'; by: Pid; animal: Cid; plant: number }
+  /** Direct a Carnivorous plant at an animal. Main action. */
+  | { t: 'plantAttack'; by: Pid; plant: number; target: Cid }
+  /** Move a red token from the host to this Parasitic plant. Main action. */
+  | { t: 'parasiteFeed'; by: Pid; plant: number }
+  /** Answer to a `counter` decision. */
+  | { t: 'counterIgnore'; by: Pid; trait: TraitId }
+  /** Answer to a `honey` decision. */
+  | { t: 'honeyFrom'; by: Pid; from: Pid }
+  /** Answer to a `growFirst` decision. */
+  | { t: 'growFirst'; by: Pid; loc: 'laurasia' | 'gondwana' }
   /** `ignore`: the target trait Intellect ignores (once per turn); required when that trait alone blocks the attack. */
   | { t: 'attack'; by: Pid; predator: Cid; target: Cid; ignore?: TraitId }
   | { t: 'useFat'; by: Pid; animal: Cid; count: number }
   | { t: 'hibernate'; by: Pid; animal: Cid }
   | { t: 'piracy'; by: Pid; pirate: Cid; target: Cid }
-  | { t: 'graze'; by: Pid; animal: Cid }
-  | { t: 'homeothermy'; by: Pid; animal: Cid }
+  /** `plant`: the token is destroyed on the plant the animal has just eaten from (none: on the bank). */
+  | { t: 'graze'; by: Pid; animal: Cid; plant?: number }
+  /** `plant`: the token comes from this plant (none: from the bank). */
+  | { t: 'homeothermy'; by: Pid; animal: Cid; plant?: number }
   /** Metamorphose: drop a trait card of this animal (`card`, its own or a pair card) and get a blue token. Main action. */
   | { t: 'metamorphose'; by: Pid; animal: Cid; card: Cid }
   /** Specialization A/B: a red token not from the bank. Main action. */
@@ -271,12 +367,14 @@ export type Intent =
   | { t: 'defend'; by: Pid; choice: 'running' | 'accept' | 'shell' | 'ink' }
   /** Reveal the Anglerfish `angler`; it strikes the predator ignoring `ignore`. */
   | { t: 'defend'; by: Pid; choice: 'angler'; angler: Cid; ignore?: TraitId }
+  /** A Carnivorous plant attacks: reveal the Anglerfish `angler`, ignoring `ignore` on the plant. */
+  | { t: 'defend'; by: Pid; choice: 'anglerPlant'; angler: Cid; ignore?: PlantBar }
   | { t: 'defend'; by: Pid; choice: 'mimicry'; redirect: Cid }
   | { t: 'defend'; by: Pid; choice: 'tailLoss'; card: Cid };
 
 export type GameEvent =
   | { e: 'turnStart'; turn: number; first: Pid; last: boolean }
-  | { e: 'phase'; phase: 'development' | 'food' | 'feeding' | 'extinction' }
+  | { e: 'phase'; phase: 'development' | 'food' | 'feeding' | 'extinction' | 'growth' }
   /** `via: 'rStrategy'` — born from the deck at the start of the turn, not played from the hand;
    *  `via: 'newStart'` — Continents: a player left with nothing drew 10 cards and two of them became animals.
    *  `loc` — Continents: where it lies. */
@@ -285,10 +383,12 @@ export type GameEvent =
   | { e: 'passed'; by: Pid }
   /** Continents: `banks` per location and `diceAt` (Laurasia — the coloured dice, Gondwana — the white ones). */
   | { e: 'foodRolled'; dice: number[]; food: number; banks?: Record<Loc, number>; diceAt?: { laurasia: number[]; gondwana: number[] } }
-  /** `from`: the animal the token came from (link partner, eaten victim, robbed animal); none = the food bank. */
-  | { e: 'food'; animal: Cid; color: 'red' | 'blue'; fat: boolean; via?: TraitId; from?: Cid }
+  /** `from`: the animal the token came from (link partner, eaten victim, robbed animal); none = the food bank.
+   *  `plant`: the plant it came from (a blue token with `plant`: Protein rich). */
+  | { e: 'food'; animal: Cid; color: 'red' | 'blue'; fat: boolean; via?: TraitId; from?: Cid; plant?: number }
   | { e: 'fatUsed'; animal: Cid; count: number }
-  | { e: 'grazed'; animal: Cid }
+  /** `plant`: the token was destroyed on this plant (none: in the bank). */
+  | { e: 'grazed'; animal: Cid; plant?: number }
   | { e: 'hibernated'; animal: Cid }
   | { e: 'stolen'; pirate: Cid; from: Cid; color: 'red' | 'blue' }
   /** `via`: an Ambush or an Anglerfish strike (out of turn); none = a hunt in the owner's sub-turn. */
@@ -316,8 +416,9 @@ export type GameEvent =
   | { e: 'redirected'; from: Cid; to: Cid }
   | { e: 'ran'; animal: Cid; roll: number; escaped: boolean }
   | { e: 'tailLost'; animal: Cid; trait: TraitId; card: Cid }
-  /** `remnant`: the victim had Regeneration — its trait cards stay in the row (see `remnants`). */
-  | { e: 'eaten'; predator: Cid; victim: Cid; remnant?: true }
+  /** `remnant`: the victim had Regeneration — its trait cards stay in the row (see `remnants`).
+   *  `plant`: a Carnivorous plant ate it, `predator` is then minus the plant's id. */
+  | { e: 'eaten'; predator: Cid; victim: Cid; remnant?: true; plant?: number }
   | { e: 'died'; animal: Cid; owner: Pid; reason: 'hunger' | 'poison' | 'neoplasm' }
   // «Континенты»
   /** Aedificator: `count` red tokens added to the bank of `loc` at the start of feeding. */
@@ -337,6 +438,35 @@ export type GameEvent =
   | { e: 'recombined'; card: Cid; a: Cid; b: Cid; traitA: TraitId; traitB: TraitId; dropped?: { animal: Cid; trait: TraitId; card: Cid }[] }
   /** Regeneration: a new animal card `animal` was put under the remnant of `from` (`fromDeck`: the hand was empty). */
   | { e: 'regenerated'; by: Pid; animal: Cid; from: Cid; fromDeck?: true }
+  // «Растения»
+  /** A new plant came onto the table. */
+  | { e: 'plantNew'; plant: number; kind: PlantKind; loc?: Loc }
+  /** A card was played on a plant: `trait` on `plant` (and `plant2`, Mycorrhiza), or a new Parasitic plant `parasite` on `plant`. */
+  | { e: 'plantPlayed'; by: Pid; cid: Cid; plant: number; trait?: PlantTraitId; plant2?: number; parasite?: number }
+  /** The growth table moved the food of a plant (it may fall). */
+  | { e: 'plantGrew'; plant: number; from: number; to: number }
+  /** Red tokens came onto a plant: a death (Fungus), a meal (Carnivorous), the end of growth, an Aedificator. */
+  | { e: 'plantFood'; plant: number; count: number; via: 'fungi' | 'meal' | 'tail' | 'rescue' | 'aedificator' | 'parasite' }
+  /** Shelters refilled in the growth phase. */
+  | { e: 'plantCovers'; plant: number; covers: number }
+  /** A plant died: `reason` tells why (`food`: nothing on it, `host`: its host died, `poison`: it ate a Poisonous animal). */
+  | { e: 'plantDied'; plant: number; kind: PlantKind; reason: 'food' | 'host' | 'poison' }
+  /** Specialization lost its plant: the card went to the owner's discard. */
+  | { e: 'specDropped'; animal: Cid; card: Cid; trait: TraitId }
+  /** The animal took a shelter token. */
+  | { e: 'cover'; animal: Cid; plant: number }
+  /** Intellect ignored something on a plant. */
+  | { e: 'plantIgnored'; animal: Cid; plant: number; what: PlantIgnore }
+  /** A Carnivorous plant attacks `target`. `counter`: it strikes back at an animal taking its food; `ignore`: the trait it ignores. */
+  | { e: 'plantAttack'; plant: number; target: Cid; by: Pid; counter?: true; ignore?: TraitId }
+  /** Officinalis: all traits of the animal are off till the end of the feeding phase. */
+  | { e: 'drugged'; animal: Cid; plant: number }
+  /** Honey plant: `by` drew a random card from `from`. The card itself is told only by the frames of those who may see it. */
+  | { e: 'honey'; by: Pid; from: Pid; animal: Cid }
+  /** A token moved from the host to the Parasitic plant. */
+  | { e: 'parasiteFed'; plant: number; host: number }
+  /** Anglerfish against a Carnivorous plant: `ok` — it took a token and stopped the attack. */
+  | { e: 'anglerPlant'; animal: Cid; plant: number; ok: boolean }
   | { e: 'dealt'; to: Pid; count: number }
   | { e: 'endTurn'; by: Pid }
   | { e: 'gameOver'; winners: Pid[] };

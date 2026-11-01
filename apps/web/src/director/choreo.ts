@@ -83,7 +83,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'phase': {
-      if (e.phase === 'food') return;
+      if (e.phase === 'food' || e.phase === 'growth') return;
       const long = e.phase === 'extinction';
       if (!long) b.fx({ kind: 'banner', text: phaseTitle[e.phase], sub: phaseSub[e.phase], tone: 'phase', phase: e.phase, ms: 950 });
       else {

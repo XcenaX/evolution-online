@@ -1,5 +1,5 @@
 // Test helpers: build a bare table and jump straight into a phase.
-import { createGame, apply, type Cid, type GameState, type Intent, type Loc, type PairTraitId, type TraitId } from '../src';
+import { PLANTS, PLANT_TRAITS, createGame, apply, legalActions, type Cid, type GameEvent, type GameState, type Intent, type Loc, type PairTraitId, type Plant, type PlantKind, type PlantTraitId, type TraitId } from '../src';
 
 export const P = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
@@ -88,6 +88,64 @@ export function feeding(s: GameState, food: number, current = 0): GameState {
   s.phase = 'feeding';
   s.current = current;
   s.feeding = { food, dice: [], mainDone: false, acted: false, idleStreak: 0 };
+  return s;
+}
+
+/** Play with the «Растения» cards, on an empty table of plants. */
+export function withPlants(s: GameState, ...more: ('gift' | 'fly' | 'continents')[]): GameState {
+  s.sets = ['base', ...more, 'plants'];
+  s.plants = { table: [], deck: [], discard: [], trash: [], links: [], nextId: 1 };
+  return s;
+}
+
+/** A plant on the table: printed food and shelters unless given. */
+export function plant(s: GameState, kind: PlantKind, o: { food?: number; covers?: number; traits?: PlantTraitId[]; loc?: Loc; host?: number } = {}): number {
+  const traits = (o.traits ?? []).map((trait) => ({ cid: take(s), trait }));
+  const p: Plant = {
+    id: s.plants!.nextId++,
+    kind,
+    food: o.food ?? PLANTS[kind].start,
+    covers: o.covers ?? PLANTS[kind].covers + traits.reduce((x, t) => x + PLANT_TRAITS[t.trait].covers, 0),
+    traits,
+    ...(o.loc ? { loc: o.loc } : {}),
+    ...(o.host !== undefined ? { host: o.host } : {}),
+    ...(kind === 'parasitic' ? { cid: take(s) } : {}),
+  };
+  s.plants!.table.push(p);
+  return p.id;
+}
+
+/** Mycorrhiza between two plants. */
+export function myco(s: GameState, a: number, b: number): void {
+  s.plants!.links.push({ cid: take(s), a, b });
+}
+
+/** Jump into a feeding phase of a game with plants. */
+export function feedingPlants(s: GameState, current = 0): GameState {
+  return feeding(s, 0, current);
+}
+
+export const plantOf = (s: GameState, id: number) => s.plants!.table.find((p) => p.id === id);
+
+/** A real new game with the Plants. */
+export const plantsGame = (n: number, ...sets: ('gift' | 'fly' | 'continents')[]) =>
+  createGame({ seed: 7, players: P.slice(0, n).map((id) => ({ id, name: id })), sets: ['base', ...sets, 'plants'] });
+
+/** Is some legal action of `by` like this one? */
+export const can = (s: GameState, by: string, i: Partial<Intent>) =>
+  legalActions(s, by).some((x) => Object.entries(i).every(([k, v]) => (x as unknown as Record<string, unknown>)[k] === v));
+
+export const events = (s: GameState, e: GameEvent['e']) => s.log.filter((x) => x.e === e);
+
+/** Everybody ends their sub-turn until the feeding phase is over (and the turn turned over). */
+export function endFeeding(s: GameState): GameState {
+  for (let i = 0; i < 40 && s.phase === 'feeding' && !s.pending; i++) {
+    const before = s.turn;
+    const who = s.players[s.current].id;
+    if (!legalActions(s, who).some((x) => x.t === 'endTurn')) break;
+    s = apply(s, { t: 'endTurn', by: who });
+    if (s.turn !== before) break;
+  }
   return s;
 }
 

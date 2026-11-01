@@ -1,10 +1,28 @@
 // Game flow: setup, the four phases, intents and their legality.
-import { CARD_DEFS, TRAITS, buildDeck, deckForGame, type CardSet, type Loc, type PairTraitId, type TraitId } from './content';
+import {
+  CARD_DEFS,
+  PLANTS,
+  PLANTS_HAND,
+  PLANTS_HAND_WITH_CONTINENTS,
+  PLANT_DECK,
+  PLANT_TABLE,
+  PLANT_TRAITS,
+  TRAITS,
+  buildDeck,
+  deckForGame,
+  type CardSet,
+  type Loc,
+  type PairTraitId,
+  type PlantKind,
+  type TraitId,
+} from './content';
 import { nextRandom, rollDie, seedFrom, shuffle } from './rng';
 import {
   asRevealed,
   attackChoices,
+  bankOpen,
   blockers,
+  canEatFrom,
   canHunt,
   canReceiveFood,
   cardTraits,
@@ -12,6 +30,7 @@ import {
   filledFat,
   flyGame,
   foodAt,
+  foodDuty,
   has,
   hasCard,
   hasIntellect,
@@ -22,10 +41,19 @@ import {
   linksOf,
   need,
   other,
+  plantBars,
+  plantById,
+  plantFoodChoices,
+  plantHas,
+  plantsAt,
+  plantsGame,
   player,
+  reactiveTraits,
   rowOf,
   sameLocation,
   seatOf,
+  shelterDuty,
+  specPlant,
   swims,
   traitCount,
 } from './rules';
@@ -40,6 +68,9 @@ import type {
   GameState,
   Intent,
   Pid,
+  Plant,
+  PlantBar,
+  PlantIgnore,
   Remnant,
   ScoreLine,
   Task,
@@ -98,8 +129,10 @@ export interface NewGameOptions {
   short?: boolean;
   /** Gambler mode: «Время летать» with 12 more Anglerfish, each turning up only when attacked itself. */
   gambler?: boolean;
-  /** Cards dealt at the start: 6, or 10 with the Continents. */
+  /** Cards dealt at the start: 6, 8 with the Plants, or 10 with the Continents. */
   handSize?: number;
+  /** The plant deck, top first (for tests); shuffled from `PLANT_DECK` otherwise. */
+  plantDeck?: PlantKind[];
 }
 
 /** Food bank by player count: [dice, bonus]. 5–8 players follow the «two sets» rule. */
@@ -162,12 +195,40 @@ export function createGame(opts: NewGameOptions): GameState {
   // shuffle the definitions before numbering, so a card id never tells which card it is
   shuffle(s, defs).forEach((d, i) => (cards[i + 1] = d));
   s.deck = shuffle(s, Object.keys(cards).map(Number));
-  const hand = opts.handSize ?? (sets.includes('continents') ? 10 : 6);
+  const hand = opts.handSize ?? startingHand(sets);
   for (let k = 0; k < hand; k++) for (const p of s.players) if (s.deck.length) p.hand.push(s.deck.shift()!);
   s.first = Math.floor(nextRandom(s) * n);
   s.lastTurn = s.deck.length === 0;
+  if (sets.includes('plants')) setupPlants(s, opts.plantDeck);
   startTurn(s);
   return s;
+}
+
+/** Cards in hand at the start of a game. Hand size of the Plants with the Continents is still with the owner: see the constant. */
+function startingHand(sets: CardSet[]): number {
+  if (sets.includes('plants')) return sets.includes('continents') ? PLANTS_HAND_WITH_CONTINENTS : PLANTS_HAND;
+  return sets.includes('continents') ? 10 : 6;
+}
+
+/** The plant deck and the first plants: Gondwana first, then the continents in turn (p. 14). */
+function setupPlants(s: GameState, deck?: PlantKind[]) {
+  const list = deck ? [...deck] : shuffle(s, PLANT_DECK.flatMap(([n, kind]) => Array.from({ length: n }, () => kind)));
+  s.plants = { table: [], deck: list, discard: [], trash: [], links: [], nextId: 1 };
+  const cont = continentsGame(s);
+  for (let i = 0; i < PLANT_TABLE[s.players.length].start; i++) spawnPlant(s, cont ? (i % 2 ? 'laurasia' : 'gondwana') : undefined);
+}
+
+/** A new plant off the deck (the common discard is reshuffled when it runs out). False: there are no plants left. */
+function spawnPlant(s: GameState, loc: Loc | undefined): boolean {
+  const ps = s.plants!;
+  if (!ps.deck.length) ps.deck = shuffle(s, ps.discard.splice(0));
+  const kind = ps.deck.shift();
+  if (!kind) return false;
+  const d = PLANTS[kind];
+  const p: Plant = { id: ps.nextId++, kind, food: d.start, covers: d.covers, traits: [], ...(loc ? { loc } : {}) };
+  ps.table.push(p);
+  emit(s, { e: 'plantNew', plant: p.id, kind, ...(loc ? { loc } : {}) });
+  return true;
 }
 
 export function replay(opts: NewGameOptions, intents: Intent[]): GameState {
@@ -191,10 +252,14 @@ export function legalActions(s: GameState, pid: Pid): Intent[] {
       ];
     if (d.kind === 'follow') return [...d.options.map((animal): Intent => ({ t: 'follow', by: pid, animal })), { t: 'follow', by: pid, animal: null }];
     if (d.kind === 'regenerate') return d.options.map((cid): Intent => ({ t: 'regenerate', by: pid, cid }));
+    if (d.kind === 'counter') return d.options.map((trait): Intent => ({ t: 'counterIgnore', by: pid, trait }));
+    if (d.kind === 'honey') return d.options.map((from): Intent => ({ t: 'honeyFrom', by: pid, from }));
+    if (d.kind === 'growFirst') return CONTINENTS.map((loc): Intent => ({ t: 'growFirst', by: pid, loc }));
     return d.options.flatMap((o): Intent[] => {
       if (o.t === 'running' || o.t === 'accept' || o.t === 'shell' || o.t === 'ink') return [{ t: 'defend', by: pid, choice: o.t }];
       if (o.t === 'mimicry') return o.targets.map((redirect) => ({ t: 'defend', by: pid, choice: 'mimicry', redirect }));
       if (o.t === 'angler') return o.ignores.map((ig) => withIgnore({ t: 'defend', by: pid, choice: 'angler', angler: o.angler }, ig));
+      if (o.t === 'anglerPlant') return (o.ignores.length ? o.ignores : [null]).map((ig) => withIgnore({ t: 'defend', by: pid, choice: 'anglerPlant', angler: o.angler }, ig) as Intent);
       return o.cards.map((card) => ({ t: 'defend', by: pid, choice: 'tailLoss', card }));
     });
   }
@@ -207,7 +272,7 @@ export function legalActions(s: GameState, pid: Pid): Intent[] {
 }
 
 /** Adds `ignore` only when there is one, so intents stay comparable by key. */
-function withIgnore<T extends object>(i: T, ig: TraitId | null | undefined): T & { ignore?: TraitId } {
+function withIgnore<T extends object, I extends string>(i: T, ig: I | null | undefined): T & { ignore?: I } {
   return ig ? { ...i, ignore: ig } : i;
 }
 
@@ -246,11 +311,36 @@ function developmentActions(s: GameState, pid: Pid): Intent[] {
               for (const b of row)
                 if (a.id !== b.id && canPlayTrait(s, pid, trait, a, b)) out.push({ t: 'playTrait', by: pid, cid, side, target: a.id, target2: b.id });
       } else {
-        for (const a of all) if (canPlayTrait(s, pid, trait, a)) out.push({ t: 'playTrait', by: pid, cid, side, target: a.id });
+        for (const a of all) {
+          if (!canPlayTrait(s, pid, trait, a)) continue;
+          // with plants a Specialization names the plant it binds the animal to
+          if (s.plants && (trait === 'specA' || trait === 'specB')) for (const plant of plantsAt(s, a.loc)) out.push({ t: 'playTrait', by: pid, cid, side, target: a.id, plant: plant.id });
+          else out.push({ t: 'playTrait', by: pid, cid, side, target: a.id });
+        }
       }
     });
+    if (s.plants) out.push(...plantPlays(s, pid, cid));
   }
   out.push({ t: 'pass', by: pid });
+  return out;
+}
+
+/** The ways to play the plant side of this card. */
+function plantPlays(s: GameState, pid: Pid, cid: Cid): Intent[] {
+  const side = CARD_DEFS[s.cards[cid]].plant;
+  if (!side) return [];
+  const { table, links } = s.plants!;
+  const out: Intent[] = [];
+  if (side === 'mycorrhiza') {
+    // any two plants of one location; one Mycorrhiza per pair, as with pair traits of animals
+    for (let i = 0; i < table.length; i++)
+      for (let j = i + 1; j < table.length; j++) {
+        const [a, b] = [table[i], table[j]];
+        if (a.loc === b.loc && !links.some((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id))) out.push({ t: 'playPlantTrait', by: pid, cid, plant: a.id, plant2: b.id });
+      }
+    return out;
+  }
+  for (const p of table) if (side === 'parasitic' || !plantHas(p, side)) out.push({ t: 'playPlantTrait', by: pid, cid, plant: p.id });
   return out;
 }
 
@@ -302,7 +392,7 @@ export function mustTakeFood(s: GameState, pid: Pid): boolean {
   if (f.mainDone || f.migrating) return false;
   return player(s, pid).animals.some((id) => {
     const a = s.animals[id];
-    return (f.loc === undefined || a.loc === f.loc) && foodAt(s, a.loc) > 0 && canReceiveFood(s, a);
+    return (f.loc === undefined || a.loc === f.loc) && (foodDuty(s, a) || shelterDuty(s, a));
   });
 }
 
@@ -320,7 +410,8 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
       if (has(a, 'piracy') && !a.piracyUsed && canReceiveFood(s, a))
         for (const t of all)
           if (t.id !== a.id && t.food > 0 && !isFed(t) && sameLocation(s, a, t)) out.push({ t: 'piracy', by: pid, pirate: a.id, target: t.id });
-    for (const a of mine) if (foodAt(s, a.loc) > 0 && canReceiveFood(s, a)) out.push({ t: 'takeFood', by: pid, animal: a.id });
+    for (const a of mine) if (bankOpen(s, a) && canReceiveFood(s, a)) out.push({ t: 'takeFood', by: pid, animal: a.id });
+    if (s.plants) out.push(...plantMoves(s, pid, mine));
     for (const a of mine)
       if (canHunt(a))
         for (const t of all)
@@ -330,8 +421,9 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
       if (!canReceiveFood(s, a)) continue;
       if (has(a, 'metamorphose')) for (const card of droppable(s, a)) out.push({ t: 'metamorphose', by: pid, animal: a.id, card });
       const spec = specOf(a);
-      // with the Continents the two types are one: any other Specialization in the location blocks it
-      if (spec && !a.specUsed && !all.some((o) => o.id !== a.id && sameLocation(s, a, o) && (cont ? specOf(o) : has(o, spec)))) out.push({ t: 'specialize', by: pid, animal: a.id });
+      // with the Continents the two types are one: any other Specialization in the location blocks it;
+      // with the Plants it is no food out of nowhere at all, but a bond to one plant
+      if (spec && !s.plants && !a.specUsed && !all.some((o) => o.id !== a.id && sameLocation(s, a, o) && (cont ? specOf(o) : has(o, spec)))) out.push({ t: 'specialize', by: pid, animal: a.id });
     }
     for (const card of s.shells ?? []) for (const a of mine) if (canPlayTrait(s, pid, 'shell', a)) out.push({ t: 'takeShell', by: pid, card, animal: a.id });
     for (const a of mine) {
@@ -343,6 +435,12 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
   for (const a of mine) {
     if (has(a, 'grazing') && !a.grazingUsed && foodAt(s, a.loc) > 0) out.push({ t: 'graze', by: pid, animal: a.id });
     if (has(a, 'homeothermy') && !a.homeoUsed && foodAt(s, a.loc) > 0 && canReceiveFood(s, a)) out.push({ t: 'homeothermy', by: pid, animal: a.id });
+    if (s.plants) {
+      // Grazing: right after eating from a plant, another token of that plant
+      const ate = a.atePlant === undefined ? undefined : plantById(s, a.atePlant);
+      if (ate && ate.food > 0 && has(a, 'grazing') && !a.grazingUsed) out.push({ t: 'graze', by: pid, animal: a.id, plant: ate.id });
+      if (has(a, 'homeothermy') && !a.homeoUsed) for (const p of plantsAt(s, a.loc)) if (canEatFrom(s, a, p)) out.push({ t: 'homeothermy', by: pid, animal: a.id, plant: p.id });
+    }
     if (has(a, 'hibernation') && !a.hibernating && !a.hibernatedLastTurn && !s.lastTurn && !isFed(a))
       out.push({ t: 'hibernate', by: pid, animal: a.id });
   }
@@ -354,9 +452,35 @@ function feedingActions(s: GameState, pid: Pid): Intent[] {
   return here;
 }
 
+/** The main actions of a game with plants: food and shelter for own animals, and what anyone may do with a plant. */
+function plantMoves(s: GameState, pid: Pid, mine: Animal[]): Intent[] {
+  const out: Intent[] = [];
+  for (const p of s.plants!.table) {
+    for (const a of mine) {
+      for (const ig of plantFoodChoices(s, a, p)) out.push(withIgnore({ t: 'takePlantFood', by: pid, animal: a.id, plant: p.id }, ig));
+      if (p.covers > 0 && !a.cover && a.loc === p.loc) out.push({ t: 'takeCover', by: pid, animal: a.id, plant: p.id });
+    }
+    if (p.kind === 'carnivorous' && !p.struck) for (const t of Object.values(s.animals)) if (blockers(s, plantPredator(s, p), t)?.length === 0) out.push({ t: 'plantAttack', by: pid, plant: p.id, target: t.id });
+    if (p.host !== undefined && p.food < PLANTS.parasitic.max && (plantById(s, p.host)?.food ?? 0) > 1) out.push({ t: 'parasiteFeed', by: pid, plant: p.id });
+  }
+  return out;
+}
+
+/** A Carnivorous plant as the rules see it in an attack: a predator with no other traits, on the plant's location,
+ *  played by whoever's sub-turn it is. It lives only for the checks: it is never put in `s.animals`. */
+function plantPredator(s: GameState, p: Plant): Animal {
+  return { ...newAnimal(-p.id, s.players[s.current].id), traits: [{ cid: 0, trait: 'carnivorous' }], ...(p.loc ? { loc: p.loc } : {}) };
+}
+
 /** Continents: the location an own feeding action happens in (the acting animal's). */
 function intentLoc(s: GameState, i: Intent): Loc | undefined {
   switch (i.t) {
+    case 'plantAttack':
+    case 'parasiteFeed':
+      return plantById(s, i.plant)?.loc;
+    case 'takePlantFood':
+    case 'takeCover':
+      return s.animals[i.animal].loc;
     case 'attack':
       return s.animals[i.predator].loc;
     case 'piracy':
@@ -486,7 +610,7 @@ export function apply(state: GameState, intent: Intent): GameState {
         // a Neoplasm goes under all the other traits of the animal
         target.traits.unshift({ cid: intent.cid, trait });
       } else if (!(trait === 'swimming' && continentsGame(s))) {
-        target.traits.push({ cid: intent.cid, trait });
+        target.traits.push({ cid: intent.cid, trait, ...(intent.plant !== undefined ? { plant: intent.plant } : {}) });
       }
       emit(s, { e: 'traitPlayed', by: p.id, trait, animal: intent.target, animal2: intent.target2, cid: intent.cid });
       if (trait === 'swimming' && continentsGame(s)) {
@@ -495,6 +619,11 @@ export function apply(state: GameState, intent: Intent): GameState {
         moveAnimal(s, target, 'ocean', 'swimming', intent.cid);
         dropApartPairs(s);
       }
+      nextDeveloper(s, s.current + 1);
+      break;
+    }
+    case 'playPlantTrait': {
+      playPlantCard(s, intent);
       nextDeveloper(s, s.current + 1);
       break;
     }
@@ -508,6 +637,59 @@ export function apply(state: GameState, intent: Intent): GameState {
       schedule(s, { k: 'bank', animal: intent.animal });
       markMain(s);
       break;
+    }
+    case 'takePlantFood': {
+      const a = s.animals[intent.animal];
+      // Intellect pays for what it ignores; Specialization ignores for free
+      if (intent.ignore && specPlant(a) === undefined) {
+        a.intellectUsed = true;
+        emit(s, { e: 'plantIgnored', animal: a.id, plant: intent.plant, what: intent.ignore });
+      }
+      schedule(s, { k: 'bank', animal: a.id, plant: intent.plant, ...(intent.ignore ? { ignore: intent.ignore } : {}) });
+      markMain(s);
+      break;
+    }
+    case 'takeCover': {
+      const a = s.animals[intent.animal];
+      plantById(s, intent.plant)!.covers--;
+      a.cover = true;
+      emit(s, { e: 'cover', animal: a.id, plant: intent.plant });
+      markMain(s);
+      break;
+    }
+    case 'parasiteFeed': {
+      const p = plantById(s, intent.plant)!;
+      const host = plantById(s, p.host!)!;
+      host.food--;
+      p.food++;
+      emit(s, { e: 'parasiteFed', plant: p.id, host: host.id });
+      markMain(s);
+      break;
+    }
+    case 'plantAttack': {
+      markMain(s);
+      const p = plantById(s, intent.plant)!;
+      p.struck = true;
+      emit(s, { e: 'plantAttack', plant: p.id, target: intent.target, by: intent.by });
+      schedule(s, { k: 'attack', atk: { predator: -p.id, target: intent.target, used: [], plant: p.id } });
+      break;
+    }
+    case 'counterIgnore': {
+      const d = s.pending as Extract<Decision, { kind: 'counter' }>;
+      s.pending = null;
+      strikeBack(s, d.plant, d.target, intent.trait);
+      break;
+    }
+    case 'honeyFrom': {
+      const d = s.pending as Extract<Decision, { kind: 'honey' }>;
+      s.pending = null;
+      stealCard(s, d.who, intent.from, d.animal);
+      break;
+    }
+    case 'growFirst': {
+      s.pending = null;
+      spawnNewPlants(s, intent.loc);
+      return s;
     }
     case 'attack': {
       markMain(s);
@@ -597,15 +779,20 @@ export function apply(state: GameState, intent: Intent): GameState {
     case 'homeothermy': {
       const a = s.animals[intent.animal];
       a.homeoUsed = true;
-      schedule(s, { k: 'bank', animal: a.id, via: 'homeothermy' });
+      schedule(s, { k: 'bank', animal: a.id, via: 'homeothermy', ...(intent.plant !== undefined ? { plant: intent.plant } : {}) });
       s.feeding.acted = true;
       break;
     }
     case 'graze': {
       const a = s.animals[intent.animal];
       a.grazingUsed = true;
-      addFood(s, a.loc, -1);
-      emit(s, { e: 'grazed', animal: intent.animal });
+      if (intent.plant !== undefined) {
+        plantById(s, intent.plant)!.food--;
+        emit(s, { e: 'grazed', animal: intent.animal, plant: intent.plant });
+      } else {
+        addFood(s, a.loc, -1);
+        emit(s, { e: 'grazed', animal: intent.animal });
+      }
       s.feeding.acted = true;
       break;
     }
@@ -669,6 +856,28 @@ export function apply(state: GameState, intent: Intent): GameState {
   drain(s);
   if (s.phase === 'feeding' && !s.pending) autoAdvance(s);
   return s;
+}
+
+/** A card goes onto a plant: a trait, a Mycorrhiza between two plants, or a new Parasitic plant by its host. */
+function playPlantCard(s: GameState, i: Extract<Intent, { t: 'playPlantTrait' }>) {
+  const hand = player(s, i.by).hand;
+  hand.splice(hand.indexOf(i.cid), 1);
+  const ps = s.plants!;
+  const target = plantById(s, i.plant)!;
+  const side = CARD_DEFS[s.cards[i.cid]].plant!;
+  if (side === 'parasitic') {
+    const p: Plant = { id: ps.nextId++, kind: 'parasitic', cid: i.cid, food: PLANTS.parasitic.start, covers: 0, traits: [], host: target.id, ...(target.loc ? { loc: target.loc } : {}) };
+    ps.table.push(p);
+    emit(s, { e: 'plantPlayed', by: i.by, cid: i.cid, plant: target.id, parasite: p.id });
+  } else if (side === 'mycorrhiza') {
+    ps.links.push({ cid: i.cid, a: i.plant, b: i.plant2! });
+    emit(s, { e: 'plantPlayed', by: i.by, cid: i.cid, plant: i.plant, plant2: i.plant2, trait: side });
+  } else {
+    target.traits.push({ cid: i.cid, trait: side });
+    // the shelters of Tree and Spiky are there at once (p. 10)
+    target.covers += PLANT_TRAITS[side].covers;
+    emit(s, { e: 'plantPlayed', by: i.by, cid: i.cid, plant: i.plant, trait: side });
+  }
 }
 
 /** A new animal: at the right end of its row, at the left one, or at a given index of the player's list (a newborn by its parent). */
@@ -899,17 +1108,28 @@ function neoplasmTick(s: GameState) {
         const freed = killAnimal(s, a);
         emit(s, { e: 'died', animal: a.id, owner: a.owner, reason: 'neoplasm' });
         for (const card of freed) emit(s, { e: 'shellFreed', card, from: a.id });
+        fungusFeeds(s);
       }
     }
 }
 
 function startFeeding(s: GameState) {
-  emit(s, { e: 'phase', phase: 'food' });
+  const plants = plantsGame(s);
+  // no dice with the Plants: that phase is skipped (a Neoplasm still ticks at this moment)
+  if (!plants) emit(s, { e: 'phase', phase: 'food' });
   neoplasmTick(s);
   const n = s.players.length;
   const roll = (dice: number) => Array.from({ length: dice }, () => rollDie(s));
   const sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0);
-  if (continentsGame(s)) {
+  if (plants) {
+    // food lies on the plants; only the Ocean keeps its bank (p. 14)
+    const ocean = continentsGame(s) ? CONTINENTS_FOOD[n].ocean : 0;
+    s.feeding = { food: ocean, dice: [], mainDone: false, acted: false, idleStreak: 0 };
+    if (continentsGame(s)) {
+      s.feeding.banks = { laurasia: 0, gondwana: 0, ocean };
+      emit(s, { e: 'foodRolled', dice: [], food: ocean, banks: { ...s.feeding.banks } });
+    }
+  } else if (continentsGame(s)) {
     const t = CONTINENTS_FOOD[n];
     const diceAt = { laurasia: roll(t.laurasia[0]), gondwana: roll(t.gondwana[0]) };
     const banks: Record<Loc, number> = { laurasia: sum(diceAt.laurasia) + t.laurasia[1], gondwana: sum(diceAt.gondwana) + t.gondwana[1], ocean: t.ocean };
@@ -929,6 +1149,8 @@ function startFeeding(s: GameState) {
     for (const id of s.players[(s.first + k) % n].animals) {
       const a = s.animals[id];
       if (!has(a, 'aedificator')) continue;
+      // with the Plants it feeds the plants in the growth phase; only the Ocean has a bank to add to
+      if (plants && a.loc !== 'ocean') continue;
       addFood(s, a.loc, 2);
       emit(s, { e: 'aedificator', animal: a.id, count: 2, ...(a.loc ? { loc: a.loc } : {}) });
     }
@@ -945,7 +1167,10 @@ function beginSubturn(s: GameState, idx: number) {
   delete s.feeding.loc;
   delete s.feeding.migrating;
   for (const l of s.links) l.used = false;
-  for (const id of s.players[s.current].animals) s.animals[id].grazingUsed = s.animals[id].homeoUsed = false;
+  for (const id of s.players[s.current].animals) {
+    s.animals[id].grazingUsed = s.animals[id].homeoUsed = false;
+    delete s.animals[id].atePlant;
+  }
 }
 
 function endSubturn(s: GameState) {
@@ -990,16 +1215,20 @@ function exec(s: GameState, t: Task) {
     case 'bank': {
       const a = s.animals[t.animal];
       if (!a) return;
+      // a Carnivorous plant strikes back first; the animal goes on with its meal if it lives
+      if (t.plant !== undefined && !t.settled && counterAttack(s, t)) return;
       // everybody else may react to an animal taking food from the bank (Ambush), clockwise from its owner
       const n = s.players.length;
       const start = seatOf(s, a.owner);
       const seats = Array.from({ length: n - 1 }, (_, k) => s.players[(start + 1 + k) % n].id);
-      return schedule(s, { k: 'ambushAsk', animal: a.id, seats }, { k: 'bankGive', animal: a.id, via: t.via, from: t.from });
+      const plant = t.plant !== undefined ? { plant: t.plant, ...(t.ignore ? { ignore: t.ignore } : {}) } : {};
+      return schedule(s, { k: 'ambushAsk', animal: a.id, seats }, { k: 'bankGive', animal: a.id, via: t.via, from: t.from, ...plant });
     }
     case 'ambushAsk':
       return askAmbush(s, t);
     case 'bankGive': {
       const a = s.animals[t.animal];
+      if (t.plant !== undefined) return eatFromPlant(s, t);
       if (!a || foodAt(s, a.loc) <= 0 || !canReceiveFood(s, a)) return;
       addFood(s, a.loc, -1);
       return giveToken(s, { k: 'gain', animal: a.id, color: 'red', fromBank: true, via: t.via, from: t.from });
@@ -1027,7 +1256,85 @@ function exec(s: GameState, t: Task) {
       return askFollow(s, t);
     case 'pairs':
       return dropApartPairs(s);
+    case 'honey':
+      return honey(s, t.animal);
   }
+}
+
+/** The red token leaves the plant for the animal, and what the plant is does its work. */
+function eatFromPlant(s: GameState, t: Extract<Task, { k: 'bankGive' }>) {
+  const a = s.animals[t.animal];
+  const p = plantById(s, t.plant!);
+  if (!a || !p || p.food <= 0 || !canReceiveFood(s, a)) return;
+  p.food--;
+  // what comes after the token and the pair traits it wakes: these run last
+  const after: Task[] = [];
+  if (plantHas(p, 'proteinRich')) after.push({ k: 'gain', animal: a.id, color: 'blue', fromBank: false, plant: p.id });
+  if (plantHas(p, 'honey')) after.push({ k: 'honey', animal: a.id });
+  schedule(s, ...after);
+  if (has(a, 'grazing')) a.atePlant = p.id;
+  giveToken(s, { k: 'gain', animal: a.id, color: 'red', fromBank: true, via: t.via, from: t.from, plant: p.id });
+  if (plantHas(p, 'officinalis') && t.ignore !== 'officinalis') {
+    a.drugged = a.dosed = true;
+    emit(s, { e: 'drugged', animal: a.id, plant: p.id });
+  }
+}
+
+/** Honey plant: the owner draws from a fuller hand; several such players — the owner picks. */
+function honey(s: GameState, animal: Cid) {
+  const a = s.animals[animal];
+  if (!a) return;
+  const mine = player(s, a.owner).hand.length;
+  const n = s.players.length;
+  const seat = seatOf(s, a.owner);
+  const options = Array.from({ length: n - 1 }, (_, k) => s.players[(seat + 1 + k) % n]).filter((p) => p.hand.length > mine).map((p) => p.id);
+  if (options.length === 1) stealCard(s, a.owner, options[0], animal);
+  else if (options.length > 1) s.pending = { kind: 'honey', who: a.owner, animal, options };
+}
+
+function stealCard(s: GameState, by: Pid, from: Pid, animal: Cid) {
+  const hand = player(s, from).hand;
+  const [cid] = hand.splice(Math.floor(nextRandom(s) * hand.length), 1);
+  player(s, by).hand.push(cid);
+  // the event names no card: everybody sees it
+  emit(s, { e: 'honey', by, from, animal });
+}
+
+/** Red tokens come onto a plant, up to its maximum (the Golden rule). */
+function feedPlant(s: GameState, p: Plant, count: number, via: Extract<GameEvent, { e: 'plantFood' }>['via']) {
+  const to = Math.min(PLANTS[p.kind].max, p.food + count);
+  if (to === p.food) return;
+  const got = to - p.food;
+  p.food = to;
+  emit(s, { e: 'plantFood', plant: p.id, count: got, via });
+}
+
+/** An animal died, however: every Fungus gets a token. */
+function fungusFeeds(s: GameState) {
+  for (const p of s.plants?.table ?? []) if (p.kind === 'fungi') feedPlant(s, p, 1, 'fungi');
+}
+
+/** A Carnivorous plant strikes back at the animal taking its food. True: the meal waits for the attack. */
+function counterAttack(s: GameState, t: Extract<Task, { k: 'bank' }>): boolean {
+  const p = plantById(s, t.plant!);
+  const a = s.animals[t.animal];
+  if (!p || p.kind !== 'carnivorous' || p.struck || t.ignore === 'counter' || specPlant(a) !== undefined) return false;
+  const shields = blockers(s, plantPredator(s, p), a);
+  // two static defences stop it, and then it has not attacked at all
+  if (!shields || shields.length > 1) return false;
+  p.struck = true;
+  schedule(s, { ...t, settled: true });
+  const n = s.players.length;
+  const right = s.players[(s.current + n - 1) % n].id;
+  const options = shields.length ? shields : reactiveTraits(a);
+  if (options.length > 1) s.pending = { kind: 'counter', who: right, plant: p.id, target: a.id, options };
+  else strikeBack(s, p.id, a.id, options[0]);
+  return true;
+}
+
+function strikeBack(s: GameState, plant: number, target: Cid, ignore: TraitId | undefined) {
+  emit(s, { e: 'plantAttack', plant, target, by: s.players[s.current].id, counter: true, ...(ignore ? { ignore } : {}) });
+  schedule(s, { k: 'attack', atk: withIgnore({ predator: -plant, target, used: [] as Attack['used'], plant }, ignore) });
 }
 
 /** Suckerfish windows: the next player (in the task's order) with Suckerfish able to follow the migrant decides. */
@@ -1062,10 +1369,11 @@ function giveToken(s: GameState, t: Extract<Task, { k: 'gain' }>) {
     a.traits.find((x) => x.trait === 'fatTissue' && !x.fat && !isOff(a, x.cid))!.fat = true;
     fat = true;
   }
-  emit(s, { e: 'food', animal: a.id, color: t.color, fat, via: t.via, from: t.from });
+  const plant = t.plant !== undefined ? { plant: t.plant } : {};
+  emit(s, { e: 'food', animal: a.id, color: t.color, fat, via: t.via, from: t.from, ...plant });
   if (!wasFed && isFed(a)) birth(s, a);
   // pair traits react one after another, each chain to its end (in the order the pairs were played)
-  schedule(s, ...linksOf(s, a.id).map((l): Task => ({ k: 'link', link: l.id, animal: a.id, color: t.color, fromBank: t.fromBank })));
+  schedule(s, ...linksOf(s, a.id).map((l): Task => ({ k: 'link', link: l.id, animal: a.id, color: t.color, fromBank: t.fromBank, ...plant })));
 }
 
 function fireLink(s: GameState, t: Extract<Task, { k: 'link' }>) {
@@ -1074,9 +1382,11 @@ function fireLink(s: GameState, t: Extract<Task, { k: 'link' }>) {
   const o = s.animals[other(l, t.animal)];
   if (!o) return;
   if (l.trait === 'communication' && t.color === 'red' && t.fromBank) {
-    if (foodAt(s, o.loc) > 0 && canReceiveFood(s, o)) {
+    const p = t.plant !== undefined ? plantById(s, t.plant) : undefined;
+    // from a plant: another token of that same plant, if the partner may eat from it
+    if (p ? canEatFrom(s, o, p) : foodAt(s, o.loc) > 0 && canReceiveFood(s, o)) {
       l.used = true;
-      schedule(s, { k: 'bank', animal: o.id, via: 'communication', from: t.animal });
+      schedule(s, { k: 'bank', animal: o.id, via: 'communication', from: t.animal, ...(p ? { plant: p.id } : {}) });
     }
   } else if (l.trait === 'cooperation') {
     if (canReceiveFood(s, o)) {
@@ -1110,9 +1420,26 @@ function askAmbush(s: GameState, t: Extract<Task, { k: 'ambushAsk' }>) {
 // ---------------------------------------------------------------------------------------------
 // Attacks
 
+/** Who attacks: an animal, or the stand-in of a Carnivorous plant. */
+function predatorOf(s: GameState, atk: Attack): Animal | undefined {
+  if (atk.plant === undefined) return s.animals[atk.predator];
+  const p = plantById(s, atk.plant);
+  return p && plantPredator(s, p);
+}
+
+/** Anglerfish against a Carnivorous plant: it reaches for a token of the plant as a Carnivore, ignoring one bar.
+ *  Empty: there is no reaching it (no token, two bars, or it could not take one). */
+function anglerReach(s: GameState, ang: Animal, plant: number): (PlantBar | null)[] {
+  const p = plantById(s, plant);
+  const revealed = asRevealed(ang);
+  const bars = p && p.food > 0 && canReceiveFood(s, revealed) ? plantBars(revealed, p) : null;
+  if (!bars || bars.length > 1) return [];
+  return bars.length ? [bars[0]] : [null];
+}
+
 function defenseOptions(s: GameState, atk: Attack): DefenseOption[] {
   const t = s.animals[atk.target];
-  const pred = s.animals[atk.predator];
+  const pred = predatorOf(s, atk)!;
   const ambush = atk.via === 'ambush';
   // a trait ignored by Intellect does nothing in this attack
   const usable = (tr: TraitId) => has(t, tr) && atk.ignore !== tr;
@@ -1124,6 +1451,10 @@ function defenseOptions(s: GameState, atk: Attack): DefenseOption[] {
     // (only one in the predator's location can strike it; the gambler's Anglerfish guards nobody but itself)
     const anglers = self ? [t] : s.gambler ? [] : player(s, t.owner).animals.map((id) => s.animals[id]).filter((a) => isHiddenAngler(s, a) && sameLocation(s, a, pred));
     for (const ang of anglers) {
+      if (atk.plant !== undefined) {
+        opts.push({ t: 'anglerPlant', angler: ang.id, ignores: anglerReach(s, ang, atk.plant) });
+        continue;
+      }
       const ignores = attackChoices(s, asRevealed(ang), pred, { intellect: true });
       // turning up stops the attack even when the strike itself is impossible
       opts.push({ t: 'angler', angler: ang.id, ignores: ignores.length ? ignores : [null] });
@@ -1162,10 +1493,10 @@ const anglerBluff = (s: GameState, t: Animal): boolean => flyGame(s) && traitCou
 
 function resolveAttack(s: GameState, atk: Attack): void {
   const victim = s.animals[atk.target];
-  if (!victim || !s.animals[atk.predator]) return;
+  if (!victim || !predatorOf(s, atk)) return;
   if (has(victim, 'shy')) victim.shyAttacked = true;
-  // Cnidocytes: whatever comes of the attack, the predator is paralysed once it is over
-  if (has(victim, 'cnidocytes') && atk.ignore !== 'cnidocytes') schedule(s, { k: 'paralyse', animal: atk.predator, by: victim.id });
+  // Cnidocytes: whatever comes of the attack, the predator is paralysed once it is over (a plant has nothing to paralyse)
+  if (has(victim, 'cnidocytes') && atk.ignore !== 'cnidocytes' && atk.plant === undefined) schedule(s, { k: 'paralyse', animal: atk.predator, by: victim.id });
   const opts = defenseOptions(s, atk);
   const owner = victim.owner;
   if (opts.length === 1) {
@@ -1176,13 +1507,15 @@ function resolveAttack(s: GameState, atk: Attack): void {
       return applyDefense(s, atk, { t: 'defend', by: owner, choice: 'mimicry', redirect: o.targets[0] });
     if (o.t === 'angler' && o.ignores.length === 1)
       return applyDefense(s, atk, withIgnore({ t: 'defend' as const, by: owner, choice: 'angler' as const, angler: o.angler }, o.ignores[0]));
+    if (o.t === 'anglerPlant' && o.ignores.length <= 1)
+      return applyDefense(s, atk, withIgnore({ t: 'defend' as const, by: owner, choice: 'anglerPlant' as const, angler: o.angler }, o.ignores[0]));
   }
   s.pending = { kind: 'defense', who: owner, attack: atk, options: opts };
 }
 
 function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend' }>): void {
   const target = s.animals[atk.target];
-  const pred = s.animals[atk.predator];
+  const pred = predatorOf(s, atk)!;
   switch (d.choice) {
     case 'running': {
       const roll = rollDie(s);
@@ -1197,12 +1530,14 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
       // what Intellect ignored was a trait of the first target: it does not carry over
       const next: Attack = { predator: atk.predator, target: d.redirect, used: [] };
       if (atk.via) next.via = atk.via;
+      if (atk.plant !== undefined) next.plant = atk.plant;
       return resolveAttack(s, next);
     }
     case 'tailLoss': {
       const trait = dropCard(s, target, d.card);
       emit(s, { e: 'tailLost', animal: target.id, trait, card: d.card });
-      schedule(s, { k: 'gain', animal: atk.predator, color: 'blue', fromBank: false, from: target.id });
+      if (atk.plant !== undefined) feedPlant(s, plantById(s, atk.plant)!, 1, 'tail');
+      else schedule(s, { k: 'gain', animal: atk.predator, color: 'blue', fromBank: false, from: target.id });
       return;
     }
     case 'shell': {
@@ -1231,22 +1566,41 @@ function applyDefense(s: GameState, atk: Attack, d: Extract<Intent, { t: 'defend
       if (d.ignore) emit(s, { e: 'ignored', predator: ang.id, target: pred.id, trait: d.ignore, via: 'anglerfish' });
       return resolveAttack(s, withIgnore({ predator: ang.id, target: pred.id, used: [] as Attack['used'], via: 'anglerfish' as const }, ignore));
     }
+    case 'anglerPlant': {
+      const ang = s.animals[d.angler];
+      const p = plantById(s, atk.plant!)!;
+      const ok = anglerReach(s, ang, p.id).length > 0;
+      ang.traits.unshift({ cid: ang.id, trait: 'carnivorous', innate: true });
+      emit(s, { e: 'anglerRevealed', animal: ang.id, owner: ang.owner, predator: pred.id });
+      emit(s, { e: 'anglerPlant', animal: ang.id, plant: p.id, ok });
+      // out of reach: it stands revealed, and the attack goes on
+      if (!ok) return resolveAttack(s, atk);
+      p.food--;
+      return giveToken(s, { k: 'gain', animal: ang.id, color: 'red', fromBank: false, plant: p.id });
+    }
     case 'accept':
       return eat(s, atk);
   }
 }
 
 function eat(s: GameState, atk: Attack) {
-  const pred = s.animals[atk.predator];
+  const pred = predatorOf(s, atk)!;
   const victim = s.animals[atk.target];
-  if (has(victim, 'poisonous') && atk.ignore !== 'poisonous') pred.poisoned = true;
+  const plant = atk.plant !== undefined ? plantById(s, atk.plant)! : undefined;
+  if (has(victim, 'poisonous') && atk.ignore !== 'poisonous') (plant ?? pred).poisoned = true;
   // Regeneration: the trait cards stay in the row, a new animal goes under them at the extinction
   const regen = has(victim, 'regeneration');
   const freed = regen ? leaveRemnant(s, victim) : killAnimal(s, victim);
-  emit(s, { e: 'eaten', predator: pred.id, victim: victim.id, ...(regen ? { remnant: true as const } : {}) });
+  emit(s, { e: 'eaten', predator: pred.id, victim: victim.id, ...(regen ? { remnant: true as const } : {}), ...(plant ? { plant: plant.id } : {}) });
   for (const card of freed) emit(s, { e: 'shellFreed', card, from: victim.id });
+  fungusFeeds(s);
+  const scavenger: Task = { k: 'scavenger', victim: victim.id, start: seatOf(s, pred.owner), ...(victim.loc ? { loc: victim.loc } : {}) };
+  if (plant) {
+    feedPlant(s, plant, 2, 'meal');
+    return schedule(s, scavenger);
+  }
   const meal: Task = { k: 'gain', animal: pred.id, color: 'blue', fromBank: false, from: victim.id };
-  schedule(s, meal, { ...meal }, { k: 'scavenger', victim: victim.id, start: seatOf(s, pred.owner), ...(victim.loc ? { loc: victim.loc } : {}) });
+  schedule(s, meal, { ...meal }, scavenger);
 }
 
 function removeLink(s: GameState, linkId: number) {
@@ -1293,6 +1647,8 @@ function extinction(s: GameState): void {
   emit(s, { e: 'phase', phase: 'extinction' });
   s.feeding.food = 0;
   if (s.feeding.banks) s.feeding.banks = { laurasia: 0, gondwana: 0, ocean: 0 };
+  // the feeding phase is over: Officinalis lets go of the traits (`dosed` keeps the animal fed through the extinction)
+  if (s.plants) for (const a of Object.values(s.animals)) delete a.drugged;
   const n = s.players.length;
   const dying: { a: Animal; reason: 'hunger' | 'poison' }[] = [];
   for (let k = 0; k < n; k++)
@@ -1305,6 +1661,7 @@ function extinction(s: GameState): void {
     const freed = killAnimal(s, a);
     emit(s, { e: 'died', animal: a.id, owner: a.owner, reason });
     for (const card of freed) emit(s, { e: 'shellFreed', card, from: a.id });
+    fungusFeeds(s);
   }
   regenerations(s);
 }
@@ -1351,8 +1708,13 @@ function afterExtinction(s: GameState): void {
     a.carnivoreUsed = a.piracyUsed = a.mimicryUsed = a.poisoned = a.grazingUsed = a.shyAttacked = a.homeoUsed = false;
     a.intellectUsed = a.inkUsed = a.shelled = a.vivUsed = a.specUsed = false;
     if (cont) a.paralysed = a.migrated = false;
+    delete a.cover;
+    delete a.dosed;
+    delete a.atePlant;
   }
   for (const l of s.links) l.turnUsed = false;
+  // step 3 of the extinction (p. 5): plants die before the cards are dealt
+  if (s.plants) plantsDie(s);
   // r-strategy animals bring no cards (they breed at the start of the next turn instead), nor do regenerated ones
   const fresh = s.players.map((p) => p.animals.length === 0 && p.hand.length === 0);
   const want = s.players.map((p, i) =>
@@ -1392,9 +1754,135 @@ function afterExtinction(s: GameState): void {
       }
   }
   s.lastTurn = s.deck.length === 0;
-  s.first = (s.first + 1) % n;
+  if (s.plants) return growthPhase(s);
+  nextTurn(s);
+}
+
+function nextTurn(s: GameState): void {
+  s.first = (s.first + 1) % s.players.length;
   s.turn++;
   startTurn(s);
+}
+
+/** Step 3 of the extinction: which plants live on. All at once: a group joined by Mycorrhiza lives if any of it has food,
+ *  an Ephemeral and a Parasite live anyway (and save nobody), a poisoned plant dies whatever it holds; then the
+ *  Parasites of the dead follow their hosts. */
+function plantsDie(s: GameState): void {
+  const { table, links } = s.plants!;
+  const parent = new Map(table.map((p): [number, number] => [p.id, p.id]));
+  const root = (id: number): number => (parent.get(id) === id ? id : root(parent.get(id)!));
+  for (const l of links) parent.set(root(l.a), root(l.b));
+  const fed = new Set(table.filter((p) => p.food > 0).map((p) => root(p.id)));
+  const dead = new Map<number, 'food' | 'host' | 'poison'>();
+  for (const p of table) {
+    if (p.poisoned) dead.set(p.id, 'poison');
+    else if (p.food > 0) continue;
+    else if (fed.has(root(p.id)) || p.kind === 'ephemeral') p.rescued = true;
+    else if (!PLANTS[p.kind].hardy) dead.set(p.id, 'food');
+  }
+  for (let more = true; more; ) {
+    more = false;
+    for (const p of table)
+      if (p.host !== undefined && dead.has(p.host) && !dead.has(p.id)) {
+        dead.set(p.id, 'host');
+        more = true;
+      }
+  }
+  for (const [id, reason] of dead) removePlant(s, table.find((p) => p.id === id)!, reason);
+}
+
+function removePlant(s: GameState, p: Plant, reason: 'food' | 'host' | 'poison') {
+  const ps = s.plants!;
+  ps.table.splice(ps.table.indexOf(p), 1);
+  // the cards that lay on it are nobody's: out of the game. Its Mycorrhizas go too, the plants they joined stay.
+  ps.trash.push(...p.traits.map((t) => t.cid));
+  for (const l of ps.links.filter((x) => x.a === p.id || x.b === p.id)) ps.trash.push(l.cid);
+  ps.links = ps.links.filter((x) => x.a !== p.id && x.b !== p.id);
+  if (p.cid !== undefined) ps.trash.push(p.cid);
+  else ps.discard.push(p.kind);
+  emit(s, { e: 'plantDied', plant: p.id, kind: p.kind, reason });
+  // a Specialization bound to it goes to its owner's discard (p. 14), from animals and from remnants alike
+  const release = (traits: TraitOnAnimal[], owner: Pid, animal: Cid) => {
+    for (const t of traits.filter((x) => x.plant === p.id)) {
+      traits.splice(traits.indexOf(t), 1);
+      player(s, owner).discard.push(t.cid);
+      emit(s, { e: 'specDropped', animal, card: t.cid, trait: t.trait });
+    }
+  };
+  for (const a of Object.values(s.animals)) release(a.traits, a.owner, a.id);
+  for (const r of s.remnants ?? []) release(r.traits, r.owner, r.id);
+}
+
+/** The food a plant must have after growing, by its arrows; an empty plant does not grow (see `rescued`). */
+function grown(s: GameState, p: Plant): number {
+  if (p.food === 0) return 0;
+  const d = PLANTS[p.kind];
+  // the Liana: one token per plant that is no Liana, Parasites included (p. 8)
+  if (p.kind === 'liana') return Math.min(d.max, p.food + s.plants!.table.filter((x) => x.kind !== 'liana').length);
+  const row = d.growth?.filter(([from]) => from <= p.food).at(-1);
+  return row ? row[1] : p.food;
+}
+
+/** The phase of growth (p. 5-8): plants grow, shelters come back, new plants appear, the rescued get their token. */
+function growthPhase(s: GameState): void {
+  emit(s, { e: 'phase', phase: 'growth' });
+  const ps = s.plants!;
+  const plan = ps.table.map((p): [Plant, number] => [p, grown(s, p)]);
+  for (const [p, to] of plan) {
+    if (to === p.food) continue;
+    emit(s, { e: 'plantGrew', plant: p.id, from: p.food, to });
+    p.food = to;
+  }
+  // Aedificator: a token on every plant of its location, within the Golden rule (p. 15)
+  const n = s.players.length;
+  for (let k = 0; k < n; k++)
+    for (const id of s.players[(s.first + k) % n].animals) {
+      const a = s.animals[id];
+      if (!has(a, 'aedificator')) continue;
+      const here = plantsAt(s, a.loc);
+      if (!here.length) continue;
+      emit(s, { e: 'aedificator', animal: a.id, count: here.length, ...(a.loc ? { loc: a.loc } : {}) });
+      for (const p of here) feedPlant(s, p, 1, 'aedificator');
+    }
+  for (const p of ps.table) {
+    const covers = PLANTS[p.kind].covers + p.traits.reduce((x, t) => x + PLANT_TRAITS[t.trait].covers, 0);
+    if (covers === p.covers) continue;
+    p.covers = covers;
+    emit(s, { e: 'plantCovers', plant: p.id, covers });
+    }
+  // the continents: new plants start where there are fewer; with as many the First player chooses (p. 15)
+  if (continentsGame(s) && newPlantsDue(s) > 0) {
+    const on = (loc: Loc) => ps.table.filter((p) => p.loc === loc && p.host === undefined).length;
+    const [g, l] = [on('gondwana'), on('laurasia')];
+    if (g === l) {
+      s.pending = { kind: 'growFirst', who: s.players[s.first].id };
+      return;
+    }
+    return spawnNewPlants(s, g < l ? 'gondwana' : 'laurasia');
+  }
+  spawnNewPlants(s);
+}
+
+/** How many plants may come now: the table's number, up to its maximum (Parasites do not count), while the decks last. */
+function newPlantsDue(s: GameState): number {
+  const ps = s.plants!;
+  const t = PLANT_TABLE[s.players.length];
+  return Math.min(t.add, t.max - ps.table.filter((p) => p.host === undefined).length, ps.deck.length + ps.discard.length);
+}
+
+/** The end of the growth phase: new plants (the continents in turn, from `first`), then the rescued plants get a token. */
+function spawnNewPlants(s: GameState, first?: 'laurasia' | 'gondwana'): void {
+  const ps = s.plants!;
+  const due = newPlantsDue(s);
+  const second = first === 'laurasia' ? 'gondwana' : 'laurasia';
+  for (let i = 0; i < due; i++) spawnPlant(s, first && (i % 2 ? second : first));
+  for (const p of ps.table) {
+    p.struck = false;
+    if (!p.rescued) continue;
+    delete p.rescued;
+    feedPlant(s, p, 1, 'rescue');
+  }
+  nextTurn(s);
 }
 
 /** Trait cards that score their «+food»: all but those switched off by a Neoplasm (paralysis is temporary). */
@@ -1446,7 +1934,18 @@ export function cardCount(s: GameState): number {
   for (const p of s.players) n += p.hand.length + p.discard.length;
   for (const a of Object.values(s.animals)) n += 1 + a.traits.filter((t) => !t.innate).length;
   for (const r of s.remnants ?? []) n += r.traits.length;
+  if (s.plants) {
+    // cards of the lizard deck among the plants; plant cards are counted apart, by `plantCardCount`
+    n += s.plants.trash.length + s.plants.links.length;
+    for (const p of s.plants.table) n += p.traits.length + (p.cid !== undefined ? 1 : 0);
+  }
   return n;
+}
+
+/** Plant cards, wherever they are: 36 in every game. Used by tests and the simulator. */
+export function plantCardCount(s: GameState): number {
+  const ps = s.plants;
+  return ps ? ps.deck.length + ps.discard.length + ps.table.filter((p) => p.cid === undefined).length : 0;
 }
 
 export { CARD_DEFS };
