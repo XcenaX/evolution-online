@@ -1,8 +1,8 @@
 // «Континенты» on a large screen: a row per player across the three locations, so a row reads as a player and a column
 // as a location. The heads hold each location's food bank, what it needs and its predators; a click opens a location
 // wide, and choosing a target for a predator opens its location by itself. A row keeps to one line (a crowded cell
-// overlaps its cards, long stacks fold); a hover floats that opponent over the table with every trait unfolded. The
-// whole board scales to fit the window, so the text grows with the cards.
+// overlaps its cards, long stacks fold); a click floats that player over the table with every trait unfolded, a hover on
+// a card there shows the loupe. The whole board scales to fit the window, so the text grows with the cards.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { LOCS, need, type Animal, type Loc, type PlayerView, type Remnant } from '@evo/engine';
@@ -12,6 +12,7 @@ import { AnimalCard, type TargetState } from './AnimalCard';
 import { AnimalRow } from './AnimalRow';
 import { Bank } from './Banks';
 import { colorOf, opponentsOf } from './layout';
+import { loupe } from './loupeStore';
 import { rowPairs, type AnimalPairs } from './pairs';
 import { Avatar, seatStatus, whoName, type QueueItem } from './players';
 import { SCORE_TIP, liveScore } from './score';
@@ -28,8 +29,6 @@ const rowLook = (rows: number) => (rows <= 3 ? { art: 0.85, stack: 6, grow: 1.35
 const Z_MIN = 0.62;
 const Z_LIMIT = 2.4;
 const PLATE_W = 132;
-/** A row must be hovered this long to float: passing over it with the mouse does nothing. */
-const HOVER_MS = 260;
 /** In a cell this much of a covered card stays in sight. */
 const MIN_STEP = 14;
 
@@ -53,8 +52,6 @@ export interface BoardProps {
   hunt: Loc | null;
   /** Something on the table is to be picked: nothing floats over it. */
   picking: boolean;
-  /** I feed my animals now: my row is what I click, it does not float. */
-  feeding: boolean;
   /** One of my animals, as the table draws it. */
   myCard(a: Animal, pairs: AnimalPairs, zi: number, stackRows: number): ReactNode;
   remnant(r: Remnant, stackRows: number): ReactNode;
@@ -63,7 +60,8 @@ export interface BoardProps {
   action: ReactNode;
 }
 
-function Plate({ p, pid }: { p: BoardProps; pid: string }) {
+/** In a row a click on the plate opens the row like anywhere else; on the open row it opens the player's card. */
+function Plate({ p, pid, float }: { p: BoardProps; pid: string; float?: boolean }) {
   const { view, me, actor } = p;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -71,10 +69,10 @@ function Plate({ p, pid }: { p: BoardProps; pid: string }) {
   const st = seatStatus(view, pid, actor);
   const item = p.itemOf(pid);
   // (my hand and discard fly to the hand and the top bar)
-  const anchor = pid === me ? undefined : pid;
+  const anchor = pid === me || float ? undefined : pid;
   return (
     <>
-      <div ref={ref} className={`rb-plate st-${st.key} ${open ? 'open' : ''}`} data-seat={pid} role="button" aria-label={`${pl.name}: подробнее`} onClick={() => setOpen((o) => !o)}>
+      <div ref={ref} className={`rb-plate st-${st.key} ${open ? 'open' : ''}`} data-seat={float ? undefined : pid} data-tip={float ? 'Карточка игрока' : undefined} role="button" aria-label={`${pl.name}: подробнее`} onClick={float ? () => setOpen((o) => !o) : undefined}>
         {item && <span className={`queue-badge seat-qbadge ${item.state}`} data-tip={`${item.rank}-й в очереди хода`}>{item.rank}</span>}
         <div className="rb-who">
           <Avatar v={view} pid={pid} size={24} me={me} />
@@ -122,13 +120,16 @@ function Cell({ p, pid, loc, float }: { p: BoardProps; pid: string; loc: Loc; fl
         className={`rb-animals ${float ? 'free' : ''}`}
         ghost={ghost}
         remnant={float ? undefined : (r) => p.remnant(r, stack)}
-        card={(a, pairs, zi) =>
-          mine && !float ? (
-            p.myCard(a, pairs, zi, stack)
-          ) : (
-            <AnimalCard key={a.id} a={a} view={view} label={labels[a.id] ?? ''} size={float ? 'md' : 'sm'} mine={mine} still={float} target={float ? undefined : p.targetOf(a)} pickLabel={p.pickLabel} pairs={pairs} zi={zi} stackRows={stack} onClick={float ? undefined : () => p.onAnimal(a)} />
-          )
-        }
+        card={(a, pairs, zi) => {
+          if (float)
+            return (
+              <div key={a.id} className="rb-float-card" onPointerEnter={(e) => loupe.enter(a.id, e.currentTarget)} onPointerLeave={(e) => loupe.leave(e.currentTarget)}>
+                <AnimalCard a={a} view={view} label={labels[a.id] ?? ''} size="md" mine={mine} still pairs={pairs} zi={zi} stackRows={stack} />
+              </div>
+            );
+          if (mine) return p.myCard(a, pairs, zi, stack);
+          return <AnimalCard key={a.id} a={a} view={view} label={labels[a.id] ?? ''} size="sm" target={p.targetOf(a)} pickLabel={p.pickLabel} pairs={pairs} zi={zi} stackRows={stack} onClick={() => p.onAnimal(a)} />;
+        }}
       />
     </div>
   );
@@ -141,7 +142,7 @@ function Head({ view, loc, open, narrow, onClick }: { view: PlayerView; loc: Loc
   const feeding = view.phase === 'feeding';
   const food = view.feeding.banks?.[loc] ?? 0;
   return (
-    <div className={`rb-head loc-${loc} ${open ? 'open' : ''} ${narrow ? 'narrow' : ''} ${feeding && view.feeding.loc === loc ? 'here' : ''}`} role="button" data-tip={open ? 'Свернуть' : 'Раскрыть континент'} onClick={onClick}>
+    <div className={`rb-head loc-${loc} ${open ? 'open' : ''} ${narrow ? 'narrow' : ''} ${feeding && view.feeding.loc === loc ? 'here' : ''}`} role="button" onClick={onClick}>
       <Bank view={view} loc={loc} size="bar" />
       <span className="rb-stats">
         <span className={`rb-need ${feeding && wanted > food ? 'short' : ''}`} data-tip="Сколько еды нужно, чтобы наелись все животные локации (без запаса жира)">
@@ -151,18 +152,21 @@ function Head({ view, loc, open, narrow, onClick }: { view: PlayerView; loc: Loc
           <TraitIcon trait="carnivorous" size={15} /> {hunters}
         </span>
       </span>
+      <span className="rb-wide">
+        <small>{open ? 'Свернуть' : 'Раскрыть'}</small>
+        <b aria-hidden>{open ? '⤡' : '⤢'}</b>
+      </span>
     </div>
   );
 }
 
 export function ContinentsBoard(p: BoardProps) {
-  const { view, me, vw, vh, hunt, picking, feeding } = p;
+  const { view, me, vw, vh, hunt, picking } = p;
   const [open, setOpen] = useState<Loc | null>(null);
   const [float, setFloat] = useState<{ pid: string; top: number } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const zMax = Math.max(1.1, Math.min(Z_LIMIT, (vw / 1500) * rowLook(view.players.length).grow));
   const wide = hunt ?? open;
   const cols = `${PLATE_W}px ${LOCS.map((l) => (wide ? (l === wide ? '5fr' : '1fr') : '1fr')).join(' ')}`;
@@ -194,18 +198,30 @@ export function ContinentsBoard(p: BoardProps) {
   }, [content]);
 
   useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
+    if (!open && !float) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (float) setFloat(null);
+      else setOpen(null);
+    };
+    // a click anywhere else closes the open row (the player's card opens from it and belongs to it)
+    const out = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (!float || panel.current?.contains(t) || t.closest('.seatx-card') || (t.closest('.rb-row') as HTMLElement | null)?.dataset.pid === float.pid) return;
+      setFloat(null);
+    };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [open]);
+    window.addEventListener('pointerdown', out, true);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointerdown', out, true);
+    };
+  }, [open, float]);
 
   // nothing floats over what is to be picked
   useEffect(() => {
-    if (!picking && !feeding) return;
-    clearTimeout(timer.current);
-    setFloat((f) => (picking || f?.pid === me ? null : f));
-  }, [picking, feeding, me]);
+    if (picking) setFloat(null);
+  }, [picking]);
   // the panel stays on the board: from the lower rows it grows up
   useLayoutEffect(() => {
     const el = panel.current;
@@ -215,15 +231,12 @@ export function ContinentsBoard(p: BoardProps) {
     if (float.top > room) setFloat({ ...float, top: Math.max(6, room) });
   }, [float]);
 
-  const enter = (pid: string, el: HTMLElement) => {
-    clearTimeout(timer.current);
-    if (picking || (feeding && pid === me)) return;
-    timer.current = setTimeout(() => setFloat({ pid, top: el.offsetTop }), HOVER_MS);
+  const toggle = (pid: string, el: HTMLElement) => {
+    if (!picking) setFloat((f) => (f?.pid === pid ? null : { pid, top: el.offsetTop }));
   };
-  const leave = () => clearTimeout(timer.current);
 
   const row = (pid: string) => (
-    <div key={pid} className={`rb-row ${pid === me ? 'me' : ''} st-${seatStatus(view, pid, p.actor).key}`} style={{ gridTemplateColumns: cols, ['--pc' as string]: colorOf(view, pid) }} onMouseEnter={(e) => enter(pid, e.currentTarget)} onMouseLeave={leave}>
+    <div key={pid} className={`rb-row ${pid === me ? 'me' : ''} st-${seatStatus(view, pid, p.actor).key}`} data-pid={pid} style={{ gridTemplateColumns: cols, ['--pc' as string]: colorOf(view, pid) }} onClick={(e) => toggle(pid, e.currentTarget)}>
       <Plate p={p} pid={pid} />
       {LOCS.map((loc) => (
         <Cell key={loc} p={p} pid={pid} loc={loc} />
@@ -256,12 +269,11 @@ export function ContinentsBoard(p: BoardProps) {
           ref={panel}
           className="rb-float"
           style={{ top: float.top, ['--pc' as string]: colorOf(view, float.pid), gridTemplateColumns: `${PLATE_W}px ${LOCS.map((l) => `minmax(0, ${Math.max(rowPairs(view, float.pid, l).ids.length, 0.6)}fr)`).join(' ')}` }}
-          onMouseLeave={() => setFloat(null)}
         >
-          <div className="rb-float-who">
-            <Avatar v={view} pid={float.pid} size={24} me={me} />
-            <span>{whoName(view, float.pid, me)}</span>
-          </div>
+          <button type="button" className="sx-close rb-float-x" onClick={() => setFloat(null)} aria-label="Закрыть" title="Закрыть (Esc)">
+            ✕
+          </button>
+          <Plate p={p} pid={float.pid} float />
           {LOCS.map((loc) => (
             <Cell key={loc} p={p} pid={float.pid} loc={loc} float />
           ))}

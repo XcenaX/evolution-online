@@ -44,6 +44,8 @@ const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(hi, x
 const MIN_STEP = 12;
 /** The column of the hint, my plate and the main button on the left of my animals, at its tallest. */
 const MY_SIDE_H = 320;
+/** The mouse this close to the right edge of the window brings the hand out. */
+const HAND_EDGE = 6;
 
 export function Table({ source, onExit, onRestart }: { source: GameSource; onExit(): void; onRestart?: () => void }) {
   useEffect(() => {
@@ -71,8 +73,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const [oppSheet, setOppSheet] = useState<string | null>(null);
   const [zoomAnimal, setZoomAnimal] = useState<Cid | null>(null);
   const [seen, setSeen] = useState(0);
-  // the hand over a large table: open or folded by hand until the phase changes (null: as the moment asks)
+  // the hand over a large table: open or folded by the player (null: as the moment asks)
   const [handPref, setHandPref] = useState<boolean | null>(null);
+  const handShown = useRef(false);
   const { status, clock } = useSourceStatus(source);
   const boardRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -126,7 +129,25 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     return () => ro.disconnect();
   }, [vp.bp, view === null, seats, tall, scale, locBoard]);
 
-  useEffect(() => setHandPref(null), [view?.phase, view?.turn]);
+  useEffect(() => {
+    if (view?.phase === 'development') setHandPref(null);
+  }, [view?.phase]);
+  // the mouse at the very right edge brings the hand out, and it stays until a click outside it
+  useEffect(() => {
+    if (!locBoard) return;
+    const move = (e: MouseEvent) => {
+      if (e.clientX >= window.innerWidth - HAND_EDGE && e.clientY > 60 * uiScale(window.innerWidth)) setHandPref(true);
+    };
+    const down = (e: PointerEvent) => {
+      if (handShown.current && !(e.target as Element).closest('.hand-dock, .hand-tab, .hpeek, .zoom-backdrop')) setHandPref(false);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('pointerdown', down, true);
+    return () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('pointerdown', down, true);
+    };
+  }, [locBoard]);
 
   // a new set of legal actions drops whatever was being chosen (a card zoom just for reading stays)
   useEffect(() => {
@@ -404,8 +425,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const hunter = sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : null;
   const hunt = (hunter !== null && view.animals[hunter]?.loc) || null;
   // the hand comes when it is what I play from, and leaves when the table is to be picked from
-  const handAuto = myTurn && view.phase === 'development';
+  const handAuto = view.phase === 'development' && !!mine && !mine.passed;
   const handOpen = !locBoard || (sel.kind !== 'trait' && !targetMode && (handPref ?? handAuto));
+  handShown.current = locBoard && handOpen;
   const myAnimal = (a: Animal, pairs: AnimalPairs, zi: number, stackRows: number, size: 'md' | 'lg' = 'lg') => {
     const id = a.id;
     const acts = feedingMine ? actionsOf(id, legal, view).length > 0 : false;
@@ -425,7 +447,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         selected={sel.kind === 'animal' && sel.id === id}
         actionable={acts && !targetMode && !(sel.kind === 'animal' && sel.id === id)}
         onClick={(e) => {
-          e.stopPropagation();
+          // (on the large table a click with nothing to do opens my row)
+          if (!locBoard || feedingMine || targetMode) e.stopPropagation();
           onAnimal(a);
         }}
       />
@@ -492,7 +515,6 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               ghost={ghost ? { side: ghost, loc: ghostLoc } : null}
               hunt={hunt}
               picking={targetMode}
-              feeding={feedingMine}
               myCard={(a, pairs, zi, stackRows) => myAnimal(a, pairs, zi, stackRows, 'md')}
               remnant={(r, stackRows) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="sm" stackRows={stackRows} />}
               prompt={decision}
@@ -573,6 +595,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       {locBoard && mine && (
         // folded, the tab is where cards fly to and from
         <button type="button" className={`hand-tab ${handOpen ? 'open' : ''}`} data-seat-hand={handOpen ? undefined : me} data-tip={handOpen ? 'Свернуть руку' : 'Показать руку'} onClick={() => setHandPref(!handOpen)}>
+          <i aria-hidden>{handOpen ? '›' : '‹'}</i>
           <b>{mine.handCount}</b>
           <span>Рука</span>
         </button>
