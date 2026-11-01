@@ -48,9 +48,9 @@ export type TraitId =
 
 export type PairTraitId = 'symbiosis' | 'communication' | 'cooperation' | 'trematode' | 'recombination';
 
-export type CardSet = 'base' | 'gift' | 'fly' | 'continents';
+export type CardSet = 'base' | 'gift' | 'fly' | 'continents' | 'plants';
 
-export const SETS: Record<CardSet, string> = { base: 'Базовый набор', gift: 'Подарочные карты', fly: 'Время летать', continents: 'Континенты' };
+export const SETS: Record<CardSet, string> = { base: 'Базовый набор', gift: 'Подарочные карты', fly: 'Время летать', continents: 'Континенты', plants: 'Растения' };
 
 /** Continents: the three locations. Laurasia lies above the player's divider, Gondwana below, the Ocean to the right. */
 export type Loc = 'laurasia' | 'gondwana' | 'ocean';
@@ -118,13 +118,93 @@ export const TRAITS: Record<TraitId, TraitDef> = {
   neoplasm: { id: 'neoplasm', name: 'Неоплазия', en: 'Neoplasm', food: 0, hostile: true, set: 'continents', text: 'Играется на чужое животное под его свойства. Каждую фазу кормовой базы выключает свойство над собой; выключать нечего — животное гибнет.' },
 };
 
-/** A physical card: one or two trait sides. */
+/** «Растения»: a plant card (and the Parasitic plant, which is a card of the lizard deck). */
+export type PlantKind = 'perennial' | 'grass' | 'succulent' | 'legume' | 'fruits' | 'ephemeral' | 'fungi' | 'liana' | 'carnivorous' | 'parasitic';
+
+/** Traits played on plants. Mycorrhiza lies between two plants, the Parasitic plant is a plant of its own. */
+export type PlantTraitId = 'aquatic' | 'tree' | 'spiky' | 'rootVegetable' | 'officinalis' | 'honey' | 'proteinRich' | 'mycorrhiza';
+
+export interface PlantDef {
+  id: PlantKind;
+  name: string;
+  en: string;
+  /** Red tokens when it comes into play. */
+  start: number;
+  /** The Golden rule: never more red tokens than this. */
+  max: number;
+  /** The apple: predators may eat from it. */
+  fruit: boolean;
+  /** Shelter tokens printed on the card. */
+  covers: number;
+  /** Growth arrows: [tokens on the plant, tokens it must have], the last row meaning «that many or more». No arrows — no growth. */
+  growth?: [number, number][];
+  /** Lives through the extinction without food. */
+  hardy?: boolean;
+  text: string;
+}
+
+export const PLANTS: Record<PlantKind, PlantDef> = {
+  perennial: { id: 'perennial', name: 'Многолетник', en: 'Perennial', start: 3, max: 5, fruit: false, covers: 0, growth: [[1, 2], [2, 3], [3, 5]], text: 'Обычное растение.' },
+  grass: { id: 'grass', name: 'Злак', en: 'Grass', start: 2, max: 5, fruit: false, covers: 0, growth: [[1, 2], [2, 3], [3, 5]], text: 'Обычное растение.' },
+  succulent: { id: 'succulent', name: 'Суккулент', en: 'Succulent', start: 3, max: 4, fruit: true, covers: 1, growth: [[1, 2], [2, 3], [3, 4]], text: 'С яблоком и одним убежищем.' },
+  legume: { id: 'legume', name: 'Бобовое', en: 'Legume', start: 2, max: 5, fruit: false, covers: 0, growth: [[1, 3], [2, 4], [3, 5]], text: 'Быстро разрастается.' },
+  fruits: { id: 'fruits', name: 'Плодовое', en: 'Fruits', start: 2, max: 5, fruit: true, covers: 0, growth: [[1, 5], [2, 4], [3, 3]], text: 'С яблоком. Обильный урожай сменяется спадом.' },
+  ephemeral: { id: 'ephemeral', name: 'Однолетник', en: 'Ephemeral', start: 2, max: 3, fruit: false, covers: 0, growth: [[1, 2], [2, 3]], hardy: true, text: 'Без еды не гибнет: получает красную в конце фазы роста.' },
+  fungi: { id: 'fungi', name: 'Гриб', en: 'Fungi', start: 1, max: 4, fruit: true, covers: 0, text: 'С яблоком. Получает красную за каждое погибшее животное. Не разрастается.' },
+  // [ew] The rules only describe the Liana, its card is not in the PDF: start, maximum and the apple are from
+  // ivan-work/evolution-web plantTypeData.js — check against the box. Its growth is in the rules (p. 8), see `growPlant`.
+  liana: { id: 'liana', name: 'Лиана', en: 'Liana', start: 1, max: 6, fruit: true, covers: 0, text: 'С яблоком. В фазу роста получает по красной за каждое растение, не являющееся Лианой.' },
+  carnivorous: { id: 'carnivorous', name: 'Хищное', en: 'Carnivorous plant', start: 2, max: 6, fruit: true, covers: 0, text: 'С яблоком. Раз за фазу питания нападает на животное. Не разрастается.' },
+  // The maximum is printed on the card only (p. 12), not in the rules' text. Starts empty, no apple [ew].
+  parasitic: { id: 'parasitic', name: 'Растение-паразит', en: 'Parasitic plant', start: 0, max: 6, fruit: false, covers: 0, hardy: true, text: 'Растёт на хозяине и тянет с него еду. Погибает вместе с ним.' },
+};
+
+export interface PlantTraitDef {
+  id: PlantTraitId;
+  name: string;
+  en: string;
+  /** Shelter tokens this card adds to its plant. */
+  covers: number;
+  text: string;
+}
+
+export const PLANT_TRAITS: Record<PlantTraitId, PlantTraitDef> = {
+  aquatic: { id: 'aquatic', name: 'Водное', en: 'Aquatic', covers: 0, text: 'Еду берёт только Водоплавающее.' },
+  tree: { id: 'tree', name: 'Дерево', en: 'Tree', covers: 1, text: 'Еду берёт только Большое и/или с Полётом. Одно убежище.' },
+  spiky: { id: 'spiky', name: 'Колючее', en: 'Spiky', covers: 3, text: 'Три убежища.' },
+  rootVegetable: { id: 'rootVegetable', name: 'Корнеплод', en: 'Root vegetable', covers: 0, text: 'Еду берёт только Норное.' },
+  officinalis: { id: 'officinalis', name: 'Лекарственное', en: 'Officinalis', covers: 0, text: 'Съевшее считается накормленным, но его свойства не действуют до конца фазы питания.' },
+  honey: { id: 'honey', name: 'Медонос', en: 'Honey plant', covers: 0, text: 'Съев, вытяните случайную карту у игрока, у которого карт в руке больше.' },
+  proteinRich: { id: 'proteinRich', name: 'Питательное', en: 'Protein rich', covers: 0, text: 'Съевшее получает ещё синюю. Доступно Хищнику.' },
+  mycorrhiza: { id: 'mycorrhiza', name: 'Микориза', en: 'Mycorrhiza', covers: 0, text: 'Связывает два растения: спасает от гибели то, на котором нет еды.' },
+};
+
+/** Plants on the table by player count (p. 3): at the start, added in the growth phase, the most (without Parasites). */
+export const PLANT_TABLE: Record<number, { start: number; add: number; max: number }> = {
+  2: { start: 3, add: 1, max: 6 },
+  3: { start: 4, add: 2, max: 8 },
+  4: { start: 5, add: 3, max: 10 },
+  5: { start: 6, add: 3, max: 12 },
+  6: { start: 7, add: 3, max: 14 },
+  7: { start: 8, add: 4, max: 16 },
+  8: { start: 9, add: 4, max: 18 },
+};
+
+/** Still with the owner: the hand with the Plants and the Continents together. The Plants deal 8 (p. 2), the Continents 10. */
+export const PLANTS_HAND_WITH_CONTINENTS = 10;
+/** The hand with the Plants (p. 2). */
+export const PLANTS_HAND = 8;
+
+/** A physical card: one or two trait sides, and with the Plants maybe a plant side (the Parasitic plant has only that). */
 export interface CardDef {
   id: string;
-  traits: [TraitId] | [TraitId, TraitId];
+  traits: TraitId[];
+  /** The side played on a plant (light text on a dark field). */
+  plant?: PlantTraitId | 'parasitic';
 }
 
 const card = (...traits: [TraitId] | [TraitId, TraitId]): CardDef => ({ id: traits.join('+'), traits });
+const plantCard = (plant: PlantTraitId | 'parasitic', ...traits: [] | [TraitId]): CardDef => ({ id: [plant, ...traits].join('+'), plant, traits });
 
 /** Base set, 84 cards (composition from ivan-work/evolution-web; matches the rulebook examples). */
 export const DECK_BASE: [number, CardDef][] = [
@@ -202,7 +282,34 @@ export const DECK_CONTINENTS: [number, CardDef][] = [
   [2, card('neoplasm', 'communication')],
 ];
 
-export const DECKS: Record<CardSet, [number, CardDef][]> = { base: DECK_BASE, gift: DECK_GIFT, fly: DECK_FLY, continents: DECK_CONTINENTS };
+/** «Растения», the lizard deck: 36 cards (p. 15). [ew] Copies of each card and the four pairs marked below are from
+ *  ivan-work/evolution-web Deck_Plantarium, not from the PDF: check against the box. */
+export const DECK_PLANTS: [number, CardDef][] = [
+  [4, plantCard('aquatic', 'burrowing')],
+  [4, plantCard('honey', 'big')],
+  [4, plantCard('rootVegetable', 'fatTissue')],
+  [4, plantCard('officinalis', 'carnivorous')],
+  [4, plantCard('parasitic')],
+  [4, plantCard('mycorrhiza', 'swimming')], // [ew] pair not shown in the PDF
+  [4, plantCard('proteinRich', 'swimming')], // [ew] pair not shown in the PDF
+  [4, plantCard('tree', 'carnivorous')], // [ew] pair not shown in the PDF
+  [4, plantCard('spiky', 'communication')], // [ew] pair not shown in the PDF
+];
+
+/** «Растения», the plant deck. [ew] From ivan-work/evolution-web PlantDeck_Plantarium: the PDF has no counts. Check against the box. */
+export const PLANT_DECK: [number, PlantKind][] = [
+  [4, 'fungi'],
+  [4, 'grass'],
+  [4, 'perennial'],
+  [4, 'legume'],
+  [4, 'liana'],
+  [4, 'fruits'],
+  [4, 'succulent'],
+  [4, 'carnivorous'],
+  [4, 'ephemeral'],
+];
+
+export const DECKS: Record<CardSet, [number, CardDef][]> = { base: DECK_BASE, gift: DECK_GIFT, fly: DECK_FLY, continents: DECK_CONTINENTS, plants: DECK_PLANTS };
 
 export const deckFor = (sets: CardSet[]): [number, CardDef][] => sets.flatMap((s) => DECKS[s]);
 
