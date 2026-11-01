@@ -20,6 +20,9 @@ export type Bp = 'phone' | 'tablet' | 'desk';
 /** phone < 760 wide (or a low landscape phone), tablet < 1100, desk ≥ 1100. */
 export const bpOf = (w: number, h: number): Bp => (w < 760 || h < 500 ? 'phone' : w < 1100 ? 'tablet' : 'desk');
 
+/** A phone on its side. It stays a phone (taps, zooms) with a table of its own. */
+export const isLand = (w: number, h: number) => h < 500 && w > h;
+
 export function useViewport() {
   const read = () => ({ w: window.innerWidth, h: window.innerHeight });
   const [vp, setVp] = useState(read);
@@ -28,7 +31,7 @@ export function useViewport() {
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
-  return { ...vp, bp: bpOf(vp.w, vp.h) };
+  return { ...vp, bp: bpOf(vp.w, vp.h), land: isLand(vp.w, vp.h) };
 }
 
 /**

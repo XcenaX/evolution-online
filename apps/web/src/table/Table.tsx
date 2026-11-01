@@ -2,7 +2,7 @@
 // my animals at the bottom) and my hand in the dark dock under it. Takes any GameSource.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { pendingAttack, type Animal, type Cid, type Intent, type Plant } from '@evo/engine';
+import { pendingAttack, type Animal, type Cid, type Intent, type Loc, type Plant, type PlayerView } from '@evo/engine';
 import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
@@ -49,6 +49,17 @@ const MIN_STEP = 12;
 const MY_SIDE_H = 320;
 /** The mouse this close to the right edge of the window brings the hand out. */
 const HAND_EDGE = 6;
+/** The hand column of a phone on its side. */
+const HAND_LAND = 118;
+
+/** The location a decision waiting for a player is about. */
+function decisionLoc(v: PlayerView): Loc | null {
+  const d = v.pending;
+  if (!d) return null;
+  if (d.kind === 'regenerate') return v.remnants?.find((r) => r.id === d.remnant)?.loc ?? null;
+  const id = d.kind === 'defense' ? d.attack.target : d.kind === 'ambush' || d.kind === 'counter' ? d.target : d.kind === 'follow' ? d.migrant : d.kind === 'honey' ? d.animal : null;
+  return (id !== null && v.animals[id]?.loc) || null;
+}
 
 export function Table({ source, onExit, onRestart }: { source: GameSource; onExit(): void; onRestart?: () => void }) {
   useEffect(() => {
@@ -96,6 +107,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const { scale, three: tall } = view ? boardPlan(view, vp.bp, boardW, meas.avail) : { scale: 1, three: false };
   // Continents in a large window: the table is the three locations instead of the players' zones
   const locBoard = !!view && isContinents(view) && vp.bp !== 'phone' && boardFits(vp.w, vp.h);
+  // a phone on its side: that table with one location in sight
+  const land = !!view && vp.land;
+  const rowBoard = locBoard || land;
 
   // the sizes below are chosen to fit (tall stacks thin and fold their headers); when even that does not fit, the
   // whole table is scaled down (CSS zoom) to the height under the top bar, like ЭСБМ fits its stage; below MIN_ZOOM it
@@ -276,12 +290,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // sizes: the hand, my animals and the opponents' animals
   // a computer holds the hand in a column on the right of the table; phones keep a row of cards in the bottom dock
   const handN = mine?.hand?.length ?? 0;
-  const handW = phone ? 0 : Math.round(clamp(150, vp.w * 0.125, 196));
-  const cardW = phone ? (vp.h < 500 ? 54 : 78) : handW - 22;
+  const handW = land ? HAND_LAND : phone ? 0 : Math.round(clamp(150, vp.w * 0.125, 196));
+  const cardW = land ? handW - 18 : phone ? (vp.h < 500 ? 54 : 78) : handW - 22;
   // a short window (the common 1280×720 / 1366×768 laptops): thinner wood margins and strips
   const short = !phone && vp.h < 820;
   const cc = !phone;
-  const dockH = !phone ? 0 : handN === 0 ? 40 : Math.round(cardW * 1.38) + 12;
+  const dockH = !phone || land ? 0 : handN === 0 ? 40 : Math.round(cardW * 1.38) + 12;
   // trait headers above the animals (CSS --sh: lg 32 / md 28 / sm 25, short tables 29 / 26 / 24)
   const stripMe = short ? 29 : 32;
   const stripOf = (aw: number) => (aw >= 136 ? (short ? 26 : 28) : short ? 24 : 25);
@@ -477,8 +491,19 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const hunt = (hunter !== null && view.animals[hunter]?.loc) || (sel.kind === 'plantAttack' && plantOf(view, sel.plant)?.loc) || null;
   // the hand comes when it is what I play from, and leaves when the table is to be picked from
   const handAuto = view.phase === 'development' && !!mine && !mine.passed;
-  const handOpen = !locBoard || (sel.kind !== 'trait' && !targetMode && (handPref ?? handAuto));
+  const handOpen = !rowBoard || (sel.kind !== 'trait' && !targetMode && (handPref ?? handAuto));
   handShown.current = locBoard && handOpen;
+  // a phone on its side shows one location: what I must decide comes into sight, the tabs tell where else to look
+  const focus = !land ? null : view.pending?.who === me ? decisionLoc(view) : feedingMine ? (view.feeding.loc ?? null) : null;
+  const marks: Partial<Record<Loc, number>> = {};
+  if (land) {
+    const mark = (loc?: Loc) => {
+      if (loc) marks[loc] = (marks[loc] ?? 0) + 1;
+    };
+    for (const id of targets.keys()) mark(view.animals[id]?.loc);
+    for (const id of plantTargets.keys()) mark(plantOf(view, id)?.loc);
+    if (feedingMine && !targetMode) for (const id of mine?.animals ?? []) if (actionsOf(id, legal, view).length) mark(view.animals[id]?.loc);
+  }
   const myAnimal = (a: Animal, pairs: AnimalPairs, zi: number, stackRows: number, size: 'md' | 'lg' = 'lg') => {
     const id = a.id;
     const acts = feedingMine ? actionsOf(id, legal, view).length > 0 : false;
@@ -509,7 +534,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   return (
     <KickContext.Provider value={kicks}>
     <div
-      className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''} ${locBoard ? 'loc-board' : ''}`}
+      className={`table bp-${vp.bp} ${short ? 'short' : ''} ${cc ? 'cc' : ''} ${targetMode ? 'target-mode' : ''} ${rowBoard ? 'loc-board' : ''} ${land ? 'land' : ''} ${land && handOpen ? 'hand-out' : ''}`}
       style={{ ['--dock-h' as string]: `${dockH}px`, ['--hand-w' as string]: `${Math.round(handW * ui)}px`, ['--ui' as string]: ui }}
       onContextMenu={(e) => {
         if (sel.kind !== 'none') {
@@ -552,7 +577,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         <div className="tavern-vignette" />
         <Candles />
         <main ref={boardRef} className="board" data-stage onClick={() => (sel.kind === 'animal' || sel.kind === 'plant') && cancel()}>
-          {locBoard ? (
+          {rowBoard ? (
             <ContinentsBoard
               view={view}
               me={me}
@@ -569,9 +594,13 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               plantUi={plantUi}
               myCard={(a, pairs, zi, stackRows) => myAnimal(a, pairs, zi, stackRows, 'md')}
               remnant={(r, stackRows) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="sm" stackRows={stackRows} />}
-              prompt={decision}
+              prompt={land ? null : decision}
               hint={hint}
               action={mainAction}
+              land={land}
+              focus={focus}
+              marks={marks}
+              bar={<CenterBar view={view} me={me} banks={false} />}
             />
           ) : (
           <div
@@ -637,16 +666,18 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         </main>
         <div className="tavern-rim" />
       </div>
+      {/* a phone on its side: prompts take the place of the header, decisions a column beside the rows */}
+      {land && <div className="land-prompt">{decision}</div>}
       {handOpen && (
       <div className="hand-dock">
         {mine ? (
-          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch || phone} row={phone} />
+          <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch || phone} row={phone && !land} />
         ) : (
           <div className="hand-spectator">Ты смотришь партию со стороны</div>
         )}
       </div>
       )}
-      {locBoard && mine && (
+      {rowBoard && mine && (
         // folded, the tab is where cards fly to and from
         <button type="button" className={`hand-tab ${handOpen ? 'open' : ''}`} data-seat-hand={handOpen ? undefined : me} data-tip={handOpen ? 'Свернуть руку' : 'Показать руку'} onClick={() => setHandPref(!handOpen)}>
           <i aria-hidden>{handOpen ? '›' : '‹'}</i>
