@@ -1,8 +1,11 @@
 // Bots choose among engine.legalActions(); they never touch the state directly.
 import {
+  CARD_DEFS,
   CONTINENTS_FOOD,
+  PLANTS,
   TRAITS,
   apply,
+  canEatFrom,
   continentsGame,
   filledFat,
   foodAt,
@@ -12,12 +15,16 @@ import {
   isFed,
   legalActions,
   need,
+  plantBars,
+  plantById,
+  plantsAt,
   traitCount,
   type Animal,
   type GameState,
   type Intent,
   type Loc,
   type Pid,
+  type Plant,
 } from '@evo/engine';
 
 export type BotKind = 'random' | 'heuristic';
@@ -53,8 +60,12 @@ function locFood(s: GameState, loc: Loc): number {
   return loc === 'ocean' ? t.ocean : t[loc][0] * 3.5 + t[loc][1];
 }
 
+/** Food in reach of a location: its bank, and with the Plants what lies on the plants there. */
+const foodNear = (s: GameState, loc: Loc | undefined): number => foodAt(s, loc) + plantsAt(s, loc).reduce((x, p) => x + p.food, 0);
+
 function expectedFood(s: GameState): number {
   const n = s.players.length;
+  if (s.plants) return s.plants.table.reduce((x, p) => x + PLANTS[p.kind].max, 0) / n;
   if (continentsGame(s)) return (locFood(s, 'laurasia') + locFood(s, 'gondwana') + locFood(s, 'ocean')) / n;
   const table: Record<number, number> = { 2: 5.5, 3: 7, 4: 9, 5: 12.5, 6: 14.5, 7: 16, 8: 18 };
   return (table[n] ?? 8) / n;
@@ -76,6 +87,7 @@ function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
     if (mine.length < 2) return 6 + room;
     return (myNeed + 1 <= share + 1 ? 4 : 1.5) + room;
   }
+  if (a.t === 'playPlantTrait') return scorePlantPlay(s, pid, a);
   if (a.t !== 'playTrait') return 0;
   const trait = cardTraits(s, a.cid)[a.side]!;
   const target = s.animals[a.target];
@@ -102,6 +114,43 @@ function scoreDevelopment(s: GameState, pid: Pid, a: Intent): number {
   // Swimming takes the animal to the Ocean: steady food, a point at the end
   if (trait === 'swimming' && continentsGame(s)) v += roominess(s, 'ocean') > 1 ? 1 : -0.5;
   return v;
+}
+
+/** How much a plant serves me rather than the others, by who can eat from it now. */
+function plantShare(s: GameState, pid: Pid, p: Plant): number {
+  const here = Object.values(s.animals).filter((a) => a.loc === p.loc && plantBars(a, p)?.length === 0);
+  return here.filter((a) => a.owner === pid).length - here.filter((a) => a.owner !== pid).length / Math.max(1, s.players.length - 1);
+}
+
+/** A card on a plant scores nothing by itself: it is worth what it does to the table. */
+function scorePlantPlay(s: GameState, pid: Pid, a: Extract<Intent, { t: 'playPlantTrait' }>): number {
+  const p = plantById(s, a.plant)!;
+  const side = CARD_DEFS[s.cards[a.cid]].plant!;
+  const share = plantShare(s, pid, p);
+  switch (side) {
+    case 'aquatic':
+    case 'tree':
+    case 'rootVegetable':
+      // a bar is good on a plant that feeds the others
+      return 2 - share * 0.6;
+    case 'proteinRich':
+    case 'honey':
+      return 2.2 + share * 0.6;
+    case 'spiky':
+      return 2;
+    case 'officinalis':
+      return 1.2 - share * 0.4;
+    case 'mycorrhiza':
+      return p.food + plantById(s, a.plant2!)!.food <= 3 ? 2.2 : 1;
+    case 'parasitic':
+      return p.food > 2 ? 2 : 1;
+  }
+}
+
+/** Something on the table can bite this animal: a predator or a Carnivorous plant that has not struck. */
+function threatened(s: GameState, pid: Pid, a: Animal): boolean {
+  if (plantsAt(s, a.loc).some((p) => p.kind === 'carnivorous' && !p.struck)) return true;
+  return Object.values(s.animals).some((x) => x.owner !== pid && x.loc === a.loc && has(x, 'carnivorous'));
 }
 
 function hunger(s: GameState, a: Animal): number {
@@ -153,7 +202,7 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
     case 'attack': {
       const pred = s.animals[a.predator];
       const t = s.animals[a.target];
-      const food = foodAt(s, pred.loc);
+      const food = foodNear(s, pred.loc);
       if (isFed(pred) && food > 0) return 0.5;
       let v = preyScore(s, pid, t, a.ignore);
       if (food === 0) v += 2;
@@ -184,7 +233,7 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
       const an = s.animals[a.animal];
       const t = an.traits.find((x) => x.cid === a.card);
       const loss = !t ? 1 : t.trait === 'fatTissue' && t.fat ? 1.5 : (PROTECTION as readonly string[]).includes(t.trait) ? 1.2 : 0.5;
-      return (foodAt(s, an.loc) === 0 ? 3.5 : 1) + hunger(s, an) * 0.5 - loss;
+      return (foodNear(s, an.loc) === 0 ? 3.5 : 1) + hunger(s, an) * 0.5 - loss;
     }
     case 'takeShell': {
       const an = s.animals[a.animal];
@@ -192,9 +241,29 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
     }
     case 'takeFood':
       return 3 + hunger(s, s.animals[a.animal]);
+    case 'takePlantFood': {
+      const an = s.animals[a.animal];
+      const p = plantById(s, a.plant)!;
+      // the last token of a plant lets it die; Intellect is better kept for a hunt; a strike may be coming
+      const last = p.food === 1 && !PLANTS[p.kind].hardy ? 0.5 : 0;
+      const risk = p.kind === 'carnivorous' && !p.struck && a.ignore !== 'counter' ? 1.5 : 0;
+      return 3 + hunger(s, an) - last - risk - (a.ignore ? 0.3 : 0);
+    }
+    case 'takeCover': {
+      const an = s.animals[a.animal];
+      return threatened(s, pid, an) ? 2 + (isFed(an) ? 1 : 0) : 0.4;
+    }
+    case 'plantAttack':
+      return preyScore(s, pid, s.animals[a.target]);
+    case 'parasiteFeed':
+      return 0.3;
+    case 'counterIgnore':
+    case 'honeyFrom':
+    case 'growFirst':
+      return 1;
     case 'useFat': {
       const an = s.animals[a.animal];
-      return foodAt(s, an.loc) === 0 || !canReceiveFood(s, an) ? 3 + a.count : 0.2;
+      return foodNear(s, an.loc) === 0 || !canReceiveFood(s, an) ? 3 + a.count : 0.2;
     }
     case 'piracy':
       return 3.5;
@@ -202,10 +271,12 @@ function scoreFeeding(s: GameState, pid: Pid, a: Intent): number {
       const loc = s.animals[a.animal].loc;
       const mine = s.players.find((p) => p.id === pid)!.animals.map((id) => s.animals[id]).filter((an) => an.loc === loc);
       const left = mine.reduce((x, an) => x + Math.max(0, need(an) - an.food), 0);
-      return foodAt(s, loc) > left ? 2.5 : -1;
+      return foodNear(s, loc) > left ? 2.5 : -1;
     }
-    case 'hibernate':
-      return foodAt(s, s.animals[a.animal].loc) === 0 ? 3 : 0.2;
+    case 'hibernate': {
+      const an = s.animals[a.animal];
+      return s.plants ? (plantsAt(s, an.loc).some((p) => canEatFrom(s, an, p)) ? 0.2 : 3) : foodAt(s, an.loc) === 0 ? 3 : 0.2;
+    }
     case 'endTurn':
       return 1;
     default:
