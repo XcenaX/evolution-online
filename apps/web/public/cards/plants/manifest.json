@@ -1,0 +1,150 @@
+{
+ "cards/ephemeral": {
+  "w": 700,
+  "h": 318
+ },
+ "cards/perennial": {
+  "w": 702,
+  "h": 319
+ },
+ "cards/fruits": {
+  "w": 700,
+  "h": 318
+ },
+ "cards/carnivorous": {
+  "w": 702,
+  "h": 319
+ },
+ "cards/succulent": {
+  "w": 706,
+  "h": 322
+ },
+ "cards/legume": {
+  "w": 708,
+  "h": 323
+ },
+ "cards/grass": {
+  "w": 692,
+  "h": 316
+ },
+ "cards/fungi": {
+  "w": 692,
+  "h": 316
+ },
+ "art/grass": {
+  "w": 137,
+  "h": 101
+ },
+ "art/perennial": {
+  "w": 109,
+  "h": 96
+ },
+ "art/succulent": {
+  "w": 100,
+  "h": 108
+ },
+ "art/fruits": {
+  "w": 83,
+  "h": 112
+ },
+ "art/legume": {
+  "w": 98,
+  "h": 113
+ },
+ "art/fungi": {
+  "w": 385,
+  "h": 286
+ },
+ "art/liana": {
+  "w": 248,
+  "h": 403
+ },
+ "art/carnivorous": {
+  "w": 407,
+  "h": 301
+ },
+ "art/ephemeral": {
+  "w": 257,
+  "h": 241
+ },
+ "traits/aquatic": {
+  "w": 316,
+  "h": 325
+ },
+ "traits/tree": {
+  "w": 324,
+  "h": 324
+ },
+ "traits/spiky": {
+  "w": 324,
+  "h": 324
+ },
+ "traits/rootVegetable": {
+  "w": 316,
+  "h": 325
+ },
+ "traits/officinalis": {
+  "w": 319,
+  "h": 319
+ },
+ "traits/honey": {
+  "w": 319,
+  "h": 319
+ },
+ "traits/mycorrhiza": {
+  "w": 319,
+  "h": 327
+ },
+ "traits/proteinRich": {
+  "w": 344,
+  "h": 344
+ },
+ "traits/parasitic": {
+  "w": 336,
+  "h": 335
+ },
+ "traitcards/aquatic": {
+  "w": 504,
+  "h": 737
+ },
+ "traitcards/honey": {
+  "w": 495,
+  "h": 724
+ },
+ "traitcards/rootVegetable": {
+  "w": 495,
+  "h": 724
+ },
+ "traitcards/officinalis": {
+  "w": 495,
+  "h": 724
+ },
+ "traitcards/parasitic": {
+  "w": 495,
+  "h": 724
+ },
+ "symbols/cover": {
+  "w": 164,
+  "h": 167
+ },
+ "symbols/mutation": {
+  "w": 137,
+  "h": 137
+ },
+ "symbols/glyph-animal": {
+  "w": 72,
+  "h": 69
+ },
+ "symbols/glyph-plant": {
+  "w": 68,
+  "h": 75
+ },
+ "symbols/apple": {
+  "w": 142,
+  "h": 152
+ },
+ "symbols/plant-deck": {
+  "w": 280,
+  "h": 581
+ }
+}
