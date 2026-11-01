@@ -426,6 +426,44 @@ describe('persistence', () => {
     expect(again.room?.started).toBe(true);
   }, 60_000);
 
+  it('plays the Plants: the host picks the set, a restart replays it, nobody sees the plant deck', async () => {
+    const first = await boot();
+    const host = await client(first, 'Алиса');
+    const created = await host.create();
+    if (!created.ok) throw new Error('create failed');
+    const { code } = created;
+    await host.call('room:addBot', { kind: 'heuristic' });
+    await host.call('room:addBot', { kind: 'random' });
+    expect((await host.call('room:sets', { sets: ['base', 'plants'] })).ok).toBe(true);
+    expect((await host.call('room:start', {})).ok).toBe(true);
+    const start = await until(() => host.last, 'first update');
+    // the deck is a count, and the state underneath really holds it
+    expect(start.view.plants!.table).toHaveLength(4);
+    expect(start.view.plants!.deckCount).toBe(32);
+    expect('deck' in start.view.plants!).toBe(false);
+    expect(start.view.players.find((p) => p.id === host.pid)!.hand).toHaveLength(8);
+    host.autoplay();
+    await until(() => host.last && host.last.seq >= 40, 'some moves played');
+    host.close();
+
+    const room = first.built.rooms.get(code)!;
+    const pid = host.pid!;
+    await first.stop();
+    const seq = room.seq;
+    const expected = JSON.stringify(room.updateFor(pid));
+
+    const second = await boot({ dir: first.dir });
+    expect(second.built.restored).toBe(1);
+    const again = await client(second, 'Алиса', host.token);
+    expect((await again.join(code)).ok).toBe(true);
+    const u = await until(() => again.updates[0], 'update from the restored room');
+    expect(u.seq).toBe(seq);
+    expect(JSON.stringify(u)).toBe(expected);
+
+    again.autoplay();
+    await until(() => again.last!.seq > seq + 3, 'game continues after restore');
+  }, 60_000);
+
   it('restores a lobby and skips a broken file', async () => {
     const first = await boot();
     const host = await client(first, 'Алиса');
