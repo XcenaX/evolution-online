@@ -7,7 +7,7 @@ import { LizardBack, traitArt } from '../art/print';
 import { DieFace, Token } from '../art/bits';
 import { PLANT_DECK_ART, isPlants } from './plants';
 import { TraitIcon } from '../art/traits';
-import { director, useDirector, type PhaseShown } from '../director/director';
+import { useDirector, type PhaseShown } from '../director/director';
 import { cancel, select, useSel } from './select';
 import { colorOf } from './layout';
 import { Avatar, turnQueue, whoName } from './players';
@@ -70,7 +70,7 @@ export function QueueBar({ view, me }: { view: PlayerView; me: string }) {
 
 /**
  * Shells lying in the middle of the table after their animals died («Время летать»): a small sand card with the
- * count. On my feeding turn a click picks the animal to take one (a single choice is taken at once).
+ * count. On my feeding turn a click lets me pick the animal to take one.
  */
 export function Shells({ view }: { view: PlayerView }) {
   const legal = useDirector((s) => s.legal);
@@ -90,12 +90,7 @@ export function Shells({ view }: { view: PlayerView }) {
         if (!can) return;
         if (on) return cancel();
         // one shell card is as good as another: offer the animals for the first one
-        const card = takes[0].card;
-        const mine = takes.filter((i) => i.card === card);
-        if (mine.length === 1) {
-          cancel();
-          director.send(mine[0]);
-        } else select({ kind: 'shell', card });
+        select({ kind: 'shell', card: takes[0].card });
       }}
     >
       <img src={traitArt('shell')} alt="" draggable={false} />
