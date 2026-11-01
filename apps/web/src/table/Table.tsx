@@ -71,6 +71,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const [oppSheet, setOppSheet] = useState<string | null>(null);
   const [zoomAnimal, setZoomAnimal] = useState<Cid | null>(null);
   const [seen, setSeen] = useState(0);
+  // the hand over a large table: open or folded by hand until the phase changes (null: as the moment asks)
+  const [handPref, setHandPref] = useState<boolean | null>(null);
   const { status, clock } = useSourceStatus(source);
   const boardRef = useRef<HTMLElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
@@ -123,6 +125,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     fit();
     return () => ro.disconnect();
   }, [vp.bp, view === null, seats, tall, scale, locBoard]);
+
+  useEffect(() => setHandPref(null), [view?.phase, view?.turn]);
 
   // a new set of legal actions drops whatever was being chosen (a card zoom just for reading stays)
   useEffect(() => {
@@ -396,7 +400,13 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
   const kicks = source.kick && status?.kickable.length ? { pids: status.kickable, kick: source.kick } : null;
   const ui = locBoard ? uiScale(vp.w) : 1;
-  const myAnimal = (a: Animal, pairs: AnimalPairs, zi: number, stackRows: number) => {
+  // a predator choosing its target: its location opens by itself
+  const hunter = sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : null;
+  const hunt = (hunter !== null && view.animals[hunter]?.loc) || null;
+  // the hand comes when it is what I play from, and leaves when the table is to be picked from
+  const handAuto = myTurn && view.phase === 'development';
+  const handOpen = !locBoard || (sel.kind !== 'trait' && !targetMode && (handPref ?? handAuto));
+  const myAnimal = (a: Animal, pairs: AnimalPairs, zi: number, stackRows: number, size: 'md' | 'lg' = 'lg') => {
     const id = a.id;
     const acts = feedingMine ? actionsOf(id, legal, view).length > 0 : false;
     return (
@@ -405,7 +415,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         a={a}
         view={view}
         label={labels[id] ?? ''}
-        size="lg"
+        size={size}
         mine
         target={targetOf(a)}
         pickLabel={pickLabel}
@@ -480,8 +490,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               onAnimal={onAnimal}
               pickLabel={pickLabel}
               ghost={ghost ? { side: ghost, loc: ghostLoc } : null}
-              myCard={(a, pairs, zi) => myAnimal(a, pairs, zi, 6)}
-              remnant={(r) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="md" stackRows={5} />}
+              hunt={hunt}
+              picking={targetMode}
+              myCard={(a, pairs, zi, stackRows) => myAnimal(a, pairs, zi, stackRows, 'md')}
+              remnant={(r, stackRows) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="sm" stackRows={stackRows} />}
               prompt={decision}
               hint={hint}
               action={mainAction}
@@ -548,6 +560,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         </main>
         <div className="tavern-rim" />
       </div>
+      {handOpen && (
       <div className="hand-dock">
         {mine ? (
           <Hand view={view} me={me} legal={myTurn && view.phase === 'development' ? legal : []} selected={selectedCard} cardW={cardW} touch={touch || phone} row={phone} />
@@ -555,6 +568,14 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           <div className="hand-spectator">Ты смотришь партию со стороны</div>
         )}
       </div>
+      )}
+      {locBoard && mine && (
+        // folded, the tab is where cards fly to and from
+        <button type="button" className={`hand-tab ${handOpen ? 'open' : ''}`} data-seat-hand={handOpen ? undefined : me} data-tip={handOpen ? 'Свернуть руку' : 'Показать руку'} onClick={() => setHandPref(!handOpen)}>
+          <b>{mine.handCount}</b>
+          <span>Рука</span>
+        </button>
+      )}
       {!legal.some((i) => i.t === "defend") && <AttackArrow view={view} />}
       <FxLayer />
       {/* the animal that is acting (its actions lie on it, or it is choosing a target) opens no loupe over the table */}
