@@ -4,6 +4,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { CONTINENTS_FOOD, LOCS, LOC_NAMES, type Loc, type PlayerView } from '@evo/engine';
 import { DieFace, Token } from '../art/bits';
+import { isPlants } from './plants';
 import { plural } from '../text';
 
 /** Is this a game with the Continents (locations, three banks)? */
@@ -69,11 +70,12 @@ export function Bank({ view, loc, size }: { view: PlayerView; loc: Loc; size: 'b
   );
 }
 
-/** The three banks side by side (`data-bank` on the group: effects that only know «the food bank» land here). */
+/** The three banks side by side (`data-bank` on the group: effects that only know «the food bank» land here).
+ *  With the Plants the food of the continents lies on plants: only the Ocean keeps its bank. */
 export function Banks({ view, size }: { view: PlayerView; size: 'bar' | 'phone' }) {
   return (
     <div className={`lbanks ${size}`} data-bank>
-      {LOCS.map((loc) => (
+      {(isPlants(view) ? (['ocean'] as Loc[]) : LOCS).map((loc) => (
         <Bank key={loc} view={view} loc={loc} size={size} />
       ))}
     </div>

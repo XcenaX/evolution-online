@@ -1,5 +1,5 @@
 // Russian texts: the chronicle lines for game events.
-import { LOC_NAMES, TRAITS, type Cid, type GameEvent, type TraitId } from '@evo/engine';
+import { LOC_NAMES, PLANT_TRAITS, TRAITS, type Cid, type GameEvent, type PlantIgnore, type TraitId } from '@evo/engine';
 
 export const traitName = (t: string) => TRAITS[t as TraitId]?.name ?? t;
 
@@ -66,18 +66,23 @@ export const traitLabel = (t: TraitId) => SHY[t] ?? TRAITS[t].name;
 export interface Namer {
   who(pid: string): string;
   an(cid: Cid): string;
+  /** A plant's name on the table. */
+  pl(id: number): string;
 }
+
+/** What Intellect or Specialization may ignore on a plant, for texts. */
+export const plantIgnoreName = (w: PlantIgnore) => (w === 'noFruit' ? 'нет яблока' : w === 'counter' ? 'контратаку' : `«${PLANT_TRAITS[w].name}»`);
 
 export type LineKind = 'turn' | 'phase' | 'play' | 'food' | 'hunt' | 'death' | 'info' | 'end';
 
 export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind } | null {
-  const { who, an } = n;
+  const { who, an, pl } = n;
   switch (e.e) {
     case 'turnStart':
       return { text: `Ход ${e.turn}${e.last ? ' — последний!' : ''} Первым ходит ${who(e.first)}`, kind: 'turn' };
     case 'phase':
-      if (e.phase === 'food' || e.phase === 'growth') return null;
-      return { text: e.phase === 'extinction' ? 'Фаза вымирания' : e.phase === 'feeding' ? 'Фаза питания' : 'Фаза развития', kind: 'phase' };
+      if (e.phase === 'food') return null;
+      return { text: e.phase === 'extinction' ? 'Фаза вымирания' : e.phase === 'feeding' ? 'Фаза питания' : e.phase === 'growth' ? 'Фаза роста' : 'Фаза развития', kind: 'phase' };
     case 'animalPlayed':
       return { text: `${who(e.by)}: новое животное (${an(e.animal)})`, kind: 'play' };
     case 'traitPlayed':
@@ -85,18 +90,19 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
     case 'passed':
       return { text: `${who(e.by)}: пас`, kind: 'info' };
     case 'foodRolled':
-      return { text: `Кубики: ${e.dice.join(' + ')} → в кормовой базе ${e.food}`, kind: 'food' };
+      // (with the Plants only the Ocean has a bank, and no dice)
+      return { text: e.dice.length ? `Кубики: ${e.dice.join(' + ')} → в кормовой базе ${e.food}` : `В Океане корма: ${e.food}`, kind: 'food' };
     case 'food':
       return {
         text: `${an(e.animal)} ${e.fat ? 'запасает жир' : e.color === 'red' ? 'берёт еду' : 'получает синюю фишку'}${
           e.via ? ` («${traitName(e.via)}»)` : e.color === 'blue' && e.from !== undefined ? ` от ${an(e.from)}` : ''
-        }`,
+        }${e.plant !== undefined ? ` — ${pl(e.plant)}` : ''}`,
         kind: 'food',
       };
     case 'fatUsed':
       return { text: `${an(e.animal)} тратит жир: ${e.count}`, kind: 'food' };
     case 'grazed':
-      return { text: `${an(e.animal)} топчет фишку в кормовой базе`, kind: 'food' };
+      return { text: e.plant !== undefined ? `${an(e.animal)} топчет фишку — ${pl(e.plant)}` : `${an(e.animal)} топчет фишку в кормовой базе`, kind: 'food' };
     case 'hibernated':
       return { text: `${an(e.animal)} впадает в спячку`, kind: 'food' };
     case 'stolen':
@@ -157,22 +163,39 @@ export function describe(e: GameEvent, n: Namer): { text: string; kind: LineKind
       return { text: `Рекомбинация: ${an(e.a)} и ${an(e.b)} меняются свойствами`, kind: 'play' };
     case 'regenerated':
       return { text: `${an(e.animal)} отрастает на месте съеденного`, kind: 'play' };
-    // «Растения»: the journal lines come with the plants table
+    // «Растения»
     case 'plantNew':
+      return { text: `Новое растение: ${pl(e.plant)}${e.loc ? ` (${LOC_NAMES[e.loc]})` : ''}`, kind: 'play' };
     case 'plantPlayed':
+      if (e.parasite !== undefined) return { text: `${who(e.by)}: Паразит на растении ${pl(e.plant)}`, kind: 'play' };
+      if (e.plant2 !== undefined) return { text: `${who(e.by)}: Микориза связала ${pl(e.plant)} и ${pl(e.plant2)}`, kind: 'play' };
+      return { text: `${who(e.by)}: «${e.trait ? PLANT_TRAITS[e.trait].name : ''}» на растении ${pl(e.plant)}`, kind: 'play' };
     case 'plantGrew':
-    case 'plantFood':
+      return { text: `${pl(e.plant)}: еды было ${e.from}, стало ${e.to}`, kind: 'food' };
+    case 'plantFood': {
+      const why = { fungi: 'погибло животное', meal: 'съедено животное', tail: 'отброшен хвост', rescue: 'спасено без еды', aedificator: 'Эдификатор', parasite: 'Паразит' }[e.via];
+      return { text: `${pl(e.plant)}: +${e.count} к еде (${why})`, kind: 'food' };
+    }
     case 'plantCovers':
+      return { text: `${pl(e.plant)}: убежищ ${e.covers}`, kind: 'info' };
     case 'plantDied':
+      return { text: `${pl(e.plant)} погибает: ${e.reason === 'food' ? 'нет еды' : e.reason === 'host' ? 'погиб хозяин' : 'съело ядовитое'}`, kind: 'death' };
     case 'specDropped':
+      return { text: `${an(e.animal)}: растение погибло, «${traitName(e.trait)}» уходит в снос`, kind: 'info' };
     case 'cover':
+      return { text: `${an(e.animal)} берёт убежище — ${pl(e.plant)}`, kind: 'food' };
     case 'plantIgnored':
+      return { text: `${an(e.animal)} не замечает ${plantIgnoreName(e.what)} — ${pl(e.plant)}`, kind: 'food' };
     case 'plantAttack':
+      return { text: `${pl(e.plant)} ${e.counter ? 'контратакует' : 'нападает на'} ${an(e.target)}!${e.ignore ? ` «${traitName(e.ignore)}» не в счёт` : ''}`, kind: 'hunt' };
     case 'drugged':
+      return { text: `${an(e.animal)} накормлено, но его свойства не действуют до конца питания (${pl(e.plant)})`, kind: 'food' };
     case 'honey':
+      return { text: `Медонос: ${who(e.by)} тянет карту у ${who(e.from)}`, kind: 'info' };
     case 'parasiteFed':
+      return { text: `${pl(e.plant)} тянет фишку с растения ${pl(e.host)}`, kind: 'food' };
     case 'anglerPlant':
-      return null;
+      return { text: e.ok ? `${an(e.animal)} перехватывает фишку растения ${pl(e.plant)}: нападение сорвано` : `${an(e.animal)} не дотянулся до растения ${pl(e.plant)}`, kind: 'hunt' };
   }
 }
 

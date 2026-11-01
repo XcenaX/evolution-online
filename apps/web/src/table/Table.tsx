@@ -2,7 +2,7 @@
 // my animals at the bottom) and my hand in the dark dock under it. Takes any GameSource.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { pendingAttack, type Animal, type Cid, type Intent } from '@evo/engine';
+import { pendingAttack, type Animal, type Cid, type Intent, type Plant } from '@evo/engine';
 import type { GameSource } from '../source/types';
 import { director, useDirector } from '../director/director';
 import { FxLayer } from '../director/FxLayer';
@@ -26,17 +26,20 @@ import { AttackArrow } from './LinksLayer';
 import { loupe } from './loupeStore';
 import { Avatar, seatStatus, turnQueue } from './players';
 import { DiscardCount, HandFan, Seat } from './Seat';
-import { actionsOf, cancel, select, targetsFor, useSel } from './select';
+import { PlantBand, PlantLoupe, PlantPopover, type PlantUi } from './PlantCard';
+import { isPlants, plantOf } from './plants';
+import { actionsOf, cancel, plantActions, plantTargetsFor, select, targetsFor, useSel } from './select';
 import { statusLine } from './status';
 import { Tip } from './Tip';
 import { TopBar } from './TopBar';
 import { TraitBook } from './TraitBook';
-import { AnimalZoom, OppChip, OppSheet, PhoneHeader } from './Phone';
+import { AnimalZoom, OppChip, OppSheet, PhoneHeader, PlantSheet } from './Phone';
 import { KickContext } from './SeatExpanded';
 
 import './table.css';
 import './fly.css';
 import './continents.css';
+import './plants.css';
 import { SCORE_TIP, liveScore } from './score';
 
 const clamp = (lo: number, x: number, hi: number) => Math.max(lo, Math.min(hi, x));
@@ -59,6 +62,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const phase = useDirector((s) => s.phase);
   const me = useDirector((s) => s.me);
   const labels = useDirector((s) => s.labels);
+  const plantNames = useDirector((s) => s.plantNames);
   const current = useDirector((s) => s.current);
   const error = useDirector((s) => s.error);
   const logLen = useDirector((s) => s.log.length);
@@ -72,6 +76,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // phones: the opponent whose sheet is open, the animal shown full screen
   const [oppSheet, setOppSheet] = useState<string | null>(null);
   const [zoomAnimal, setZoomAnimal] = useState<Cid | null>(null);
+  const [plantSheet, setPlantSheet] = useState<number | null>(null);
   const [seen, setSeen] = useState(0);
   // the hand over a large table: open or folded by the player (null: as the moment asks)
   const [handPref, setHandPref] = useState<boolean | null>(null);
@@ -82,8 +87,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const [boardW, setBoardW] = useState(1200);
   const [zoom, setZoom] = useState(1);
   const zoomRef = useRef(1);
-  // measured (unzoomed): the room inside the board, the height of everything above my zone and of the centre strip
-  const [meas, setMeas] = useState({ avail: 0, upper: 0, centre: 0 });
+  // measured (unzoomed): the room inside the board, the height of everything above my zone, of the centre strip and of
+  // the band of plants
+  const [meas, setMeas] = useState({ avail: 0, upper: 0, centre: 0, plants: 0 });
   const seats = view?.players.length ?? 0;
   // 6+ players on a tall board, or a table two rows cannot hold: three rows of opponents instead of two; what still
   // does not fit is laid out wider and scaled down
@@ -111,11 +117,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         const top = h('.top-row');
         const mid = Array.from(inner.querySelectorAll(':scope > .mid-row')).reduce((m, row) => m + row.getBoundingClientRect().height / z + gap, 0);
         const centre = (inner.querySelector(':scope > .center-cell > .center')?.getBoundingClientRect().height ?? 0) / z;
-        const upper = top + (top ? gap : 0) + mid + centre;
+        const plants = h('.plant-band');
+        const upper = plants + (plants ? gap : 0) + top + (top ? gap : 0) + mid + centre;
         const natural = upper + gap + h('.my-zone') + pad;
         next = Math.max(MIN_ZOOM, Math.min(scale, el.clientHeight / natural));
         const avail = el.clientHeight - pad;
-        setMeas((m) => (Math.abs(m.avail - avail) > 2 || Math.abs(m.upper - upper) > 2 || Math.abs(m.centre - centre) > 2 ? { avail, upper, centre } : m));
+        setMeas((m) => (Math.abs(m.avail - avail) > 2 || Math.abs(m.upper - upper) > 2 || Math.abs(m.centre - centre) > 2 || Math.abs(m.plants - plants) > 2 ? { avail, upper, centre, plants } : m));
       }
       if (Math.abs(next - z) > 0.012 || z > scale) {
         zoomRef.current = next;
@@ -179,7 +186,9 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     if (sel.kind === 'none') for (const i of legal) if (i.t === 'defend' && i.choice === 'mimicry') m.set(i.redirect, [i]);
     return m;
   }, [sel, legal]);
-  const targetMode = sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'shell' || (sel.kind === 'none' && targets.size > 0);
+  const plantTargets = useMemo(() => plantTargetsFor(sel, legal), [sel, legal]);
+  const plantPicking = sel.kind === 'plantPick' || sel.kind === 'plantTrait' || sel.kind === 'specPlant';
+  const targetMode = sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'shell' || sel.kind === 'plantAttack' || plantPicking || (sel.kind === 'none' && targets.size > 0);
 
   if (!view) return <div className="table-loading">Раскладываем карты…</div>;
 
@@ -199,6 +208,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     if (atk && (a.id === atk.predator || a.id === atk.target)) return undefined;
     if (sel.kind === 'trait' && sel.first === a.id) return 'first';
     if ((sel.kind === 'attack' && sel.predator === a.id) || (sel.kind === 'piracy' && sel.pirate === a.id)) return 'first';
+    if ((sel.kind === 'plantPick' && sel.animal === a.id) || (sel.kind === 'specPlant' && sel.target === a.id)) return 'first';
     return targets.has(a.id) ? 'valid' : 'dim';
   };
   const onAnimal = (a: Animal) => {
@@ -207,6 +217,11 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       const i = t[0];
       if (sel.kind === 'trait' && i.t === 'playTrait' && i.target2 !== undefined && sel.first === undefined) {
         select({ ...sel, first: a.id });
+        return;
+      }
+      // Specialization with the Plants: the animal is picked, now its plant
+      if (sel.kind === 'trait' && t.every((x) => x.t === 'playTrait' && x.plant !== undefined)) {
+        select({ kind: 'specPlant', cid: sel.cid, side: sel.side, target: a.id });
         return;
       }
       if (t.length === 1) {
@@ -222,6 +237,34 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
     // phones: a tap shows the animal full screen (with its actions when it is mine to feed)
     if (vp.bp === 'phone') return setZoomAnimal(a.id);
     if (feedingMine && a.owner === me) select(sel.kind === 'animal' && sel.id === a.id ? { kind: 'none' } : { kind: 'animal', id: a.id });
+  };
+
+  // «Растения»: a plant among the targets, a click on one
+  const plantUi: PlantUi = {
+    targetOf: (p: Plant) => {
+      if (sel.kind === 'plantAttack' && sel.plant === p.id) return 'first';
+      if (sel.kind === 'plantTrait' && sel.first === p.id) return 'first';
+      if (!plantPicking) return undefined;
+      return plantTargets.has(p.id) ? 'valid' : 'dim';
+    },
+    // a carnivorous plant strikes back at the first who eats from it
+    pickOf: (p) => (sel.kind === 'plantPick' && sel.mode === 'food' && p.kind === 'carnivorous' && !p.struck ? 'контратака!' : undefined),
+    selected: sel.kind === 'plant' ? sel.id : null,
+    actionable: (p) => feedingMine && !targetMode && sel.kind !== 'plant' && plantActions(p.id, legal).length > 0,
+    onPlant: (p) => {
+      const t = plantTargets.get(p.id);
+      if (t?.length) {
+        if (sel.kind === 'plantPick' && sel.mode === 'food' && t.length > 1) return select({ kind: 'plantIgnore', animal: sel.animal, plant: p.id });
+        // Mycorrhiza: both plants are clicked
+        if (sel.kind === 'plantTrait' && t[0].t === 'playPlantTrait' && t[0].plant2 !== undefined && sel.first === undefined) return select({ ...sel, first: p.id });
+        cancel();
+        director.send(t[0]);
+        return;
+      }
+      if (targetMode) return;
+      if (vp.bp === 'phone') return setPlantSheet(p.id);
+      if (feedingMine && plantActions(p.id, legal).length) select(sel.kind === 'plant' && sel.id === p.id ? { kind: 'none' } : { kind: 'plant', id: p.id });
+    },
   };
 
   // sizes: the hand, my animals and the opponents' animals
@@ -247,6 +290,8 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const rowsOf = (pid: string) => playerRows(view, pid);
   // the room inside the board: measured once laid out, estimated before
   const avail = (meas.avail || vp.h - (phone ? 120 : 54) - dockH - (short ? 16 : 28) - (short ? 12 : 22)) / scale;
+  // the band of plants across the top of the table (measured when known)
+  const bandH = isPlants(view) && !phone && !locBoard ? (meas.plants || 112) + 8 : 0;
   // ...and across it: scaled down, the table is laid out that much wider
   const layoutW = boardW / scale;
   // a computer has the centre (piles, food bank, queue) in the top bar; phones keep it on the table
@@ -267,7 +312,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   const seatRows = seatRowsOf(opps, vp.bp, tall);
   // each row gets up to ~42 % of the height (two rows ~29 % each, three ~22 %); a tall stack thins and folds its
   // headers rather than shrinking the cards below a readable size
-  const rowBudget = (avail - centreH - gaps * seatRows.length) * [0.42, 0.29, 0.22][seatRows.length - 1];
+  const rowBudget = (avail - bandH - centreH - gaps * seatRows.length) * [0.42, 0.29, 0.22][seatRows.length - 1];
   const layoutRow = (pids: string[]) => {
     const cap = pids.length <= 3 ? 176 : 136;
     // all the seats of a row share one card size, each seat as wide as its animals (a seat with many animals gets
@@ -341,7 +386,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   // my animals: everything under the opponents (measured when known), pinned to the bottom, as wide as the row
   // allows (with a little slack at the ends for the ghost slot of a new animal); my plate and the main button stand
   // on the left of the row; a tall stack thins and folds rather than shrinking the cards
-  const upper = meas.upper || topH + gaps / 2 + centreH;
+  const upper = meas.upper || bandH + topH + gaps / 2 + centreH;
   const myRowW = layoutW - 28;
   const byWMine = (w: number) => (w - myExtra) / (nMine + 0.5) - 12;
   const plateRoom = (short ? 160 : 176) + 16;
@@ -358,7 +403,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
 
   const selectedCard = sel.kind === 'card' || sel.kind === 'trait' ? sel.cid : null;
   const myActions: Intent[] = sel.kind === 'animal' ? actionsOf(sel.id, legal, view) : [];
-  const st = statusLine({ view, legal, sel, me, idle, current, labels });
+  const st = statusLine({ view, legal, sel, me, idle, current, labels, plantNames });
   const myStatus = seatStatus(view, me, actor);
   const touch = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
   const seat = (pid: string) => {
@@ -418,12 +463,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
   ) : null;
   // the zooms cover the header: online they carry the clock themselves (an empty row between clocks, so they do not jump)
   const zoomClock = status?.code ? clockBar : undefined;
-  const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' ? 'под прицелом' : 'выбрать';
+  const pickLabel = sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'plantAttack' ? 'под прицелом' : 'выбрать';
   const kicks = source.kick && status?.kickable.length ? { pids: status.kickable, kick: source.kick } : null;
   const ui = locBoard ? uiScale(vp.w) : 1;
   // a predator choosing its target: its location opens by itself
-  const hunter = sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : null;
-  const hunt = (hunter !== null && view.animals[hunter]?.loc) || null;
+  const hunter = sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'plantPick' ? sel.animal : sel.kind === 'specPlant' ? sel.target : null;
+  const hunt = (hunter !== null && view.animals[hunter]?.loc) || (sel.kind === 'plantAttack' && plantOf(view, sel.plant)?.loc) || null;
   // the hand comes when it is what I play from, and leaves when the table is to be picked from
   const handAuto = view.phase === 'development' && !!mine && !mine.passed;
   const handOpen = !locBoard || (sel.kind !== 'trait' && !targetMode && (handPref ?? handAuto));
@@ -500,7 +545,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
       <div className="table-region tavern-table">
         <div className="tavern-vignette" />
         <Candles />
-        <main ref={boardRef} className="board" data-stage onClick={() => sel.kind === 'animal' && cancel()}>
+        <main ref={boardRef} className="board" data-stage onClick={() => (sel.kind === 'animal' || sel.kind === 'plant') && cancel()}>
           {locBoard ? (
             <ContinentsBoard
               view={view}
@@ -515,6 +560,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
               ghost={ghost ? { side: ghost, loc: ghostLoc } : null}
               hunt={hunt}
               picking={targetMode}
+              plantUi={plantUi}
               myCard={(a, pairs, zi, stackRows) => myAnimal(a, pairs, zi, stackRows, 'md')}
               remnant={(r, stackRows) => <RemnantCard key={`r${r.id}`} r={r} view={view} label={labels[r.id] ?? ''} size="sm" stackRows={stackRows} />}
               prompt={decision}
@@ -524,11 +570,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           ) : (
           <div
             ref={innerRef}
-            className="board-in"
+            className={`board-in ${isPlants(view) ? 'with-plants' : ''}`}
             // zoomed, the board keeps its planned width (a table scaled further is centred): the layout never depends
             // on the measured zoom
             style={zoom < 1 ? { zoom, width: layoutW, marginInline: 'auto' } : undefined}
           >
+          {isPlants(view) && !phone && <PlantBand view={view} ui={plantUi} />}
           {phone ? (
             <div className="chips">
               {opps.map((pid) => (
@@ -547,6 +594,7 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           {phone ? (
             <div className="center-cell">
               <Center view={view} phase={phase} me={me} compact action={mainAction} />
+              {isPlants(view) && <PlantBand view={view} ui={plantUi} strip />}
               {decision}
             </div>
           ) : (
@@ -607,9 +655,10 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
         <AnimalLoupe
           view={view}
           me={me}
-          except={sel.kind === 'animal' ? sel.id : sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'trait' ? sel.first : undefined}
+          except={sel.kind === 'animal' ? sel.id : sel.kind === 'attack' || sel.kind === 'intellect' ? sel.predator : sel.kind === 'piracy' ? sel.pirate : sel.kind === 'trait' ? sel.first : sel.kind === 'plantPick' ? sel.animal : undefined}
         />
       )}
+      {!phone && isPlants(view) && <PlantLoupe view={view} />}
       <AnimatePresence>{phone && oppSheet && <OppSheet key="os" view={view} pid={oppSheet} me={me} actor={actor} item={itemOf(oppSheet)} onClose={() => setOppSheet(null)} />}</AnimatePresence>
       <AnimatePresence>
         {phone && zoomAnimal !== null && view.animals[zoomAnimal] && (
@@ -625,10 +674,12 @@ export function Table({ source, onExit, onRestart }: { source: GameSource; onExi
           />
         )}
       </AnimatePresence>
+      <AnimatePresence>{phone && plantSheet !== null && <PlantSheet key="ps" view={view} id={plantSheet} legal={feedingMine ? legal : []} onClose={() => setPlantSheet(null)} />}</AnimatePresence>
       <AnimatePresence>{journalOpen && <Journal key="j" onClose={() => useSel.setState({ journal: false })} />}</AnimatePresence>
       <AnimatePresence>{book && <TraitBook key="b" sets={view.sets ?? ['base']} onClose={() => setBook(false)} />}</AnimatePresence>
       <AnimatePresence>{sel.kind === 'card' && <CardPreview key="pv" cid={sel.cid} view={view} legal={myTurn && view.phase === 'development' ? legal : []} gallery={mine?.hand ?? undefined} clock={zoomClock} />}</AnimatePresence>
       {sel.kind === 'animal' && myTurn && !phone && <ActionPopover id={sel.id} actions={myActions} />}
+      {sel.kind === 'plant' && myTurn && !phone && <PlantPopover id={sel.id} legal={legal} />}
       {error && <div className="toast">{error}</div>}
       {status && status.conn !== 'online' && <div className="conn-lost">Нет связи — переподключаемся…</div>}
       <NoticeToast notice={status?.notice ?? null} />

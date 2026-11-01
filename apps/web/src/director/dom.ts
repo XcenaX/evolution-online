@@ -31,6 +31,13 @@ export const at = {
   locArea: (pid: string, loc: string) => `[data-loc-area="${esc(pid)}:${loc}"]`,
   /** Regeneration: the trait cards of an eaten animal waiting in its row. */
   remnant: (cid: Cid) => `[data-remnant="${cid}"]`,
+  /** «Растения»: a plant on the table, its drawing, its food row and last red token, its shelters; the plant deck. */
+  plant: (id: number) => `[data-plant="${id}"]`,
+  plantArt: (id: number) => `[data-plant="${id}"] .p-pic`,
+  plantFood: (id: number) => `[data-plant="${id}"] .p-food`,
+  plantToken: (id: number) => `[data-plant="${id}"] .p-tokens .token:last-child`,
+  plantCover: (id: number) => `[data-plant="${id}"] .p-covers`,
+  plantDeck: '[data-plant-deck]',
   /** Shell cards waiting in the middle of the table. */
   shells: '[data-shells]',
   // the middle of the table (the centre itself is in the top bar on a computer)

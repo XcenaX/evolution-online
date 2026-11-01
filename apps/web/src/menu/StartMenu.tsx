@@ -115,7 +115,7 @@ export function StartMenu({ onBots, onOnline }: { onBots(s: BotSetup): void; onO
           Онлайн
         </button>
       </div>
-      <p className="menu-foot">Базовый набор, подарочные карты, «Время летать» и «Континенты». Арт — из правил.</p>
+      <p className="menu-foot">Базовый набор, подарочные карты, «Время летать», «Континенты» и «Растения». Арт — из правил.</p>
     </div>
   );
 }

@@ -28,6 +28,18 @@ export function Token({ color, size = 14, empty = false }: { color: TokenColor; 
   );
 }
 
+/** The green shelter token of the Plants: a round token with a leaf held over it. */
+export function Shelter({ size = 18 }: { size?: number }) {
+  return (
+    <svg className="token shelter" width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="11.2" fill="#1d5a28" />
+      <circle cx="12" cy="12" r="9.6" fill="#86cf6e" />
+      <path d="M4.2 14.2C4.4 7.8 10.8 3.6 19.6 4.8c.9 6-2.2 11.8-8.6 12.4-2.8.3-5.4-.9-6.8-3z" fill="#e2f6cf" stroke="#1d5a28" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M6.2 14.6 17.2 7.2M9.4 12.4 9 9M12.8 10.2l-.5-3M9.8 12.2l4.2 2.2M13.2 10l3.8 1.8" fill="none" stroke="#1d5a28" strokeWidth="1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const PIPS: Record<number, [number, number][]> = {
   1: [[2, 2]],
   2: [[1, 1], [3, 3]],

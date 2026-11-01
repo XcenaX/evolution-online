@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import { CARD_DEFS, LOC_NAMES, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { director } from '../director/director';
 import { CardFace, TraitButton } from './Cards';
+import { plantSideArt, plantSideName, plantSideTone, type PlantSide } from './plants';
 import { cancel, select, setGhost } from './select';
 
 /**
@@ -91,6 +92,24 @@ export function chooseSide(cid: Cid, side: 0 | 1, legal: Intent[]) {
   select({ kind: 'trait', cid, side });
 }
 
+/** The button of a card's plant side: in its print colour with its picture, as the buttons of trait sides are. */
+export function PlantButton({ cid, side, legal, className, onDone }: { cid: Cid; side?: PlantSide; legal: Intent[]; className: string; onDone?: () => void }) {
+  if (!side || !legal.some((i) => i.t === 'playPlantTrait' && i.cid === cid)) return null;
+  return (
+    <button
+      className={`${className} plant-btn tone-${plantSideTone(side)}`}
+      onClick={() => {
+        onDone?.();
+        // the plant is clicked on the table, even when only one is possible
+        select({ kind: 'plantTrait', cid });
+      }}
+    >
+      <img className="btn-pic" src={plantSideArt(side)} alt="" draggable={false} />
+      <span className="btn-label">{side === 'mycorrhiza' ? 'Микориза: на два растения' : side === 'parasitic' ? 'Паразит: на растение' : `На растение: «${plantSideName(side)}»`}</span>
+    </button>
+  );
+}
+
 /** `gallery`: the hand, to swipe through (ЭСБМ zoom «1/8 листай свайпом»). `clock`: online, null between clocks. */
 export function CardPreview({ cid: start, view, legal, gallery, clock }: { cid: Cid; view: PlayerView; legal: Intent[]; gallery?: Cid[]; clock?: ReactNode }) {
   const list = gallery && gallery.includes(start) ? gallery : [start];
@@ -110,11 +129,12 @@ export function CardPreview({ cid: start, view, legal, gallery, clock }: { cid: 
   const clockH = clock !== undefined ? 40 : 0;
   // a phone stacks the buttons, «слева» and «справа» sharing a row: each row past the third takes room from the card
   const ends = !locRows && legal.some((i) => i.t === 'playAnimal' && i.cid === cid && i.side === 'left');
-  const rows = (asAnimal ? 1 : 0) + def.traits.filter((_, s) => sideOk(s)).length + 1;
+  const onPlant = legal.some((i) => i.t === 'playPlantTrait' && i.cid === cid);
+  const rows = (asAnimal ? 1 : 0) + def.traits.filter((_, s) => sideOk(s)).length + (onPlant ? 1 : 0) + 1;
   const stack = window.innerWidth <= 760 ? Math.max(0, rows - 3) * 52 + 10 : 0;
   // (the phone zoom scrolls: a card stays readable even when its buttons do not fit a small screen)
   const w = land ? Math.round((window.innerHeight - 30) / 1.38) : Math.min(360, window.innerWidth - 40, Math.max(190, Math.round((window.innerHeight - (list.length > 1 ? 260 : 190) - more - clockH - stack) / 1.38)));
-  const any = !!asAnimal || def.traits.some((_, s) => sideOk(s));
+  const any = !!asAnimal || onPlant || def.traits.some((_, s) => sideOk(s));
   return (
     <motion.div className="zoom-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={cancel} onContextMenu={(e) => (e.preventDefault(), cancel())}>
       <motion.div
@@ -150,6 +170,7 @@ export function CardPreview({ cid: start, view, legal, gallery, clock }: { cid: 
         )}
         <div className={`zoom-actions ${ends ? 'ends' : ''}`}>
           <AnimalButtons cid={cid} legal={legal} className="btn" />
+          <PlantButton cid={cid} side={def.plant} legal={legal} className="btn" />
           {def.traits.map((t, side) =>
             sideOk(side) ? (
               <TraitButton key={side} trait={t} className="btn" onClick={() => chooseSide(cid, side as 0 | 1, legal)}>

@@ -3,11 +3,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { TRAITS, has, type Cid, type Intent, type TraitId } from '@evo/engine';
 import { LOC_TO } from './Banks';
-import { Token } from '../art/bits';
+import { Shelter, Token } from '../art/bits';
 import { director, useDirector } from '../director/director';
 import { TraitButton } from './Cards';
 import { at, rectOf } from '../director/dom';
-import { cancel, select } from './select';
+import { cancel, select, type PlantPickMode } from './select';
 
 /** The buttons of one animal's feeding actions; `big` — the phone zoom. `done` runs after a choice. */
 export function ActionButtons({ id, actions, big = false, done }: { id: Cid; actions: Intent[]; big?: boolean; done?: () => void }) {
@@ -27,13 +27,20 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
     done?.();
     select(kind === 'attack' ? { kind, predator: id } : { kind, pirate: id });
   };
+  // the plant is always clicked on the table, even when only one is possible (the owner's ruling: no auto-picks)
+  const toPlant = (mode: PlantPickMode) => {
+    done?.();
+    select({ kind: 'plantPick', mode, animal: id });
+  };
   const take = actions.find((i) => i.t === 'takeFood');
+  const plantFood = actions.filter((i) => i.t === 'takePlantFood');
+  const covers = actions.filter((i) => i.t === 'takeCover');
   const attack = actions.some((i) => i.t === 'attack');
   const fats = actions.filter((i): i is Extract<Intent, { t: 'useFat' }> => i.t === 'useFat');
   const piracy = actions.some((i) => i.t === 'piracy');
   const graze = actions.find((i) => i.t === 'graze');
   const hib = actions.find((i) => i.t === 'hibernate');
-  const warm = actions.find((i) => i.t === 'homeothermy');
+  const warms = actions.filter((i): i is Extract<Intent, { t: 'homeothermy' }> => i.t === 'homeothermy');
   const metas = actions.filter((i): i is Extract<Intent, { t: 'metamorphose' }> => i.t === 'metamorphose');
   const spec = actions.find((i) => i.t === 'specialize');
   const shell = actions.find((i) => i.t === 'takeShell');
@@ -134,6 +141,16 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
           <Token color="red" size={ic + 2} /> Взять еду
         </button>
       )}
+      {plantFood.length > 0 && (
+        <button className={`${cls} food`} onClick={() => toPlant('food')}>
+          <Token color="red" size={ic + 2} /> Взять еду…
+        </button>
+      )}
+      {covers.length > 0 && (
+        <button className={`${cls} shelter`} onClick={() => toPlant('cover')} data-tip="Жетон убежища: животное с ним никто не атакует до вымирания">
+          <Shelter size={ic + 4} /> Взять убежище…
+        </button>
+      )}
       {/* actions of a trait wear its picture and card colour */}
       {attack && (
         <TraitButton trait="carnivorous" className={cls} onClick={() => pick('attack')}>
@@ -152,11 +169,11 @@ export function ActionButtons({ id, actions, big = false, done }: { id: Cid; act
       )}
       {graze && (
         <TraitButton trait="grazing" className={cls} onClick={() => act(graze)}>
-          Топотун: уничтожить фишку
+          {graze.t === 'graze' && graze.plant !== undefined ? 'Топотун: фишка на растении' : 'Топотун: уничтожить фишку'}
         </TraitButton>
       )}
-      {warm && (
-        <TraitButton trait="homeothermy" className={cls} onClick={() => act(warm)}>
+      {warms.length > 0 && (
+        <TraitButton trait="homeothermy" className={cls} onClick={() => (warms[0].plant === undefined ? act(warms[0]) : toPlant('warm'))}>
           Ещё еда (Теплокровность)
         </TraitButton>
       )}

@@ -1,4 +1,4 @@
-// «Части»: which card sets make the deck — the base set (always), the gift cards, «Время летать», «Континенты» —
+// «Части»: which card sets make the deck — the base set (always), the gift cards, «Время летать», «Континенты», «Растения» —
 // how long the game is (the full deck or half of every kind of card) and the gambler mode (lots of Anglerfish).
 // Used by the start menu and by the host in the online lobby.
 import { GAMBLER_ANGLERS, SETS, buildDeck, deckForGame, type CardSet } from '@evo/engine';
@@ -7,11 +7,12 @@ import { plural } from '../text';
 import type { TraitId } from '@evo/engine';
 import './sets.css';
 
-const PARTS: { set: CardSet; cards: number; art: TraitId; note: string }[] = [
+const PARTS: { set: CardSet; cards: number; art: TraitId | string; note: string }[] = [
   { set: 'base', cards: 84, art: 'carnivorous', note: 'всегда в колоде' },
   { set: 'gift', cards: 18, art: 'rStrategy', note: 'Пугливое, r-Стратегия, Теплокровность' },
   { set: 'fly', cards: 42, art: 'flight', note: 'Засада, Полёт, Раковина, Удильщик…' },
   { set: 'continents', cards: 42, art: 'migration', note: 'Лавразия, Гондвана, Океан · по 10 карт' },
+  { set: 'plants', cards: 36, art: '/cards/plants/art/perennial.png', note: 'Еда на растениях вместо кубиков · по 8 карт' },
 ];
 
 /** Keep only known sets, always with the base one, in the order of the box. */
@@ -74,7 +75,7 @@ export function SetPicker({
               <span className="set-box" aria-hidden>
                 {on ? '✓' : ''}
               </span>
-              <img src={traitArt(p.art)} alt="" draggable={false} />
+              <img src={p.art.startsWith('/') ? p.art : traitArt(p.art as TraitId)} alt="" draggable={false} />
               <span className="set-text">
                 <b>{SETS[p.set]}</b>
                 <small>
@@ -116,6 +117,7 @@ export function SetPicker({
         {short ? `В колоде ${cards(total)} из ${cardsIn(sets, { gambler })}: от каждого вида половина — все свойства на месте.` : `В колоде ${cards(total)}.`}
         {gambler ? ` Удильщиков ${anglers}: нападая на пустое животное, гадаешь — обед это или удильщик.` : ''}
         {sets.includes('continents') ? ' С Континентами у каждого 10 карт в руке.' : ''}
+        {sets.includes('plants') ? ` С Растениями кубиков нет: еда лежит на растениях${sets.includes('continents') ? '' : ', в руке 8 карт'}.` : ''}
         {extra && !short ? ' С дополнениями партия длинная — попробуй быструю.' : ''}
         {short && !extra ? ' С одним базовым набором быстрая партия впятером и больше — всего 1–2 хода.' : ''}
       </p>

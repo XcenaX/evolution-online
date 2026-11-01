@@ -2,8 +2,9 @@
 // in its print colour (EN + RU, «+N»), the picture from the rules and the full text.
 import { useEffect } from 'react';
 import { motion } from 'motion/react';
-import { SETS, TRAITS, type CardSet } from '@evo/engine';
-import { TraitCard } from './Cards';
+import { PLANTS, PLANT_TRAITS, SETS, TRAITS, type CardSet, type PlantKind, type PlantTraitId } from '@evo/engine';
+import { PlantSideCard, TraitCard } from './Cards';
+import { growthLine, plantArt, plantPrint } from './plants';
 
 const BASICS = [
   'Животное без свойств ест 1 еду. Каждое свойство с «+1» / «+2» добавляет к этому.',
@@ -52,6 +53,33 @@ export function TraitBook({ onClose, sets }: { onClose(): void; sets: CardSet[] 
             </div>
           </section>
         ))}
+        <section className={`book-group ${sets.includes('plants') ? '' : 'off'}`}>
+          <h3>
+            {SETS.plants} <small className="book-note">· 36 карт и 36 растений: еда лежит на растениях, кубиков нет</small> {!sets.includes('plants') && <small>— не в этой партии</small>}
+          </h3>
+          <div className="book-plants">
+            {(Object.keys(PLANTS) as PlantKind[]).map((k) => {
+              const print = plantPrint(k);
+              return print ? (
+                <img key={k} className="book-plant" src={print} alt={PLANTS[k].name} draggable={false} />
+              ) : (
+                <div key={k} className="book-plant drawn">
+                  <img src={plantArt(k)} alt="" draggable={false} />
+                  <div>
+                    <b>{PLANTS[k].name}</b>
+                    <p>{PLANTS[k].text}</p>
+                    <small>Старт {PLANTS[k].start}, максимум {PLANTS[k].max}. Рост: {growthLine(k)}</small>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="book-grid" style={{ ['--book-cw' as string]: `${cw}px` }}>
+            {[...(Object.keys(PLANT_TRAITS) as PlantTraitId[]), 'parasitic' as const].map((s) => (
+              <PlantSideCard key={s} side={s} w={cw} />
+            ))}
+          </div>
+        </section>
       </motion.div>
     </motion.div>
   );

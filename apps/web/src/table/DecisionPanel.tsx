@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, pendingAttack, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
+import { Shelter, Token } from '../art/bits';
 import { TraitPic } from '../art/print';
 import { ClockBar, type MoveClock } from './Clock';
-import { Ambush, Defence, Follow, IntellectStep, Regenerate, act } from './Decisions';
+import { Ambush, CounterPick, Defence, Follow, GrowFirst, HoneyPick, IntellectStep, PlantIgnoreStep, Regenerate, act } from './Decisions';
+import { plantSideArt, plantSideName, plantSideText } from './plants';
 import { cancel, type Selection } from './select';
 
 /** The big button in the centre of the table. */
@@ -19,8 +21,21 @@ export function MainAction(p: { view: PlayerView; legal: Intent[]; sel: Selectio
         Итоги
       </button>
     );
-  if (!legal.length || legal.some((i) => i.t === 'defend' || i.t === 'ambush' || i.t === 'follow' || i.t === 'regenerate')) return null;
-  if (sel.kind === 'trait' || sel.kind === 'attack' || sel.kind === 'piracy' || sel.kind === 'animal' || sel.kind === 'shell' || sel.kind === 'intellect')
+  if (!legal.length || legal.some((i) => i.t === 'defend' || i.t === 'ambush' || i.t === 'follow' || i.t === 'regenerate' || i.t === 'counterIgnore' || i.t === 'honeyFrom' || i.t === 'growFirst')) return null;
+  if (
+    sel.kind === 'trait' ||
+    sel.kind === 'attack' ||
+    sel.kind === 'piracy' ||
+    sel.kind === 'animal' ||
+    sel.kind === 'shell' ||
+    sel.kind === 'intellect' ||
+    sel.kind === 'plantPick' ||
+    sel.kind === 'plantIgnore' ||
+    sel.kind === 'plant' ||
+    sel.kind === 'plantAttack' ||
+    sel.kind === 'plantTrait' ||
+    sel.kind === 'specPlant'
+  )
     return (
       <button className="btn secondary big" onClick={cancel}>
         Отмена
@@ -47,7 +62,10 @@ export function MainAction(p: { view: PlayerView; legal: Intent[]; sel: Selectio
 /** The panel over the centre: defence, or which animal to pick for the chosen card / predator. */
 export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selection; me: string; idle: boolean; clock?: MoveClock | null }) {
   const labels = useDirector((s) => s.labels);
-  const label = (cid: Cid) => labels[cid] ?? 'животное';
+  const plantNames = useDirector((s) => s.plantNames);
+  const pl = (id: number) => plantNames[id] ?? 'растение';
+  // (a plant's attack: `predator` is minus the plant's id)
+  const label = (cid: Cid) => (cid < 0 ? pl(-cid) : (labels[cid] ?? 'животное'));
   const { view, legal, sel, idle } = p;
   const clockEl = idle && p.clock && view.phase !== 'gameOver' && p.clock.pid === p.me ? <ClockBar clock={p.clock} mine /> : null;
   let body: ReactNode = null;
@@ -65,6 +83,18 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
   } else if (idle && legal.some((i) => i.t === 'regenerate')) {
     key = `regen-${view.pending?.kind === 'regenerate' ? view.pending.remnant : ''}`;
     body = <Regenerate key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.some((i) => i.t === 'counterIgnore')) {
+    key = `counter-${view.pending?.kind === 'counter' ? view.pending.target : ''}`;
+    body = <CounterPick key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.some((i) => i.t === 'honeyFrom')) {
+    key = 'honey';
+    body = <HoneyPick key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.some((i) => i.t === 'growFirst')) {
+    key = 'grow';
+    body = <GrowFirst key={key} view={view} legal={legal} me={p.me} label={label} clock={clockEl} />;
+  } else if (idle && legal.length && sel.kind === 'plantIgnore') {
+    key = `ignore-${sel.animal}-${sel.plant}`;
+    body = <PlantIgnoreStep view={view} legal={legal} me={p.me} label={label} clock={clockEl} animal={sel.animal} plant={sel.plant} />;
   } else if (idle && legal.length && sel.kind === 'intellect') {
     key = `intellect-${sel.predator}-${sel.target}`;
     body = <IntellectStep view={view} legal={legal} me={p.me} label={label} clock={clockEl} predator={sel.predator} target={sel.target} />;
@@ -89,6 +119,28 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
     body = (
       <Slim icon={<TraitPic trait={t} className="dp-pic" />} kicker="Твой ход · свойство" title={`«${d.name}»`} prompt={what} note={d.text} clock={clockEl} />
     );
+  } else if (idle && legal.length && sel.kind === 'plantTrait') {
+    const side = CARD_DEFS[view.cards[sel.cid]].plant!;
+    key = `plant-${sel.cid}-${sel.first ?? ''}`;
+    const what = side === 'mycorrhiza' ? (sel.first === undefined ? 'Выбери первое растение' : `Теперь второе (первое — ${pl(sel.first)})`) : 'Выбери растение';
+    body = <Slim icon={<img className="trait-pic dp-pic" src={plantSideArt(side)} alt="" draggable={false} />} kicker="Твой ход · на растение" title={`«${plantSideName(side)}»`} prompt={what} note={plantSideText(side)} clock={clockEl} />;
+  } else if (idle && legal.length && sel.kind === 'specPlant') {
+    key = 'spec-plant';
+    body = <Slim icon={<TraitPic trait="specA" className="dp-pic" />} kicker="Твой ход · свойство" title="Специализация" prompt={`С какого растения ест ${label(sel.target)}? Только с него, зато любые свойства растения не мешают`} clock={clockEl} />;
+  } else if (idle && legal.length && sel.kind === 'plantPick') {
+    key = `pick-${sel.mode}-${sel.animal}`;
+    body = (
+      <Slim
+        icon={sel.mode === 'cover' ? <Shelter size={34} /> : <Token color="red" size={30} />}
+        kicker="Твой ход · питание"
+        title={sel.mode === 'cover' ? 'Убежище' : sel.mode === 'warm' ? 'Теплокровность' : 'Еда'}
+        prompt={sel.mode === 'cover' ? `С какого растения ${label(sel.animal)} возьмёт жетон?` : `С какого растения ест ${label(sel.animal)}? Подходящие подсвечены`}
+        clock={clockEl}
+      />
+    );
+  } else if (idle && legal.length && sel.kind === 'plantAttack') {
+    key = 'plant-attack';
+    body = <Slim icon={<TraitPic trait="carnivorous" className="dp-pic" />} kicker="Твой ход · питание" title="Нападение" prompt={`Кого атакует ${pl(sel.plant)}? Можно и своего. Цели — в рамке «под прицелом»`} clock={clockEl} />;
   } else if (idle && legal.length && (sel.kind === 'attack' || sel.kind === 'piracy')) {
     key = sel.kind;
     const who = sel.kind === 'attack' ? sel.predator : sel.pirate;
@@ -108,7 +160,7 @@ export function DecisionPanel(p: { view: PlayerView; legal: Intent[]; sel: Selec
         {body && (
           <motion.div
             key={key}
-            className={`dp decision-panel ${/^(defence|ambush|intellect|follow|regen)/.test(key) ? '' : 'slim'}`}
+            className={`dp decision-panel ${/^(defence|ambush|intellect|follow|regen|counter|honey|grow|ignore)/.test(key) ? '' : 'slim'}`}
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.97 }}

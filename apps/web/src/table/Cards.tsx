@@ -6,6 +6,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { CARD_DEFS, TRAITS, type TraitId } from '@evo/engine';
 import { ART_RIGHT, LizardBack, SpecBadge, TraitPic, headTone, traitEn } from '../art/print';
+import { plantSideArt, plantSideEn, plantSideName, plantSidePrint, plantSideText, plantSideTone, type PlantSide } from './plants';
 import { traitLabel } from '../text';
 
 /** The header of a printed trait card. */
@@ -64,25 +65,93 @@ export function TraitHalf({ trait, text = true, art = true }: { trait: TraitId; 
   );
 }
 
+/** The header of a card's plant side: the dark field of the print with its light text. */
+export function PlantHead({ side }: { side: PlantSide }) {
+  const name = plantSideName(side);
+  return (
+    <div className={`pc-head tone-${plantSideTone(side)}`}>
+      <span className="pc-titles">
+        <span className="pc-en">{plantSideEn(side)}</span>
+        <span className={`pc-ru ${name.length >= 13 ? 'long' : ''}`}>{name}</span>
+      </span>
+    </div>
+  );
+}
+
+/** The plant side of a card, as printed: a picture on a dark field and the text. */
+export function PlantHalf({ side, text = true, art = true }: { side: PlantSide; text?: boolean; art?: boolean }) {
+  return (
+    <div className={`pc-half pc-plant tone-${plantSideTone(side)}`}>
+      <PlantHead side={side} />
+      {art && (
+        <div className="pc-art">
+          <img className="trait-pic" src={plantSideArt(side)} alt="" draggable={false} />
+        </div>
+      )}
+      {text && <div className="pc-text">{plantSideText(side)}</div>}
+    </div>
+  );
+}
+
 /** A card from the hand, face up. `def` = card def id; `w` — width in px (sets the scale). */
 export function CardFace({ def, compact = false, w }: { def: string; compact?: boolean; w?: number }) {
   const d = CARD_DEFS[def];
   if (!d) return <LizardBack className="pc-back" />;
+  const side = d.plant;
+  // the first half (a plant side goes first, as printed) and what lies under «или»
+  const second = side ? d.traits[0] : d.traits[1];
+  // large enough to read: the whole printed card, where the rules have it
+  const print = side && !compact && w && w >= 180 ? plantSidePrint(side) : null;
+  if (print)
+    return (
+      <div className="pc-print" style={{ ['--cw' as string]: `${w}px` }}>
+        <img src={print} alt={plantSideName(side!)} draggable={false} />
+      </div>
+    );
   // small cards (a shrunk hand) show the headers and pictures only; a two-trait card needs a little more room
-  const two = d.traits.length > 1;
+  const two = !!second;
   const text = !compact && (!w || w >= (two ? 120 : 90));
   const size = w && w >= 180 ? 'big' : w && w >= 124 ? 'md' : 'sm';
   return (
-    <div className={`pc ${d.traits.length > 1 ? 'two' : 'one'} ${compact ? 'compact' : ''} ${size}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
-      <TraitHalf trait={d.traits[0]} text={text} art={!compact} />
-      {d.traits[1] && (
+    <div className={`pc ${two ? 'two' : 'one'} ${compact ? 'compact' : ''} ${size}`} style={w ? { ['--cw' as string]: `${w}px` } : undefined}>
+      {side ? <PlantHalf side={side} text={text} art={!compact} /> : <TraitHalf trait={d.traits[0]} text={text} art={!compact} />}
+      {second && (
         <>
           <div className="pc-or">
             <span>или</span>
           </div>
-          <TraitHalf trait={d.traits[1]} text={text} art={false} />
+          <TraitHalf trait={second} text={text} art={false} />
         </>
       )}
+    </div>
+  );
+}
+
+/** A plant side as one printed card: the played card over the table, the reference. */
+export function PlantSideCard({ side, caption, w = 200 }: { side: PlantSide; caption?: string; w?: number }) {
+  return (
+    <div className="trait-card" style={{ ['--cw' as string]: `${w}px`, width: w }}>
+      {caption && <div className="trait-card-cap">{caption}</div>}
+      <div className={`pc one solo ${w >= 180 ? 'big' : w >= 124 ? 'md' : ''}`}>
+        <PlantHalf side={side} />
+      </div>
+    </div>
+  );
+}
+
+/** A plant side in a list (the plant's loupe, the phone sheet): its picture, name, note and text. */
+export function PlantSideLine({ side, note }: { side: PlantSide; note?: ReactNode }) {
+  return (
+    <div className={`tline tone-${plantSideTone(side)}`}>
+      <img className="tline-pic trait-pic" src={plantSideArt(side)} alt="" draggable={false} />
+      <div className="tline-body">
+        <div className="tline-head">
+          <b className="tline-name">{plantSideName(side)}</b>
+          <small className="tline-en">{plantSideEn(side)}</small>
+          {note && <span className="tline-note">{note}</span>}
+        </div>
+        <p className="tline-text">{plantSideText(side)}</p>
+      </div>
     </div>
   );
 }

@@ -27,6 +27,10 @@ export function stateLines(a: Animal): string[] {
   // «Континенты»
   if (a.loc) out.push(a.loc === 'ocean' ? 'Живёт в Океане: +1 очко в конце' : `Живёт: ${LOC_NAMES[a.loc]}`);
   if (a.paralysed) out.push('Парализовано до следующего хода: свойства не действуют, еды нужно 1');
+  // «Растения»
+  if (a.cover) out.push('Под убежищем до вымирания: никто не атакует');
+  if (a.drugged) out.push('Лекарственное: свойства не действуют до конца питания');
+  else if (a.dosed) out.push('Лекарственное: считается накормленным');
   const off = a.traits.filter((t) => isOff(a, t.cid)).length;
   if (off) out.push(`Неоплазия выключила свойств: ${off}`);
   return out;
@@ -34,6 +38,7 @@ export function stateLines(a: Animal): string[] {
 
 /** «Атаковать может только Большой хищник» and the like, from the static attack rules (engine canAttack). */
 export function attackLine(a: Animal, v: PlayerView): string {
+  if (a.cover) return 'Под убежищем: атаковать нельзя, Интеллект не поможет';
   if (v.links.some((l) => l.trait === 'symbiosis' && l.b === a.id)) return 'Атаковать нельзя, пока жив его симбионт';
   if (has(a, 'burrowing') && isFed(a)) return 'Сейчас атаковать нельзя: накормлено и сидит в норе';
   if (has(a, 'shy') && a.shyAttacked) return 'До конца хода хищники его не трогают';
@@ -76,6 +81,7 @@ export function defenceLine(a: Animal): string | null {
 export function traitNote(a: Animal, t: Animal['traits'][number]): string | undefined {
   if (isOff(a, t.cid)) return 'выключено Неоплазией';
   if (a.paralysed) return 'паралич';
+  if (a.drugged) return 'Лекарственное';
   if (t.trait === 'fatTissue') return t.fat ? 'жир запасён' : 'жира нет';
   return undefined;
 }

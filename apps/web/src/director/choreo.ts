@@ -1,6 +1,8 @@
 // What each event looks like on the table. Times are ms at speed ×1 and fit `eventBeatMs` (protocol).
-import { LOC_NAMES, TRAITS, isFed, type Cid, type GameEvent, type PlayerView, type TraitId } from '@evo/engine';
+import { LOC_NAMES, PLANTS, TRAITS, isFed, type Cid, type GameEvent, type PlayerView, type TraitId } from '@evo/engine';
 import { LOC_TO } from '../table/Banks';
+import { plantIgnoreName } from '../text';
+import { plantOf, plantSideName } from '../table/plants';
 import { TRAIT_COLOR } from '../art/traits';
 import type { Beat } from './director';
 import { at, centerOf, elOf, pin, rectOf, screenCenter, type Pt } from './dom';
@@ -34,11 +36,12 @@ function traitCard(v: PlayerView, animal: Cid, trait: TraitId): Cid | undefined 
   return v.animals[animal]?.traits.find((t) => t.trait === trait)?.cid ?? v.links.find((l) => l.trait === trait && (l.a === animal || l.b === animal))?.cid;
 }
 
-const phaseTitle = { development: 'Фаза развития', feeding: 'Фаза питания', extinction: 'Вымирание' } as const;
+const phaseTitle = { development: 'Фаза развития', feeding: 'Фаза питания', extinction: 'Вымирание', growth: 'Фаза роста' } as const;
 const phaseSub = {
   development: 'Выкладываем животных и свойства',
   feeding: 'Кормимся и охотимся',
   extinction: 'Голодные не доживут до утра',
+  growth: 'Растения разрастаются, появляются новые',
 } as const;
 
 /** Where an animal that has just left the table (eaten) lay: its blue tokens still fly from there. */
@@ -50,10 +53,14 @@ function sourceOf(cid: Cid): Pt | null {
 }
 
 /** Red/blue tokens lying on an animal right now (screen points), for the end-of-turn clean-up. */
-function tokensOn(cid: Cid): { p: Pt; color: 'red' | 'blue' }[] {
+function tokensOn(cid: Cid): { p: Pt; color: 'red' | 'blue' | 'green' }[] {
   const el = elOf(at.animal(cid));
   if (!el) return [];
-  const out: { p: Pt; color: 'red' | 'blue' }[] = [];
+  const out: { p: Pt; color: 'red' | 'blue' | 'green' }[] = [];
+  el.querySelectorAll('.a-cover').forEach((t) => {
+    const r = t.getBoundingClientRect();
+    if (r.width > 0) out.push({ p: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, color: 'green' });
+  });
   el.querySelectorAll('.a-food .token:not(.empty)').forEach((t) => {
     const r = t.getBoundingClientRect();
     if (r.width > 0) out.push({ p: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, color: t.classList.contains('blue') ? 'blue' : 'red' });
@@ -83,7 +90,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'phase': {
-      if (e.phase === 'food' || e.phase === 'growth') return;
+      if (e.phase === 'food') return;
       const long = e.phase === 'extinction';
       if (!long) b.fx({ kind: 'banner', text: phaseTitle[e.phase], sub: phaseSub[e.phase], tone: 'phase', phase: e.phase, ms: 950 });
       else {
@@ -118,6 +125,9 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const from = e.by === me ? pin(at.hand(e.cid), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
       if (e.by === me) b.hide(`h${e.cid}`);
       const pair = !!TRAITS[e.trait].pair;
+      // (Specialization with the Plants names its plant)
+      const bound = next.animals[e.animal]?.traits.find((t) => t.cid === e.cid)?.plant;
+      if (bound !== undefined) b.fx({ kind: 'pulse', from: at.plant(bound), to: at.animal(e.animal), color: TRAIT_COLOR[e.trait], ms: 500 }, 900);
       b.fx({ kind: 'showcase', trait: e.trait, from, to: at.animal(e.animal), by: e.by === me ? 'Ты' : b.who(e.by), pair, ms: 1000 });
       b.switchAt(960);
       b.mark(`a${e.animal}`, 'gain', 960, 400);
@@ -132,9 +142,9 @@ export function choreograph(e: GameEvent, b: Beat): void {
       return;
     }
     case 'foodRolled': {
-      // Continents: the three banks, each with its own roll
-      b.fx({ kind: 'panel', panel: { view: next, me, t: 'food', dice: e.dice, food: e.food, banks: e.banks, diceAt: e.diceAt }, ms: e.banks ? 3100 : 2500 });
-      b.switchAt(1300);
+      // Continents: the three banks, each with its own roll (the Plants: the Ocean's bank only, nothing to roll)
+      b.fx({ kind: 'panel', panel: { view: next, me, t: 'food', dice: e.dice, food: e.food, banks: e.banks, diceAt: e.diceAt }, ms: e.banks && e.dice.length ? 3100 : e.banks ? 1500 : 2500 });
+      b.switchAt(e.dice.length ? 1300 : 300);
       return;
     }
     case 'food': {
@@ -158,8 +168,13 @@ export function choreograph(e: GameEvent, b: Beat): void {
       // red tokens always come from the food bank; a blue one from the animal that gave it (partner, prey)
       const src = e.color === 'blue' && e.from !== undefined ? sourceOf(e.from) : null;
       const color = e.fat ? 'yellow' : e.color;
+      if (e.plant !== undefined) {
+        // from a plant: its last token goes (a blue one of Protein rich comes out of the plant all the same)
+        b.fx({ kind: 'fly', body: 'token', color, from: e.color === 'red' ? pin(at.plantToken(e.plant), at.plantFood(e.plant), at.plant(e.plant)) : pin(at.plantFood(e.plant), at.plant(e.plant)), to: target, ms: 480, size: 22, arc: 50 });
+        land(470);
+      }
       // (Specialization gives a red token that does not come from the bank)
-      if (e.color === 'red' && e.via !== 'specA' && e.via !== 'specB') {
+      else if (e.color === 'red' && e.via !== 'specA' && e.via !== 'specB') {
         const [tok, ...rest] = bankOf(prev.animals[e.animal] ? prev : next, e.animal);
         b.fx({ kind: 'fly', body: 'token', color, from: pin(tok, ...rest), to: target, ms: 480, size: 22, arc: 50 });
         land(470);
@@ -189,7 +204,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
     case 'grazed': {
       b.mark(`a${e.animal}`, 'stomp', 0, 500);
       b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Топ-топ!', tone: 'trait', trait: 'grazing', ms: 800 });
-      const [tok, ...rest] = bankOf(prev, e.animal);
+      const [tok, ...rest] = e.plant !== undefined ? [at.plantToken(e.plant), at.plant(e.plant)] : bankOf(prev, e.animal);
       b.fx({ kind: 'poof', at: pin(tok, ...rest), ms: 650 }, 200);
       b.switchAt(420);
       return;
@@ -261,8 +276,10 @@ export function choreograph(e: GameEvent, b: Beat): void {
       const owner = prev.animals[e.victim]?.owner ?? me;
       const va = prev.animals[e.victim];
       const pr = prev.animals[e.predator];
-      if (va) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'outcome', result: 'eaten', predator: pr, target: va, labels: labelsOf(b, [va.id, ...(pr ? [pr.id] : [])]) }, ms: 1900 });
-      b.mark(`a${e.predator}`, 'chomp', 0, 700, lungeVec(e.predator, e.victim));
+      const eater = e.plant !== undefined ? plantOf(prev, e.plant) : undefined;
+      if (va) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'outcome', result: 'eaten', predator: pr, plant: eater, plantName: e.plant !== undefined ? b.plant(e.plant) : undefined, target: va, labels: labelsOf(b, [va.id, ...(pr ? [pr.id] : [])]) }, ms: 1900 });
+      if (e.plant !== undefined) b.mark(`p${e.plant}`, 'chomp', 0, 700);
+      else b.mark(`a${e.predator}`, 'chomp', 0, 700, lungeVec(e.predator, e.victim));
       b.fx({ kind: 'bite', at: victim, ms: 700 }, 150);
       b.mark(`a${e.victim}`, 'bitten', 150, 800);
       b.fx({ kind: 'floater', at: victim, text: 'Съеден!', tone: 'bad', trait: 'carnivorous', ms: 1100 }, 300);
@@ -285,7 +302,7 @@ export function choreograph(e: GameEvent, b: Beat): void {
     case 'dealt': {
       const from = pin(at.deck);
       // the first deal after extinction is where the eaten food leaves the animals: let it float away, not blink out
-      const leaving = Object.values(next.animals).filter((a) => (prev.animals[a.id]?.food ?? 0) > a.food);
+      const leaving = Object.values(next.animals).filter((a) => (prev.animals[a.id]?.food ?? 0) > a.food || (prev.animals[a.id]?.cover && !a.cover));
       const switchAt = e.to === me ? 0 : 600;
       let k = 0;
       for (const a of leaving)
@@ -399,6 +416,123 @@ export function choreograph(e: GameEvent, b: Beat): void {
       b.reveal(`a${e.animal}`, 760, 'arrive');
       b.mark(`a${e.animal}`, 'born', 800, 600);
       if (e.last) b.fx({ kind: 'banner', text: 'Колода кончилась!', sub: 'Этот ход — последний', tone: 'last', ms: 1300 }, 850);
+      return;
+    }
+    // ------------------------------------------------------------------------------- «Растения»
+    case 'plantNew': {
+      // a new plant card comes from the plant deck
+      b.hide(`p${e.plant}`);
+      b.fx({ kind: 'fly', body: 'plant', plant: e.kind, from: pin(at.plantDeck, at.deck), to: at.plant(e.plant), ms: 500, size: 74, arc: 40 });
+      b.reveal(`p${e.plant}`, 490, 'arrive');
+      return;
+    }
+    case 'plantPlayed': {
+      const from = e.by === me ? pin(at.hand(e.cid), at.seatHand(e.by)) : pin(at.seatHand(e.by), seatOf(e.by));
+      if (e.by === me) b.hide(`h${e.cid}`);
+      b.fx({ kind: 'showcase', side: e.trait ?? 'parasitic', from, to: at.plant(e.parasite ?? e.plant), by: e.by === me ? 'Ты' : b.who(e.by), pair: false, ms: 1000 });
+      b.switchAt(960);
+      b.mark(`p${e.plant}`, 'gain', 960, 400);
+      if (e.plant2 !== undefined) {
+        b.mark(`p${e.plant2}`, 'gain', 960, 400);
+        b.fx({ kind: 'pulse', from: at.plant(e.plant), to: at.plant(e.plant2), color: '#9fe07a', ms: 400 }, 700);
+      }
+      if (e.parasite !== undefined) b.mark(`p${e.parasite}`, 'arrive', 960, 450);
+      return;
+    }
+    case 'plantGrew': {
+      // the table of the card moved its food: up, or down after a rich harvest
+      const up = e.to > e.from;
+      b.mark(`p${e.plant}`, up ? 'grow' : 'wilt', 0, 340);
+      b.fx({ kind: 'floater', at: at.plant(e.plant), text: `${up ? '+' : '−'}${Math.abs(e.to - e.from)}`, tone: up ? 'good' : 'bad', ms: 420 });
+      return;
+    }
+    case 'plantFood': {
+      // the tokens arrive out of the air over the plant; a meal shows in the panel before it
+      const why = { fungi: 'Гриб растёт', meal: 'Съело!', tail: 'Хвост', rescue: 'Спасено', aedificator: 'Эдификатор', parasite: 'Паразит' }[e.via];
+      b.fx({ kind: 'fly', body: 'token', color: 'red', from: above(at.plant(e.plant), 40), to: pin(at.plantFood(e.plant), at.plant(e.plant)), ms: 320, size: 20, arc: 0 });
+      b.fx({ kind: 'floater', at: at.plant(e.plant), text: `${why}: +${e.count}`, tone: 'food', ms: 480 }, 40);
+      b.mark(`p${e.plant}`, 'grow', 280, 220);
+      b.switchAt(300);
+      return;
+    }
+    case 'plantCovers': {
+      b.mark(`p${e.plant}`, 'gain', 0, 240);
+      return;
+    }
+    case 'plantDied': {
+      const where = pin(at.plant(e.plant));
+      const why = e.reason === 'food' ? 'Нет еды' : e.reason === 'host' ? 'Хозяин погиб' : 'Съело ядовитое';
+      b.mark(`p${e.plant}`, 'wither', 0, 720);
+      b.fx({ kind: 'floater', at: where, text: `${PLANTS[e.kind].name}: ${why}`, tone: 'bad', ms: 800 });
+      b.switchAt(700);
+      b.fx({ kind: 'fly', body: 'plant', plant: e.kind, from: where, to: pin(at.plantDeck, at.deck), ms: 240, size: 60, endScale: 0.4, arc: 20 }, 680);
+      return;
+    }
+    case 'specDropped': {
+      const owner = prev.animals[e.animal]?.owner ?? me;
+      b.mark(`t${e.card}`, 'tearing', 0, 600);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `«${TRAITS[e.trait].name}» — в снос: растения нет`, tone: 'info', trait: e.trait, ms: 850 });
+      b.fx({ kind: 'fly', body: 'trait', trait: e.trait, from: pin(at.trait(e.card), at.animal(e.animal)), to: at.discard(owner), ms: 480, size: 60, endScale: 0.4, arc: 60 }, 360);
+      b.switchAt(420);
+      return;
+    }
+    case 'cover': {
+      // the green token goes from the plant to the animal
+      b.hide(`c${e.animal}`);
+      b.fx({ kind: 'fly', body: 'token', color: 'green', from: pin(at.plantCover(e.plant), at.plant(e.plant)), to: at.animalArt(e.animal), ms: 560, size: 28, arc: 60 });
+      b.reveal(`c${e.animal}`, 550);
+      b.mark(`a${e.animal}`, 'gain', 540, 240);
+      return;
+    }
+    case 'plantIgnored': {
+      b.mark(`a${e.animal}`, 'glow', 0, 800);
+      b.mark(`p${e.plant}`, 'gain', 0, 400);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `Не замечает: ${plantIgnoreName(e.what)}`, tone: 'trait', trait: next.animals[e.animal]?.traits.some((t) => t.plant !== undefined) ? 'specA' : 'intellect', ms: 850 });
+      return;
+    }
+    case 'plantAttack': {
+      const pl = plantOf(prev, e.plant) ?? plantOf(next, e.plant);
+      const ta = prev.animals[e.target] ?? next.animals[e.target];
+      if (pl && ta) b.fx({ kind: 'panel', panel: { view: prev, me, t: 'plantAttack', plant: pl, name: b.plant(e.plant), target: ta, counter: e.counter, ignore: e.ignore, labels: labelsOf(b, [ta.id]) }, ms: 1900 });
+      b.mark(`p${e.plant}`, 'lunge', 0, 650);
+      b.fx({ kind: 'arrow', from: at.plantArt(e.plant), to: at.animal(e.target), tone: 'attack', ms: 1150 });
+      b.mark(`a${e.target}`, 'shake', 450, 500);
+      b.fx({ kind: 'floater', at: at.animal(e.target), text: e.counter ? 'Контратака!' : 'Атака!', tone: 'hunt', trait: 'carnivorous', ms: 900 }, 300);
+      if (e.ignore) {
+        const cid = traitCard(prev, e.target, e.ignore);
+        if (cid !== undefined) b.mark(`t${cid}`, 'ignored', 0, 2000);
+      }
+      return;
+    }
+    case 'drugged': {
+      b.mark(`a${e.animal}`, 'glow', 0, 800);
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: `${plantSideName('officinalis')}: свойства уснули`, tone: 'trait', ms: 950 });
+      return;
+    }
+    case 'honey': {
+      // a card goes from the fuller hand: mine lands on its place, the others' only say how many
+      const from = pin(at.seatHand(e.from), seatOf(e.from));
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: 'Медонос: карта!', tone: 'good', ms: 800 });
+      if (e.by === me) {
+        const had = new Set(prev.players.find((p) => p.id === me)?.hand ?? []);
+        const fresh = (next.players.find((p) => p.id === me)?.hand ?? []).filter((c) => !had.has(c));
+        for (const cid of fresh) {
+          b.hide(`h${cid}`);
+          b.fx({ kind: 'fly', body: 'back', from, to: at.hand(cid), ms: 520, size: 60, endScale: 1.1, arc: 50 }, 200);
+          b.reveal(`h${cid}`, 710, 'arrive');
+        }
+      } else b.fx({ kind: 'fly', body: 'back', from, to: at.seatHand(e.by), ms: 520, size: 44, endScale: 0.7, arc: 50 }, 200);
+      return;
+    }
+    case 'parasiteFed': {
+      b.fx({ kind: 'fly', body: 'token', color: 'red', from: pin(at.plantToken(e.host), at.plant(e.host)), to: at.plantFood(e.plant), ms: 520, size: 20, arc: 40 });
+      b.switchAt(500);
+      b.mark(`p${e.plant}`, 'grow', 480, 240);
+      return;
+    }
+    case 'anglerPlant': {
+      b.fx({ kind: 'floater', at: at.animal(e.animal), text: e.ok ? 'Удильщик хватает фишку!' : 'Не дотянулся', tone: e.ok ? 'good' : 'bad', trait: 'anglerfish', ms: 1200 });
+      b.mark(`p${e.plant}`, e.ok ? 'gain' : 'lunge', 200, 500);
       return;
     }
     // ------------------------------------------------------------------------------- «Континенты»

@@ -7,8 +7,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CARD_DEFS, TRAITS, type Cid, type Intent, type PlayerView } from '@evo/engine';
 import { useDirector } from '../director/director';
-import { CardFace, CardHead, TraitButton } from './Cards';
-import { AnimalButtons, chooseSide } from './CardPreview';
+import { CardFace, CardHead, PlantHead, TraitButton } from './Cards';
+import { AnimalButtons, PlantButton, chooseSide } from './CardPreview';
+import { plantSideName } from './plants';
 import { select } from './select';
 
 export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; selected: Cid | null; cardW: number; touch: boolean; row?: boolean }) {
@@ -63,7 +64,7 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
       <div className="hand row" data-seat-hand={props.me}>
         {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто'}</div>}
         {cards.map((cid) => {
-          const playable = legal.some((x) => (x.t === 'playAnimal' || x.t === 'playTrait') && x.cid === cid);
+          const playable = legal.some((x) => (x.t === 'playAnimal' || x.t === 'playTrait' || x.t === 'playPlantTrait') && x.cid === cid);
           return (
             <div
               key={cid}
@@ -87,7 +88,7 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
         {n === 0 && <div className="hand-empty">{view.phase === 'gameOver' ? 'Игра окончена' : 'В руке пусто — новые карты придут в конце хода'}</div>}
         {cards.map((cid, i) => {
           const def = CARD_DEFS[view.cards[cid]];
-          const playable = legal.some((x) => (x.t === 'playAnimal' || x.t === 'playTrait') && x.cid === cid);
+          const playable = legal.some((x) => (x.t === 'playAnimal' || x.t === 'playTrait' || x.t === 'playPlantTrait') && x.cid === cid);
           const sel = props.selected === cid;
           const open = peek === cid && !props.touch;
           const last = i === n - 1;
@@ -100,19 +101,19 @@ export function Hand(props: { view: PlayerView; me: string; legal: Intent[]; sel
               onPointerEnter={(e) => e.pointerType !== 'touch' && enter(cid)}
               onPointerLeave={(e) => e.pointerType !== 'touch' && leave(cid)}
             >
-              <div className="hand-face" onClick={() => zoom(cid)} title={def ? def.traits.map((t) => TRAITS[t].name).join(' / ') : ''}>
+              <div className="hand-face" onClick={() => zoom(cid)} title={def ? [...(def.plant ? [plantSideName(def.plant)] : []), ...def.traits.map((t) => TRAITS[t].name)].join(' / ') : ''}>
                 {!def ? null : last ? (
                   <CardFace def={view.cards[cid]} w={cardW} />
                 ) : (
                   // a card under the next one: only its top shows — the header and, for two traits, the second one
-                  <div className={`pc ctop ${def.traits.length > 1 ? 'two' : 'one'} ${cardW >= 124 ? 'md' : 'sm'}`}>
-                    <CardHead trait={def.traits[0]} />
-                    {def.traits[1] && (
+                  <div className={`pc ctop ${(def.plant ? def.traits[0] : def.traits[1]) ? 'two' : 'one'} ${cardW >= 124 ? 'md' : 'sm'}`}>
+                    {def.plant ? <PlantHead side={def.plant} /> : <CardHead trait={def.traits[0]} />}
+                    {(def.plant ? def.traits[0] : def.traits[1]) && (
                       <>
                         <div className="pc-or">
                           <span>или</span>
                         </div>
-                        <CardHead trait={def.traits[1]} />
+                        <CardHead trait={def.plant ? def.traits[0] : def.traits[1]} />
                       </>
                     )}
                   </div>
@@ -136,7 +137,8 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
   const animalWays = p.legal.filter((x) => x.t === 'playAnimal' && x.cid === p.cid);
   // (Continents: one row of buttons per continent with its name above, plus their title)
   const animalRows = animalWays.some((x) => x.t === 'playAnimal' && x.loc) ? new Set(animalWays.map((x) => (x.t === 'playAnimal' ? x.loc : ''))).size * 1.4 + 0.5 : animalWays.length;
-  const nBtn = sides.filter((s) => s.ok).length + animalRows + 1;
+  const onPlant = p.legal.some((x) => x.t === 'playPlantTrait' && x.cid === p.cid) ? 1 : 0;
+  const nBtn = sides.filter((s) => s.ok).length + animalRows + onPlant + 1;
   // as big as the window allows: the card and its buttons stay on screen at 1280×720
   const peekW = Math.round(Math.max(190, Math.min(260, (innerHeight - 70 - nBtn * 46 - 24) / 1.38)));
   useLayoutEffect(() => {
@@ -176,6 +178,7 @@ function Peek(p: { cid: Cid; view: PlayerView; legal: Intent[]; playable: boolea
       </div>
       <div className="hpeek-btns">
         <AnimalButtons cid={p.cid} legal={p.legal} className="btn hpeek-btn" onDone={p.onDone} />
+        <PlantButton cid={p.cid} side={def.plant} legal={p.legal} className="btn hpeek-btn" onDone={p.onDone} />
         {sides
           .filter((s) => s.ok)
           .map((s) => (

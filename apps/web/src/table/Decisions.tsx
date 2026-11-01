@@ -2,13 +2,15 @@
 // turning up an Anglerfish), the Ambush window and the Intellect choice. Every trait choice is a button in the
 // trait's colour with its picture; the ignore choices show the traits of the animal they are about.
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { LOC_NAMES, TRAITS, pendingAttack, type Cid, type Intent, type PlayerView, type TraitId } from '@evo/engine';
+import { LOC_NAMES, PLANT_TRAITS, TRAITS, pendingAttack, type Cid, type Intent, type PlantBar, type PlantIgnore, type PlayerView, type TraitId } from '@evo/engine';
 import { director } from '../director/director';
 import { TraitPic } from '../art/print';
 import { AnimalCard } from './AnimalCard';
 import { LOC_IN, LOC_TO } from './Banks';
 import { CardFace, TraitButton } from './Cards';
-import { Avatar } from './players';
+import { PlantCard } from './PlantCard';
+import { plantOf } from './plants';
+import { Avatar, whoName } from './players';
 import { cancel } from './select';
 
 export const act = (i: Intent) => {
@@ -43,7 +45,7 @@ const traitless = (view: PlayerView, id: Cid) => {
 type DefendIntent = Extract<Intent, { t: 'defend' }>;
 type Props = { view: PlayerView; legal: Intent[]; me: string; label: (c: Cid) => string; clock: ReactNode };
 
-const ORDER: DefendIntent['choice'][] = ['angler', 'running', 'mimicry', 'shell', 'ink', 'tailLoss', 'accept'];
+const ORDER: DefendIntent['choice'][] = ['angler', 'anglerPlant', 'running', 'mimicry', 'shell', 'ink', 'tailLoss', 'accept'];
 
 /** How long «защититься нечем» waits before it answers itself. */
 export const AUTO_MS = 2500;
@@ -52,12 +54,15 @@ export const AUTO_MS = 2500;
 function Head(p: { view: PlayerView; me: string; from?: Cid; to?: Cid; avatar?: string; kicker: string; title: string; prompt: string; label: (c: Cid) => string }) {
   const a = p.from !== undefined ? p.view.animals[p.from] : undefined;
   const b = p.to !== undefined ? p.view.animals[p.to] : undefined;
+  // a carnivorous plant is the attacker: `from` is minus its id
+  const plant = p.from !== undefined && p.from < 0 ? plantOf(p.view, -p.from) : undefined;
   return (
     <div className="dp-head">
       <div className="dp-identity">
         {p.avatar && <Avatar v={p.view} pid={p.avatar} size={44} me={p.me} />}
         <div className="dp-duel">
           {a && <AnimalCard a={a} view={p.view} label={p.label(a.id)} size="sm" mine={a.owner === p.me} still />}
+          {plant && <PlantCard plant={plant} view={p.view} still />}
           <span className="dp-duel-arrow">➜</span>
           {b && <AnimalCard a={b} view={p.view} label={p.label(b.id)} size="sm" mine={b.owner === p.me} still />}
         </div>
@@ -82,12 +87,15 @@ export function Defence(props: Props) {
   const defs = legal.filter((i): i is DefendIntent => i.t === 'defend');
   const tails = defs.filter((i): i is Extract<DefendIntent, { choice: 'tailLoss' }> => i.choice === 'tailLoss');
   const anglerIntents = defs.filter((i): i is Extract<DefendIntent, { choice: 'angler' }> => i.choice === 'angler');
-  const anglers = [...new Set(anglerIntents.map((i) => i.angler))];
+  // a plant attacks: the Anglerfish reaches for its token, ignoring a bar of the plant
+  const reachIntents = defs.filter((i): i is Extract<DefendIntent, { choice: 'anglerPlant' }> => i.choice === 'anglerPlant');
+  const anglers = [...new Set([...anglerIntents, ...reachIntents].map((i) => i.angler))];
   const accept = defs.find((i) => i.choice === 'accept');
   const mimic = defs.some((i) => i.choice === 'mimicry');
   // «Время летать»: an attack on an animal without traits always waits for its owner (so nobody can tell where the
   // Anglerfish are) — with nothing to do, a compact notice that answers itself after a moment
   const bluff = (view.sets ?? []).includes('fly') && traitless(view, atk.target);
+  const byPlant = atk.plant !== undefined;
   const auto = bluff && !!accept && defs.length === 1;
   useEffect(() => {
     if (!auto || !accept) return;
@@ -95,7 +103,7 @@ export function Defence(props: Props) {
     return () => clearTimeout(t);
   }, [auto, accept]);
   const reveal = (id: Cid) => {
-    const opts = anglerIntents.filter((i) => i.angler === id);
+    const opts = [...anglerIntents, ...reachIntents].filter((i) => i.angler === id);
     if (opts.length === 1) act(opts[0]);
     else setAngler(id);
   };
@@ -127,7 +135,7 @@ export function Defence(props: Props) {
   }
 
   // an animal without traits: the same compact notice whether or not there is an Anglerfish (only its button differs)
-  if (bluff && defs.every((i) => i.choice === 'accept' || i.choice === 'angler')) {
+  if (bluff && defs.every((i) => i.choice === 'accept' || i.choice === 'angler' || i.choice === 'anglerPlant')) {
     const self = anglers.includes(atk.target) && !accept;
     return (
       <>
@@ -181,6 +189,8 @@ export function Defence(props: Props) {
                   Чернильное облако
                 </TraitButton>
               );
+            case 'anglerPlant':
+              return null;
             case 'tailLoss': {
               // each choice in the colour and with the picture of the trait it gives up
               const t = traitOf(i.card) ?? 'tailLoss';
@@ -207,7 +217,7 @@ export function Defence(props: Props) {
       {(mimic || tails.length > 0) && (
         <div className="dp-hint">
           {mimic ? 'Мимикрия: можно ткнуть в подсвеченное животное на столе. ' : ''}
-          {tails.length > 0 ? 'Отбросив свойство, животное выживет, а хищник получит 1 синюю фишку.' : ''}
+          {tails.length > 0 ? (byPlant ? 'Отбросив свойство, животное выживет, а растение получит 1 красную фишку.' : 'Отбросив свойство, животное выживет, а хищник получит 1 синюю фишку.') : ''}
         </div>
       )}
     </>
@@ -350,6 +360,116 @@ export function Regenerate(props: Props) {
         ))}
       </div>
       <div className="dp-hint">Карта ляжет рубашкой вверх под свойства съеденного: её свойства в игре не участвуют.</div>
+    </>
+  );
+}
+
+/** A carnivorous plant strikes back: I am the player to the right, which defence of the animal does it ignore? */
+export function CounterPick(props: Props) {
+  const { view, legal, label } = props;
+  const d = view.pending?.kind === 'counter' ? view.pending : null;
+  if (!d) return null;
+  const intents = legal.filter((i): i is Extract<Intent, { t: 'counterIgnore' }> => i.t === 'counterIgnore');
+  return (
+    <>
+      <Head view={view} me={props.me} from={-d.plant} to={d.target} avatar={view.animals[d.target]?.owner} kicker="Твой выбор · ты справа" title="Контратака" prompt={`${label(-d.plant)} бьёт ${label(d.target)}. Какое свойство оно не заметит?`} label={label} />
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        <IgnorePick options={intents.map((i) => i.trait)} none="" onPick={(ig) => act(intents.find((i) => i.trait === ig)!)} />
+      </div>
+    </>
+  );
+}
+
+/** Honey plant: several players hold more cards than I do: whose hand I draw a random card from. */
+export function HoneyPick(props: Props) {
+  const { view, legal } = props;
+  const intents = legal.filter((i): i is Extract<Intent, { t: 'honeyFrom' }> => i.t === 'honeyFrom');
+  return (
+    <>
+      <div className="dp-head">
+        <span className="dp-icon">
+          <img className="trait-pic dp-pic" src="/cards/plants/traits/honey.png" alt="" draggable={false} />
+        </span>
+        <div className="dp-text">
+          <div className="dp-turn-label">Твой выбор · питание</div>
+          <h2 className="dp-action">{PLANT_TRAITS.honey.name}</h2>
+          <div className="dp-prompt">У кого вытянуть случайную карту?</div>
+        </div>
+      </div>
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {intents.map((i) => (
+          <button key={i.from} className="btn dp-who" onClick={() => act(i)}>
+            <Avatar v={view} pid={i.from} size={26} me={props.me} /> {whoName(view, i.from, props.me)} · {view.players.find((p) => p.id === i.from)?.handCount}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Plants with the Continents: both continents hold as many plants, the First player says where new ones start. */
+export function GrowFirst(props: Props) {
+  const intents = props.legal.filter((i): i is Extract<Intent, { t: 'growFirst' }> => i.t === 'growFirst');
+  return (
+    <>
+      <div className="dp-head">
+        <div className="dp-text">
+          <div className="dp-turn-label">Твой выбор · фаза роста</div>
+          <h2 className="dp-action">Новые растения</h2>
+          <div className="dp-prompt">На континентах растений поровну. С какого начать?</div>
+        </div>
+      </div>
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {intents.map((i) => (
+          <button key={i.loc} className={`btn loc-btn loc-${i.loc}`} onClick={() => act(i)}>
+            {LOC_NAMES[i.loc]}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const BAR_NAME: Record<PlantBar, string> = { noFruit: 'нет яблока', aquatic: PLANT_TRAITS.aquatic.name, tree: PLANT_TRAITS.tree.name, rootVegetable: PLANT_TRAITS.rootVegetable.name };
+/** The button of what an animal ignores on a plant. */
+const ignoreLabel = (w: PlantIgnore) => (w === 'officinalis' ? `Без действия «${PLANT_TRAITS.officinalis.name}»` : w === 'counter' ? 'Без контратаки' : `Обойти: ${BAR_NAME[w]}`);
+
+/** Intellect or Specialization: the plant is picked; the ways this animal may take its token. */
+export function PlantIgnoreStep(props: Props & { animal: Cid; plant: number }) {
+  const { view, label } = props;
+  const opts = props.legal.filter((i): i is Extract<Intent, { t: 'takePlantFood' }> => i.t === 'takePlantFood' && i.animal === props.animal && i.plant === props.plant);
+  const bound = view.animals[props.animal]?.traits.some((t) => t.plant !== undefined);
+  const p = plantOf(view, props.plant);
+  return (
+    <>
+      <div className="dp-head">
+        <div className="dp-identity">{p && <PlantCard plant={p} view={view} still />}</div>
+        <div className="dp-text">
+          <div className="dp-turn-label">Твой ход · питание</div>
+          <h2 className="dp-action">{bound ? 'Специализация' : 'Интеллект'}</h2>
+          <div className="dp-prompt">Как {label(props.animal)} берёт еду?{bound ? '' : ' Раз за ход'}</div>
+        </div>
+      </div>
+      {props.clock && <div className="dp-countdown">{props.clock}</div>}
+      <div className="dp-buttons">
+        {opts.map((i) =>
+          i.ignore ? (
+            <TraitButton key={i.ignore} trait={bound ? 'specA' : 'intellect'} onClick={() => act(i)}>
+              {ignoreLabel(i.ignore)}
+            </TraitButton>
+          ) : (
+            <button key="plain" className="btn secondary" onClick={() => act(i)}>
+              {bound ? 'Как обычно' : 'Не тратить Интеллект'}
+            </button>
+          ),
+        )}
+        <button className="btn secondary small" onClick={cancel}>
+          Отмена
+        </button>
+      </div>
     </>
   );
 }

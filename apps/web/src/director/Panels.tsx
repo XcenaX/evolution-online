@@ -10,6 +10,8 @@ import { TraitPic } from '../art/print';
 import { TraitIcon } from '../art/traits';
 import { AnimalCard } from '../table/AnimalCard';
 import { defenceLine } from '../table/animalInfo';
+import { PlantCard } from '../table/PlantCard';
+import { isPlants } from '../table/plants';
 import { colorOf } from '../table/layout';
 import { Avatar, whoName } from '../table/players';
 import { plural } from '../text';
@@ -58,6 +60,21 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
     }
     case 'food': {
       const n = p.view.players.length;
+      if (p.banks && isPlants(p.view))
+        // the food of the continents lies on plants: only the Ocean has a bank, and no dice
+        return {
+          title: 'Корм Океана',
+          tone: 'food',
+          sub: 'В Океане нет растений: животные Океана едят из своего банка',
+          body: (
+            <div className="cp-dice">
+              <motion.b className="cp-total" initial={{ opacity: 0, scale: 2 }} animate={{ opacity: 1, scale: 1 }}>
+                {p.food}
+              </motion.b>
+              <Token color="red" size={38} />
+            </div>
+          ),
+        };
       if (p.banks) {
         // Continents: one roll per location — Laurasia's coloured die, Gondwana's white ones, the Ocean's fixed tokens
         const banks = p.banks;
@@ -143,6 +160,28 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
         foot: <span className={def ? 'cp-def' : ''}>{def ?? 'Защиты нет — спастись нечем'}</span>,
       };
     }
+    case 'plantAttack': {
+      const def = defenceLine(p.target);
+      const who = p.labels[p.target.id] ?? 'животное';
+      return {
+        title: p.counter ? 'Контратака!' : 'Растение нападает!',
+        tone: 'hunt',
+        sub: p.counter ? `${p.name} бьёт ${who}: еда на нём не даётся даром` : `${p.name} нападает на ${who}`,
+        body: (
+          <div className="cp-duel">
+            <div className="cp-animal">
+              <div className="cp-cap">Хищное</div>
+              <PlantCard plant={p.plant} view={p.view} still />
+            </div>
+            <span className="cp-vs">
+              <TraitPic trait="carnivorous" className="cp-fangs" />
+            </span>
+            <Mini a={p.target} p={p} caption="Жертва" />
+          </div>
+        ),
+        foot: <span className={def ? 'cp-def' : ''}>{p.ignore ? `«${TRAITS[p.ignore].name}» не в счёт` : (def ?? 'Защиты нет — спастись нечем')}</span>,
+      };
+    }
     case 'ambush':
       return {
         title: 'Засада!',
@@ -178,7 +217,7 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
     case 'outcome': {
       const t = p.labels[p.target.id] ?? 'животное';
       const res = {
-        eaten: { title: 'Съедено!', tone: 'hunt', sub: `${p.predator ? p.labels[p.predator.id] : 'Хищник'} съедает ${t} и получает 2 синие фишки` },
+        eaten: { title: 'Съедено!', tone: 'hunt', sub: p.plant ? `${p.plantName} съедает ${t} и получает 2 красные фишки` : `${p.predator ? p.labels[p.predator.id] : 'Хищник'} съедает ${t} и получает 2 синие фишки` },
         escaped: { title: 'Убежало!', tone: 'good', sub: `Выпало ${p.roll}: ${t} спасается бегством` },
         caught: { title: 'Не убежало', tone: 'hunt', sub: `Выпало ${p.roll}, а нужно 4–6` },
         tail: { title: 'Хвост отброшен!', tone: 'good', sub: `${t} сбрасывает «${p.trait ? TRAITS[p.trait].name : 'свойство'}» и выживает. Хищнику — 1 синяя` },
@@ -191,6 +230,7 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
         body: (
           <div className="cp-duel small">
             {p.result === 'eaten' && p.predator && <Mini a={p.predator} p={p} />}
+            {p.result === 'eaten' && p.plant && <PlantCard plant={p.plant} view={p.view} still />}
             {p.result === 'eaten' && <span className="cp-vs">➜</span>}
             <div className={p.result === 'eaten' ? 'cp-gone' : ''}>
               <Mini a={p.target} p={p} />
@@ -231,7 +271,7 @@ function Body({ p }: { p: Panel }): { title: string; tone: string; sub?: ReactNo
             {p.dead.length > shown.length && <div className="cp-more">и ещё {p.dead.length - shown.length}</div>}
           </div>
         ) : undefined,
-        foot: <span>Остатки корма пропадают. Голодные и отравленные погибают</span>,
+        foot: <span>{isPlants(p.view) ? 'Голодные и отравленные погибают. Еда на растениях остаётся' : 'Остатки корма пропадают. Голодные и отравленные погибают'}</span>,
       };
     }
     case 'end': {

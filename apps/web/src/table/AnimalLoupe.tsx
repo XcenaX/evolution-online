@@ -20,7 +20,7 @@ interface RectLike {
 }
 
 /** Side facing the screen centre, not covering the animal if possible, clamped to the window (ЭСБМ placeLoupe). */
-function place(card: RectLike, vw: number, vh: number, w: number, h: number, margin = 8, gap = 12) {
+export function place(card: RectLike, vw: number, vh: number, w: number, h: number, margin = 8, gap = 12) {
   const cx = (card.left + card.right) / 2;
   const cy = (card.top + card.bottom) / 2;
   const dx = vw / 2 - cx;

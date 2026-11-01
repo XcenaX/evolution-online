@@ -1,0 +1,177 @@
+/* «Растения»: plants on the table, their strips of trait cards, the band across the table, the printed card of the
+   loupe and the plant sides of the cards. The print: a dark green field with light text (Aquatic blue, the Parasite
+   violet), a green frame (the Carnivorous plant red, the Fungus pink), a dark window for the tokens. */
+
+/* ================================================================ one plant */
+.plant { --pw: 112px; --ink: #125523; --field: #ebf4e3; --win: #125523; position: relative; flex: none; width: var(--pw); display: flex; flex-direction: column; justify-content: flex-end; transition: filter 0.2s; }
+.plant.k-carnivorous { --ink: #d81d26; --field: #fbe6e2; }
+.plant.k-fungi { --ink: #d8808c; --field: #f9d9dc; }
+.plant.k-parasitic { --ink: #732c78; --field: #f0e4f2; --win: #4d1f55; }
+.p-card { position: relative; z-index: 2; display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; background: var(--field); border: 3px solid var(--ink); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); transition: transform 0.3s ease; }
+/* it has attacked this feeding phase: the box says to turn the card */
+.plant.struck .p-card { transform: rotate(-7deg); }
+.p-pic { position: relative; height: calc((var(--pw) - 6px) * 0.56); display: grid; place-items: center; overflow: hidden; }
+.p-art { max-width: 72%; height: 84%; margin-bottom: 12%; object-fit: contain; pointer-events: none; user-select: none; }
+.plant.k-carnivorous .p-art, .plant.k-fungi .p-art { width: 100%; max-width: none; height: 100%; margin: 0; object-fit: cover; }
+.plant.k-parasitic .p-art { height: 74%; }
+.p-apple { position: absolute; left: 3px; top: 2px; width: 19px; height: auto; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.p-covers { position: absolute; right: 2px; top: 2px; display: inline-flex; align-items: center; }
+.p-covers .token + .token { margin-left: -6px; }
+.p-covers b { font-family: var(--font-display); font-weight: 400; font-size: 13px; color: #125523; text-shadow: 0 0 2px #fff; }
+.p-poison { position: absolute; left: 3px; bottom: 19px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; background: #3b2a4a; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); }
+.p-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 3px; text-align: center; font-size: 12.5px; line-height: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0e3f1b; background: rgba(255, 255, 255, 0.78); }
+.plant.k-carnivorous .p-name { color: #8a0f15; }
+.plant.k-parasitic .p-name { color: #4d1f55; }
+/* the dark window of the print: the red tokens lie on it */
+.p-food { flex: none; height: 22px; display: flex; align-items: center; gap: 3px; padding: 0 4px 0 4px; background: var(--win); }
+.p-tokens { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; }
+.p-tokens .token + .token { margin-left: -2px; }
+.p-food > b { flex: none; font-family: var(--font-display); font-weight: 400; font-size: 13px; color: #d9efc9; }
+
+/* the trait cards tucked above it, the newest on top: one line each */
+.p-traits { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 4px; }
+.p-strip { display: flex; align-items: center; gap: 3px; min-width: 0; height: 18px; padding: 0 3px; color: #eaf5dc; background: #125523; border: 1.5px solid #0b3a18; border-bottom: 0; border-radius: 6px 6px 0 0; font-size: 12px; font-weight: 700; line-height: 1; box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.3); }
+.p-strip.aqua { background: #00548c; border-color: #003a63; }
+.p-strip img { flex: none; width: 13px; height: 13px; border-radius: 50%; object-fit: cover; }
+.p-strip span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.p-strip i { font-style: normal; }
+.p-strip.more { justify-content: center; color: #fff3dc; background: linear-gradient(180deg, #5a3d22, #38230f); border-color: #b38b48; }
+
+/* the Parasite stays close to its host */
+.plant.k-parasitic .p-card { box-shadow: -4px 0 0 -1px #732c78, 0 2px 6px rgba(0, 0, 0, 0.5); }
+
+/* targets, as of animals */
+.plant.t-dim { filter: brightness(0.5) saturate(0.55); }
+.plant.t-valid { cursor: pointer; }
+.plant.t-valid .p-card { outline: 3px dashed #ffb02e; outline-offset: 2px; box-shadow: 0 0 18px rgba(255, 176, 46, 0.8); animation: target-maybe 1.4s ease-in-out infinite; }
+.plant.t-valid:hover .p-card { outline-style: solid; }
+.plant.t-valid:hover { z-index: 50; }
+.plant.t-first .p-card, .plant.selected .p-card { outline: 3px solid var(--yellow); outline-offset: 1px; box-shadow: 0 0 22px rgba(255, 210, 58, 0.9); }
+.plant.actionable { cursor: pointer; }
+.plant.actionable .p-card { animation: actionable 1.6s ease-in-out infinite; }
+.plant .a-pick { z-index: 4; top: -9px; }
+
+/* temporary marks */
+.plant.m-arrive { animation: m-arrive 0.45s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.plant.m-gain .p-card { animation: m-gain 0.4s ease-out; }
+.plant.m-grow .p-card { animation: p-grow 0.34s ease-out; }
+@keyframes p-grow { 45% { transform: scale(1.1); box-shadow: 0 0 0 3px #bdf08a, 0 0 22px 6px #7ad04a; } }
+.plant.m-wilt .p-card { animation: p-wilt 0.34s ease-in-out; }
+@keyframes p-wilt { 50% { transform: scale(0.94); filter: saturate(0.4) brightness(0.8); } }
+.plant.m-wither { animation: p-wither 0.72s ease-in forwards; }
+@keyframes p-wither { 0% { filter: none; transform: none; } 45% { filter: grayscale(1) sepia(0.7) brightness(0.7); transform: rotate(-3deg); } 100% { filter: grayscale(1) brightness(0.4); transform: translateY(14px) scale(0.8) rotate(-8deg); opacity: 0.25; } }
+.plant.m-lunge .p-card { animation: p-lunge 0.65s ease-in-out; }
+@keyframes p-lunge { 30% { transform: scale(0.94) rotate(3deg); } 60% { transform: scale(1.14) rotate(-3deg); box-shadow: 0 0 0 3px #ff5a3a, 0 0 24px #ff3a1a; } }
+.plant.m-chomp .p-card { animation: p-chomp 0.7s ease-in-out; }
+@keyframes p-chomp { 0%, 100% { transform: none; } 30%, 60% { transform: scale(1.14); } 45% { transform: scale(1.02); } }
+
+/* ================================================================ a row, a band */
+.plant-row { --row-gap: 8px; position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding-top: 8px; }
+.plant-row .plant + .plant { margin-left: var(--row-gap); }
+.plant-row .plant:hover { z-index: 40; }
+.plant-row.scroll { flex: none; justify-content: flex-start; padding-right: 8px; }
+.pg-empty { align-self: center; margin: auto; font-size: 13px; font-style: italic; color: #d8c7a8; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+
+.board-in.with-plants { grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: 'plants' 'top' 'mid' 'me'; }
+.board-in.with-plants:has(> .mid-row) { grid-template-rows: auto auto 1fr 1fr; }
+.board-in.with-plants:has(> .mid-row.second) { grid-template-rows: auto auto 1fr 1fr 1fr; grid-template-areas: 'plants' 'top' 'mid' 'mid2' 'me'; }
+.plant-band { grid-area: plants; display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.plant-group { flex: 1 1 0; min-width: 0; display: flex; align-items: stretch; gap: 8px; padding: 2px 8px 5px; border-radius: 10px; background: rgba(40, 80, 30, 0.22); box-shadow: inset 0 0 0 1.5px rgba(150, 200, 104, 0.3); }
+.plant-group[class*='loc-'] { background: rgba(var(--loc-rgb), 0.14); box-shadow: inset 0 0 0 1.5px rgba(var(--loc-rgb), 0.42); }
+.pg-head { flex: none; width: 72px; display: grid; align-content: center; gap: 2px; color: #f6e8c6; }
+.pg-head > b { font-family: var(--font-display); font-weight: 400; font-size: 12.5px; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.02em; color: var(--loc-ink, #cfe9b0); overflow-wrap: anywhere; }
+.p-tally { display: grid; gap: 1px; font-size: 13px; line-height: 1.1; }
+.p-tally > span { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+.p-tally b { font-family: var(--font-display); font-weight: 400; font-size: 16px; color: var(--yellow); }
+.p-tally .short b { color: #ff9d8a; }
+.p-tally .token { align-self: center; }
+.table.short .plant-group { padding-bottom: 4px; }
+
+/* a phone: a strip that scrolls sideways */
+.plant-band.strip { width: 100%; overflow-x: auto; scrollbar-width: none; margin-top: 6px; padding-bottom: 2px; }
+.plant-band.strip .plant-group { flex: none; flex-grow: 0 !important; padding: 0 6px 4px; }
+.plant-band.strip .pg-head { width: 58px; }
+.plant-band.strip .pg-head > b { font-size: 11px; }
+.plant-band.strip .plant-row { padding-top: 10px; }
+
+/* the large table of locations: a row under the heads, in the columns of the locations */
+.rb-plants { flex: none; display: grid; gap: 6px; transition: grid-template-columns 0.22s ease; }
+.rb-plant-cell { min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 1px 4px 4px; overflow: hidden; border-radius: 8px; background: rgba(var(--loc-rgb), 0.12); }
+.rb-plant-cell.loc-ocean { align-items: center; }
+.rb-plant-cell:hover { overflow: visible; }
+
+/* the location's head: no dice, no tray of cubes */
+.rb-head .lbank .bank-count { font-size: 21px; }
+
+/* ================================================================ animal states */
+.a-cover { position: absolute; z-index: 3; left: 3px; bottom: 3px; display: grid; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.animal.mini .a-cover { left: -2px; top: -3px; bottom: auto; }
+.a-para.a-drug { left: auto; right: 3px; background: rgba(30, 95, 60, 0.94); box-shadow: 0 0 0 1px #0b3a18, 0 0 10px rgba(150, 240, 150, 0.5); }
+.a-para.a-drug img { border-radius: 50%; }
+.animal.drugged .a-liz { filter: hue-rotate(70deg) saturate(0.7); }
+
+/* ================================================================ buttons */
+.btn.act.shelter { color: #123c16; border-color: #2f7d3a; text-shadow: none; background: linear-gradient(180deg, #d4f2bd, #93d47a); box-shadow: 0 3px 0 #1d5a28, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7); }
+.btn.plant-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: #eaf5dc; text-shadow: none; border-color: #0b3a18; background: linear-gradient(180deg, #1f7434, #125523); box-shadow: 0 3px 0 #082c12, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.btn.plant-btn.tone-aqua { border-color: #003a63; background: linear-gradient(180deg, #0a6cae, #00548c); box-shadow: 0 3px 0 #002a48, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.btn.plant-btn.tone-para { border-color: #4d1f55; background: linear-gradient(180deg, #8b3c91, #732c78); box-shadow: 0 3px 0 #3a1640, 0 4px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.btn.plant-btn .btn-pic { flex: none; height: 1.55em; width: 1.55em; margin: -4px 0; border-radius: 50%; object-fit: cover; }
+.btn.plant-btn .btn-label { min-width: 0; }
+.dp-who { display: inline-flex; align-items: center; gap: 8px; }
+.dp-identity .plant { --pw: 104px; }
+.dp-duel .plant { --pw: 96px; }
+.dp-duel .plant .p-traits { display: none; }
+.dp-icon .token { display: block; }
+
+/* ================================================================ the plant side of a card */
+.tone-leaf { --pf: #125523; --pf2: #0d4019; --pink: #eaf5dc; --pen: #bfe0a6; }
+.tone-aqua { --pf: #00548c; --pf2: #003f6a; --pink: #dff1fd; --pen: #a8dcf7; }
+.tone-para { --pf: #732c78; --pf2: #58205c; --pink: #f3e6f5; --pen: #d9b8df; }
+.pc-half.pc-plant { background: var(--pf); color: var(--pink); }
+.pc-head:is(.tone-leaf, .tone-aqua, .tone-para) { background: var(--pf2); color: var(--pink); }
+.pc-head:is(.tone-leaf, .tone-aqua, .tone-para) .pc-en { color: var(--pen); }
+.pc-plant .pc-art .trait-pic { border-radius: 50%; }
+.pc-plant .pc-text { color: var(--pink); }
+.pc.one .pc-plant { flex: 1 1 auto; }
+/* a large card: the whole print */
+.pc-print { width: 100%; height: 100%; display: grid; place-items: center; }
+.pc-print img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: calc(var(--cw) * 0.07); box-shadow: 0 0 0 1px #000, 0 3px 10px rgba(0, 0, 0, 0.6); }
+.tline:is(.tone-leaf, .tone-aqua, .tone-para) { background: linear-gradient(90deg, var(--pf) 0 56px, #eef3e3 56px); }
+.tline:is(.tone-leaf, .tone-aqua, .tone-para) .tline-pic { width: 42px; height: 42px; margin-left: 2px; border-radius: 50%; }
+.tline:is(.tone-leaf, .tone-aqua, .tone-para) .tline-name { color: var(--pf); }
+
+/* ================================================================ the printed card */
+.pcard { position: relative; flex: none; border-radius: calc(var(--pcw) * 0.03); box-shadow: 0 0 0 1px #000, 0 10px 30px rgba(0, 0, 0, 0.7); overflow: hidden; background: #125523; }
+.pcard-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.pcard-tokens { position: absolute; left: 6%; right: 48%; top: 14%; bottom: 12%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: calc(var(--pcw) * 0.01); }
+/* the Liana and the Parasite: no print in the rules, drawn the same way */
+.pcard.drawn { background: #ebf4e3; border: calc(var(--pcw) * 0.018) solid #125523; }
+.pcard.drawn.k-parasitic { background: #f0e4f2; border-color: #732c78; }
+.pcard-drawn-window { position: absolute; left: 3%; right: 46%; top: 8%; bottom: 8%; border-radius: calc(var(--pcw) * 0.02); background: #125523; }
+.pcard.k-parasitic .pcard-drawn-window { background: #4d1f55; }
+.pcard-side { position: absolute; left: 57%; right: 3%; top: 8%; bottom: 8%; display: flex; flex-direction: column; gap: 2px; color: #125523; line-height: 1.1; }
+.pcard.k-parasitic .pcard-side { color: #4d1f55; }
+.pcard-side b { font-size: calc(var(--pcw) * 0.036); }
+.pcard-side span { font-size: calc(var(--pcw) * 0.034); }
+.pcard-side p { margin: 4px 0 0; padding-right: 22%; font-size: calc(var(--pcw) * 0.03); line-height: 1.15; }
+.pcard-art { position: absolute; right: 3%; bottom: 7%; height: 54%; max-width: 24%; object-fit: contain; }
+.pcard-apple { position: absolute; left: 5%; top: 11%; width: 8%; }
+.ploupe { flex-direction: column; align-items: stretch; gap: 8px; }
+.ploupe .aloupe-panel { width: auto; padding: 9px 12px 10px; gap: 5px; }
+.ploupe-grow { color: #1d5a28; }
+.plant-sheet .pcard { justify-self: center; }
+.plant-sheet .azoom-text { color: #2b1a0e; }
+.plant-sheet .zoom-actions { display: grid; grid-template-columns: 1fr; width: 100%; }
+
+/* ================================================================ the piles and the reference */
+.plant-pile { background: #125523; }
+.plant-pile img { width: 100%; height: 100%; object-fit: contain; }
+.pile-card.plant-pile { border-radius: 6px; overflow: hidden; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7); }
+.tbc-card.plant-pile { background: #2a5a2a; }
+.sets-tag.plants { background: #2c6a34; color: #eaf5dc; }
+.book-plants { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 12px; margin-bottom: 8px; border-radius: 12px; background: #0b5a2a; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.5); }
+.book-plant { width: 100%; display: block; }
+.book-plant.drawn { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; color: #125523; background: #ebf4e3; font-size: 13px; line-height: 1.2; }
+.book-plant.drawn > img { flex: none; width: 74px; height: 92px; object-fit: contain; }
+.book-plant.drawn p { margin: 2px 0; }
+.book-group.off .book-plants { opacity: 0.6; }

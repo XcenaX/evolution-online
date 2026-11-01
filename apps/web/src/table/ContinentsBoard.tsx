@@ -5,12 +5,15 @@
 // a card there shows the loupe. The whole board scales to fit the window, so the text grows with the cards.
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { LOCS, need, type Animal, type Loc, type PlayerView, type Remnant } from '@evo/engine';
+import { LOCS, LOC_NAMES, need, type Animal, type Loc, type PlayerView, type Remnant } from '@evo/engine';
 import { useDirector } from '../director/director';
+import { Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
 import { AnimalCard, type TargetState } from './AnimalCard';
 import { AnimalRow } from './AnimalRow';
 import { Bank } from './Banks';
+import { PlantRow, type PlantUi } from './PlantCard';
+import { foodOn, isPlants, plantsOf } from './plants';
 import { colorOf, opponentsOf } from './layout';
 import { loupe } from './loupeStore';
 import { rowPairs, type AnimalPairs } from './pairs';
@@ -52,6 +55,8 @@ export interface BoardProps {
   hunt: Loc | null;
   /** Something on the table is to be picked: nothing floats over it. */
   picking: boolean;
+  /** «Растения»: how the plants look and answer now. */
+  plantUi: PlantUi;
   /** One of my animals, as the table draws it. */
   myCard(a: Animal, pairs: AnimalPairs, zi: number, stackRows: number): ReactNode;
   remnant(r: Remnant, stackRows: number): ReactNode;
@@ -140,10 +145,22 @@ function Head({ view, loc, open, narrow, onClick }: { view: PlayerView; loc: Loc
   const wanted = animals.reduce((n, a) => n + (a.hibernating ? 0 : Math.max(0, need(a) - a.food)), 0);
   const hunters = animals.filter((a) => a.traits.some((t) => t.trait === 'carnivorous')).length;
   const feeding = view.phase === 'feeding';
-  const food = view.feeding.banks?.[loc] ?? 0;
+  // with the Plants the food of a continent lies on its plants (only the Ocean keeps its bank)
+  const onPlants = isPlants(view) && loc !== 'ocean';
+  const food = onPlants ? foodOn(view, loc) : (view.feeding.banks?.[loc] ?? 0);
   return (
     <div className={`rb-head loc-${loc} ${open ? 'open' : ''} ${narrow ? 'narrow' : ''} ${feeding && view.feeding.loc === loc ? 'here' : ''}`} role="button" onClick={onClick}>
-      <Bank view={view} loc={loc} size="bar" />
+      {onPlants ? (
+        <div className={`lbank loc-${loc} on ${feeding && view.feeding.loc === loc ? 'here' : ''}`} data-tip={`${LOC_NAMES[loc]}: на растениях ${food} еды`}>
+          <small className="lbank-name">{LOC_NAMES[loc]}</small>
+          <span className="lbank-body">
+            <Token color="red" size={14} />
+            <b className="bank-count">{food}</b>
+          </span>
+        </div>
+      ) : (
+        <Bank view={view} loc={loc} size="bar" />
+      )}
       <span className="rb-stats">
         <span className={`rb-need ${feeding && wanted > food ? 'short' : ''}`} data-tip="Сколько еды нужно, чтобы наелись все животные локации (без запаса жира)">
           нужно <b>{wanted}</b>
@@ -192,7 +209,8 @@ export function ContinentsBoard(p: BoardProps) {
     fit();
     void document.fonts?.ready.then(fit);
   }, [vw, vh, view.turn]);
-  const content = `${view.links.length}|${Object.values(view.animals).map((a) => a?.traits.length ?? 0).join()}`;
+  const plants = view.plants?.table ?? [];
+  const content = `${view.links.length}|${Object.values(view.animals).map((a) => a?.traits.length ?? 0).join()}|${plants.length}|${plants.map((x) => x.traits.length).join()}|${view.plants?.links.length ?? 0}`;
   useLayoutEffect(() => {
     if (overflows()) fit();
   }, [content]);
@@ -252,6 +270,17 @@ export function ContinentsBoard(p: BoardProps) {
           <Head key={loc} view={view} loc={loc} open={wide === loc} narrow={!!wide && wide !== loc} onClick={() => !hunt && setOpen(open === loc ? null : loc)} />
         ))}
       </div>
+      {/* the plants of each location in its column; they are nobody's: no plate */}
+      {isPlants(view) && (
+        <div className="rb-plants" style={{ gridTemplateColumns: cols }}>
+          <span />
+          {LOCS.map((loc) => (
+            <div key={loc} className={`rb-plant-cell loc-${loc}`}>
+              {loc === 'ocean' ? <span className="pg-empty">в Океане растений нет</span> : <PlantRow view={view} plants={plantsOf(view, loc)} ui={p.plantUi} empty={<span className="pg-empty">нет растений</span>} />}
+            </div>
+          ))}
+        </div>
+      )}
       <div ref={rows} className="rb-rows">
         {opponentsOf(view)
           .filter((pid) => pid !== me)

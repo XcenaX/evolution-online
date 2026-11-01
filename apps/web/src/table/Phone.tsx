@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LOCS, need, pendingAttack, type Animal, type Cid, type Intent, type Loc, type PlayerView } from '@evo/engine';
 import { isContinents } from './Banks';
+import { Shelter } from '../art/bits';
 import { LIZARD } from '../art/print';
 import { TraitIcon } from '../art/traits';
 import { director, useDirector, type PhaseShown, type Speed } from '../director/director';
@@ -14,6 +15,8 @@ import { TraitLine } from './Cards';
 import { PHASE_SHORT } from './Center';
 import { colorOf } from './layout';
 import { inviteLink } from '../online/session';
+import { PlantSheetBody } from './PlantCard';
+import { plantOf } from './plants';
 import { Avatar, seatStatus, whoName, type QueueItem } from './players';
 import { liveScore } from './score';
 import { SeatDetails } from './SeatExpanded';
@@ -170,6 +173,11 @@ function MiniAnimal({ a, view, target, onTap }: { a: Animal; view: PlayerView; t
         <span className="mini-food a-food">
           {a.hibernating ? '✓' : `${Math.min(a.food, need(a))}/${need(a)}`}
         </span>
+        {a.cover && (
+          <span className="a-cover">
+            <Shelter size={14} />
+          </span>
+        )}
       </span>
       <span className="mini-traits">
         {[...links.map((l) => l.trait), ...a.traits.map((t) => t.trait)].slice(0, 8).map((t, i) => (
@@ -248,6 +256,21 @@ export function OppSheet({ view, pid, me, actor, item, onClose }: { view: Player
       <div className="sheet-body">
         <SeatDetails view={view} pid={pid} me={me} actor={actor} item={item} />
       </div>
+    </Sheet>
+  );
+}
+
+/** Phones: a plant in a sheet, its actions if any. */
+export function PlantSheet({ view, id, legal, onClose }: { view: PlayerView; id: number; legal: Intent[]; onClose(): void }) {
+  const name = useDirector((s) => s.plantNames[id]);
+  const plant = plantOf(view, id);
+  useEffect(() => {
+    if (!plant) onClose();
+  }, [plant, onClose]);
+  if (!plant) return null;
+  return (
+    <Sheet title={name ?? 'Растение'} onClose={onClose}>
+      <PlantSheetBody plant={plant} view={view} legal={legal} onClose={onClose} />
     </Sheet>
   );
 }

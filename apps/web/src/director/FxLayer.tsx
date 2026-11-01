@@ -2,10 +2,11 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { LizardBack, TraitPic } from '../art/print';
-import { DieFace, Token } from '../art/bits';
+import { DieFace, Shelter, Token } from '../art/bits';
 import { TraitIcon } from '../art/traits';
-import { TraitCard } from '../table/Cards';
+import { PlantSideCard, TraitCard } from '../table/Cards';
 import { AnimalCard } from '../table/AnimalCard';
+import { plantArt } from '../table/plants';
 import { useDirector, type Fx } from './director';
 import { CenterPanel } from './Panels';
 import { rectOf, resolve, screenCenter, type Pt, type Target } from './dom';
@@ -31,7 +32,13 @@ function Flight({ f }: { f: FxOf<'fly'> }) {
   const size = f.size ?? 40;
   const lift = f.arc ?? Math.min(90, Math.hypot(b.x - a.x, b.y - a.y) * 0.25);
   let body: ReactNode;
-  if (f.body === 'token') body = <Token color={f.color ?? 'red'} size={size} />;
+  if (f.body === 'token') body = f.color === 'green' ? <Shelter size={size} /> : <Token color={f.color ?? 'red'} size={size} />;
+  else if (f.body === 'plant' && f.plant)
+    body = (
+      <div className="fly-plant" style={{ width: size }}>
+        <img src={plantArt(f.plant)} alt="" draggable={false} />
+      </div>
+    );
   else if (f.body === 'trait' && f.trait)
     body = (
       <div className="fly-trait" style={{ width: size }}>
@@ -217,7 +224,7 @@ function Showcase({ f }: { f: FxOf<'showcase'> }) {
       transition={{ duration: d, times: [0, 0.18, 0.7, 1], ease: 'easeInOut' }}
     >
       <div className="fx-center">
-        <TraitCard trait={f.trait} caption={`${f.by}: ${f.pair ? 'парное свойство' : 'свойство'}`} />
+        {f.side ? <PlantSideCard side={f.side} caption={`${f.by}: на растение`} /> : <TraitCard trait={f.trait!} caption={`${f.by}: ${f.pair ? 'парное свойство' : 'свойство'}`} />}
       </div>
     </motion.div>
   );
@@ -287,7 +294,7 @@ function Vanish({ f }: { f: FxOf<'vanish'> }) {
       transition={{ duration: f.ms / 1000, ease: 'easeOut', times: [0, 0.35, 1] }}
     >
       <div className="fx-center">
-        <Token color={f.color} size={15} />
+        {f.color === 'green' ? <Shelter size={18} /> : <Token color={f.color} size={15} />}
       </div>
     </motion.div>
   );

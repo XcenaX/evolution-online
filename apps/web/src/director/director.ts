@@ -3,23 +3,27 @@
 // impact of its effect); when the queue is empty it shows the final view, the legal actions, and tells the
 // source it is idle (local bots move only then).
 import { create } from 'zustand';
-import type { Animal, Cid, GameEvent, Intent, Loc, Pid, PlayerView, TraitId } from '@evo/engine';
+import type { Animal, Cid, GameEvent, Intent, Loc, Pid, Plant, PlantKind, PlayerView, TraitId } from '@evo/engine';
 import { eventBeatMs, type GameUpdate, type ViewFrame } from '@evo/protocol';
 import type { GameSource } from '../source/types';
+import { plantShort, type PlantSide } from '../table/plants';
 import { describe, type LineKind } from '../text';
 import { choreograph } from './choreo';
 import type { Pt, Target } from './dom';
 
 export type Speed = 1 | 2 | 4;
-export type PhaseShown = 'development' | 'food' | 'feeding' | 'extinction' | 'gameOver';
+export type PhaseShown = 'development' | 'food' | 'feeding' | 'extinction' | 'growth' | 'gameOver';
 
 export type FxSpec =
   | { kind: 'banner'; text: string; sub?: string; tone: 'turn' | 'phase' | 'last' | 'end'; phase?: PhaseShown; ms: number }
   | {
       kind: 'fly';
-      body: 'back' | 'token' | 'trait';
-      color?: 'red' | 'blue' | 'yellow';
+      body: 'back' | 'token' | 'trait' | 'plant';
+      /** `green`: the shelter token of the Plants. */
+      color?: 'red' | 'blue' | 'yellow' | 'green';
       trait?: TraitId;
+      /** `plant`: the kind of plant card that flies. */
+      plant?: PlantKind;
       from: Target;
       to: Target;
       ms: number;
@@ -31,12 +35,13 @@ export type FxSpec =
   | { kind: 'floater'; at: Target; text: string; tone: 'info' | 'good' | 'bad' | 'hunt' | 'food' | 'trait'; trait?: TraitId; ms: number }
   | { kind: 'dice'; values: number[]; total?: number; label: string; at: Target; big?: boolean; result?: 'good' | 'bad'; ms: number }
   | { kind: 'arrow'; from: Target; to: Target; tone: 'attack' | 'mimicry' | 'steal'; ms: number }
-  | { kind: 'showcase'; trait: TraitId; from: Pt; to: Target; by: string; pair: boolean; ms: number }
+  /** `side` instead of `trait`: the plant side of a card, played on a plant. */
+  | { kind: 'showcase'; trait?: TraitId; side?: PlantSide; from: Pt; to: Target; by: string; pair: boolean; ms: number }
   | { kind: 'poof'; at: Target; ms: number }
   /** Ink cloud: a dark puff over an animal. */
   | { kind: 'ink'; at: Target; ms: number }
   /** A food token rising off an animal and fading (food is cleared at the end of a turn). */
-  | { kind: 'vanish'; at: Pt; color: 'red' | 'blue'; ms: number }
+  | { kind: 'vanish'; at: Pt; color: 'red' | 'blue' | 'green'; ms: number }
   | { kind: 'bite'; at: Target; ms: number }
   | { kind: 'pulse'; from: Target; to: Target; color: string; ms: number }
   /** An animal with all its cards sliding to another place on the table (Continents: to another location). `from` —
@@ -51,11 +56,16 @@ export type Panel = { view: PlayerView; me: Pid } & (
   | { t: 'food'; dice: number[]; food: number; banks?: Record<Loc, number>; diceAt?: { laurasia: number[]; gondwana: number[] } }
   | { t: 'attack'; predator: Animal; target: Animal; labels: Record<Cid, string>; via?: 'ambush' | 'anglerfish' }
   | { t: 'ambush'; predator: Animal; target: Animal; labels: Record<Cid, string> }
+  /** A carnivorous plant attacks or strikes back; `name`: the plant's name on the table. */
+  | { t: 'plantAttack'; plant: Plant; name: string; target: Animal; counter?: boolean; ignore?: TraitId; labels: Record<Cid, string> }
   | { t: 'angler'; angler: Animal; predator: Animal; labels: Record<Cid, string> }
   | {
       t: 'outcome';
       result: 'eaten' | 'escaped' | 'caught' | 'tail' | 'mimicry' | 'shell' | 'ink';
       predator?: Animal;
+      /** A carnivorous plant ate it. */
+      plant?: Plant;
+      plantName?: string;
       target: Animal;
       to?: Animal;
       roll?: number;
@@ -98,6 +108,8 @@ export interface DirectorState {
   current: GameEvent | null;
   log: LogLine[];
   labels: Record<Cid, string>;
+  /** «Растения»: the name of each plant seen so far, the second of a kind with a number. */
+  plantNames: Record<number, string>;
   fx: Fx[];
   marks: Record<string, Mark>;
   /** Things already in the view but not to be shown yet (`a<cid>` animal, `h<cid>` hand card). */
@@ -127,6 +139,7 @@ const initial = (): Omit<DirectorState, 'speed'> => ({
   current: null,
   log: [],
   labels: {},
+  plantNames: {},
   fx: [],
   marks: {},
   hidden: {},
@@ -148,6 +161,7 @@ let epoch = 0;
 let timers: ReturnType<typeof setTimeout>[] = [];
 let uid = 1;
 let counters: Record<string, number> = {};
+let plantCounters: Record<string, number> = {};
 /** Set after sending an intent until the next update arrives (no double clicks). */
 let sent = false;
 
@@ -168,8 +182,24 @@ function cancelAll() {
 
 const nameOf = (v: PlayerView | null, pid: string) => v?.players.find((p) => p.id === pid)?.name ?? pid;
 
+/** Plant names, in the order they were seen: «Злак», then «Злак 2» for the next one of the kind, dead or alive. */
+function ensurePlantNames(v: PlayerView) {
+  let names = get().plantNames;
+  for (const p of v.plants?.table ?? [])
+    if (!names[p.id]) {
+      const n = (plantCounters[p.kind] = (plantCounters[p.kind] ?? 0) + 1);
+      names = { ...names, [p.id]: n > 1 ? `${plantShort(p.kind)} ${n}` : plantShort(p.kind) };
+    }
+  if (names !== get().plantNames) set({ plantNames: names });
+}
+
+const plantNameOf = (id: number) => get().plantNames[id] ?? 'растение';
+/** The name of an animal; a negative id is a carnivorous plant in an attack. */
+const nameOfAnimal = (cid: Cid) => (cid < 0 ? plantNameOf(-cid) : (get().labels[cid] ?? 'животное'));
+
 /** Labels «Ламарк · 2» for animals, in the order they were played; animals seen without the event get the next number. */
 function ensureLabels(v: PlayerView) {
+  ensurePlantNames(v);
   const labels = { ...get().labels };
   let changed = false;
   for (const p of v.players)
@@ -189,14 +219,14 @@ function labelNew(by: string, animal: Cid, v: PlayerView) {
 }
 
 function pushLog(e: GameEvent, v: PlayerView) {
-  const labels = get().labels;
-  const line = describe(e, { who: (pid) => nameOf(v, pid), an: (cid) => labels[cid] ?? 'животное' });
+  const line = describe(e, { who: (pid) => nameOf(v, pid), an: nameOfAnimal, pl: plantNameOf });
   if (!line) return;
   const log = [...get().log, { id: uid++, ...line }];
   set({ log: log.length > 400 ? log.slice(-400) : log });
 }
 
-const phaseOfView = (v: PlayerView): PhaseShown => (v.phase === 'gameOver' ? 'gameOver' : v.phase);
+// (while new plants wait for `growFirst`, the engine's phase is still 'feeding')
+const phaseOfView = (v: PlayerView): PhaseShown => (v.phase === 'gameOver' ? 'gameOver' : v.pending?.kind === 'growFirst' ? 'growth' : v.phase);
 
 // ------------------------------------------------------------------------------------------ frame builder (used by choreo)
 
@@ -207,6 +237,8 @@ export interface Beat {
   /** Name of a player as of the frame. */
   who(pid: string): string;
   label(cid: Cid): string;
+  /** Name of a plant. */
+  plant(id: number): string;
   /** Spawn an effect `at` ms (×1) into the beat; it lives `spec.ms` (×1). */
   fx(spec: FxSpec, at?: number): void;
   mark(key: string, cls: string, at: number, dur: number, extra?: Partial<Mark>): void;
@@ -240,6 +272,7 @@ function playNext() {
   const beatMs = eventBeatMs(frame.e);
   set({ playing: true, idle: false, legal: [], queued: queue.length, current: frame.e });
   if (frame.e.e === 'animalPlayed' || frame.e.e === 'born') labelNew(frame.e.by, frame.e.animal, next);
+  ensurePlantNames(next);
   pushLog(frame.e, next);
 
   let switched = false;
@@ -247,8 +280,7 @@ function playNext() {
     if (switched) return;
     switched = true;
     const e = frame.e;
-    const phase: PhaseShown | null =
-      e.e === 'phase' ? (e.phase === 'growth' ? null : e.phase) : e.e === 'gameOver' ? 'gameOver' : null;
+    const phase: PhaseShown | null = e.e === 'phase' ? e.phase : e.e === 'gameOver' ? 'gameOver' : null;
     set({ view: next, ...(phase ? { phase } : {}) });
     ensureLabels(next);
   };
@@ -258,7 +290,8 @@ function playNext() {
     prev,
     next,
     who: (pid) => (pid === s.me ? 'Ты' : nameOf(next, pid)),
-    label: (cid) => get().labels[cid] ?? 'животное',
+    label: nameOfAnimal,
+    plant: plantNameOf,
     fx: (spec, at = 0) => (at <= 0 ? addFx(spec) : later(at / sp, () => addFx(spec))),
     mark: (key, cls, at, dur, extra) => {
       const m: Mark = { cls, id: uid++, ...extra };
@@ -332,6 +365,7 @@ export const director = {
       final = null;
       lastSeq = -1;
       counters = {};
+      plantCounters = {};
       sent = false;
       source = src;
       set({ ...initial(), me: src.me, mode: src.mode });
@@ -389,6 +423,7 @@ export const director = {
     const v = final?.view ?? get().view;
     for (const f of queue) {
       if (f.e.e === 'animalPlayed' || f.e.e === 'born') labelNew(f.e.by, f.e.animal, f.view);
+      ensurePlantNames(f.view);
       pushLog(f.e, f.view);
     }
     queue = [];

@@ -1,5 +1,6 @@
-// The arrow of an attack waiting for a defence (over everything). Pair traits need no connectors any more: a pair
-// card lies on the gap between two neighbours (AnimalCard / AnimalRow).
+// The arrow of an attack waiting for a defence or a plant's counter-attack waiting for its target trait (over
+// everything). Pair traits need no connectors any more: a pair card lies on the gap between two neighbours
+// (AnimalCard / AnimalRow).
 import { useEffect, useState } from 'react';
 import { pendingAttack, type PlayerView } from '@evo/engine';
 import { ArrowPath } from '../director/FxLayer';
@@ -15,10 +16,12 @@ export function AttackArrow({ view }: { view: PlayerView }) {
     let raf = 0;
     let lastKey = '';
     const tick = () => {
-      const p = pendingAttack(view);
+      const d = view.pending;
+      const p = pendingAttack(view) ?? (d?.kind === 'counter' ? { plant: d.plant, predator: -d.plant, target: d.target } : null);
       let atk: typeof attack = null;
       if (p) {
-        const ra = rectOf(at.animalArt(p.predator));
+        // (a plant's attack: `predator` is no animal)
+        const ra = rectOf(p.plant !== undefined ? at.plantArt(p.plant) : at.animalArt(p.predator));
         const rb = rectOf(at.animalArt(p.target));
         if (ra && rb) atk = { a: { x: ra.left + ra.width / 2, y: ra.top + ra.height / 2 }, b: { x: rb.left + rb.width / 2, y: rb.top + rb.height / 2 } };
       }

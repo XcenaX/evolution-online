@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { Intent, PlayerView } from '@evo/engine';
 import { LizardBack, traitArt } from '../art/print';
 import { DieFace, Token } from '../art/bits';
+import { PLANT_DECK_ART, isPlants } from './plants';
 import { TraitIcon } from '../art/traits';
 import { director, useDirector, type PhaseShown } from '../director/director';
 import { cancel, select, useSel } from './select';
@@ -17,6 +18,7 @@ export const PHASE_TITLE: Record<PhaseShown, string> = {
   food: 'Кормовая база',
   feeding: 'Фаза питания',
   extinction: 'Вымирание',
+  growth: 'Фаза роста',
   gameOver: 'Конец игры',
 };
 
@@ -25,11 +27,12 @@ export const PHASE_SHORT: Record<PhaseShown, string> = {
   food: 'Кормовая база',
   feeding: 'Питание',
   extinction: 'Вымирание',
+  growth: 'Рост',
   gameOver: 'Конец игры',
 };
 
 export function PhaseIcon({ phase, size = 20 }: { phase: PhaseShown; size?: number }) {
-  if (phase === 'development')
+  if (phase === 'development' || phase === 'growth')
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
         <path d="M12 21V11M12 11c0-4 3-7 8-7 0 5-3 7-8 7zM12 14c0-3-2-5-7-5 0 4 2 5 7 5z" fill="#8fe05a" stroke="#2c5a22" strokeWidth="1.2" />
@@ -104,6 +107,20 @@ export function Shells({ view }: { view: PlayerView }) {
   );
 }
 
+/** The plant deck (phones): new plants come from here. */
+function PlantPile({ view }: { view: PlayerView }) {
+  const n = view.plants?.deckCount ?? 0;
+  return (
+    <div className="pile" data-plant-deck data-tip={`В колоде растений ${n} карт`}>
+      <div className="pile-card plant-pile">{n > 0 ? <img src={PLANT_DECK_ART} alt="" draggable={false} /> : <span className="pile-hole" />}</div>
+      <div className="pile-text">
+        <span className="pile-name">Растения</span>
+        <span className="pile-count">{n}</span>
+      </div>
+    </div>
+  );
+}
+
 /** The centre on the table (phones): `inline` puts the queue into the same row (it wraps under when the row is full). */
 export function Center(props: { view: PlayerView; phase: PhaseShown; me: string; compact?: boolean; inline?: boolean; action?: ReactNode }) {
   const { view, phase } = props;
@@ -144,6 +161,7 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
               <span className="pile-count">{view.deckCount}</span>
             </div>
           </div>
+          {isPlants(view) && <PlantPile view={view} />}
           {mine && (
             <div className="pile" data-discard={props.me} data-tip="Твой сброс: при равных очках побеждает тот, у кого он больше">
               <div className="pile-card">
@@ -165,7 +183,7 @@ export function Center(props: { view: PlayerView; phase: PhaseShown; me: string;
 
         {isContinents(view) ? (
           <Banks view={view} size="phone" />
-        ) : (
+        ) : isPlants(view) ? null : (
         <div className={`bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
           <div className="bank-title">Кормовая база</div>
           <div className="bank-body">
@@ -237,10 +255,19 @@ export function CenterBar({ view, me, banks = true }: { view: PlayerView; me: st
             </span>
           </span>
         )}
+        {isPlants(view) && (
+          <span className="tbc-pile" data-plant-deck data-tip={`В колоде растений ${view.plants?.deckCount ?? 0} карт`}>
+            <span className="tbc-card plant-pile">{view.plants?.deckCount ? <img src={PLANT_DECK_ART} alt="" draggable={false} /> : <span className="pile-hole" />}</span>
+            <span className="tbc-pile-text">
+              <small>Растения</small>
+              <b>{view.plants?.deckCount ?? 0}</b>
+            </span>
+          </span>
+        )}
       </div>
       {isContinents(view) ? (
         banks && <Banks view={view} size="bar" />
-      ) : (
+      ) : isPlants(view) ? null : (
       <div className={`tbc-bank bank ${feedingLike ? 'on' : 'off'}`} data-bank data-tip={`Кормовая база: ${food}`}>
         <small className="tbc-bank-title">Кормовая база</small>
         <span className="bank-tokens">

@@ -7,7 +7,7 @@
 // the oldest into «+N ещё» (hover / tap unfolds it; the loupe always shows everything). Hover opens the loupe.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { CARD_DEFS, LOC_NAMES, TRAITS, has, isFed, isOff, need, pendingAttack, type Animal, type Cid, type PlayerView, type Remnant, type TraitId } from '@evo/engine';
-import { Token } from '../art/bits';
+import { Shelter, Token } from '../art/bits';
 import { ART_RIGHT, LIZARD, SpecBadge, TraitPic, headTone, traitArt, traitEn } from '../art/print';
 import { TRAIT_COLOR, TraitIcon } from '../art/traits';
 import { useDirector } from '../director/director';
@@ -58,6 +58,8 @@ export function AnimalCard(props: {
   const lessFat = useDirector((s) => live && !!s.hidden[`y${a.id}`]);
   // a blue token still in flight (`fb`) is not shown yet either
   const lessBlue = useDirector((s) => live && !!s.hidden[`fb${a.id}`]);
+  // a shelter token on its way
+  const lessCover = useDirector((s) => live && !!s.hidden[`c${a.id}`]);
   // the attack being shown right now: its target wears the crosshair
   const aimed = useDirector((s) => {
     const e = s.current;
@@ -65,6 +67,7 @@ export function AnimalCard(props: {
     if (e.e === 'attack') return e.target === a.id;
     if (e.e === 'redirected') return e.to === a.id;
     if (e.e === 'ambush') return e.target === a.id;
+    if (e.e === 'plantAttack') return e.target === a.id;
     return false;
   });
   // an Ambush window of mine: the animal taking food wears the crosshair
@@ -114,6 +117,7 @@ export function AnimalCard(props: {
     a.hibernating ? 'sleeping' : '',
     a.shelled ? 'shelled' : '',
     a.paralysed ? 'paralysed' : '',
+    a.drugged ? 'drugged' : '',
     revealed ? 'angler' : '',
     props.target ? `t-${props.target}` : '',
     attacked ? 't-aimed' : '',
@@ -148,7 +152,7 @@ export function AnimalCard(props: {
           fat={t.trait === 'fatTissue' ? (filled ? 'full' : 'empty') : undefined}
           tok={tok - 3}
           bare={bare}
-          off={isOff(a, t.cid) || !!a.paralysed}
+          off={isOff(a, t.cid) || !!a.paralysed || !!a.drugged}
           tumour={isOff(a, t.cid)}
           herd={t.trait === 'herding' ? herd : undefined}
         />
@@ -238,6 +242,17 @@ export function AnimalCard(props: {
             <span className="a-para" data-tip="Стрекательные клетки: до начала следующего хода все свойства не действуют, потребность — 1">
               <img src={traitArt('cnidocytes')} alt="" draggable={false} />
               паралич
+            </span>
+          )}
+          {a.drugged && (
+            <span className="a-para a-drug" data-tip="Лекарственное: накормлено, но до конца фазы питания свойства не действуют">
+              <img src="/cards/plants/traits/officinalis.png" alt="" draggable={false} />
+              дурман
+            </span>
+          )}
+          {a.cover && !lessCover && (
+            <span className="a-cover" data-tip="Убежище: до вымирания никто не может атаковать это животное">
+              <Shelter size={size === 'sm' ? 22 : 28} />
             </span>
           )}
           {secret && !peek && (
@@ -435,7 +450,7 @@ export function TraitStrip(props: {
 }
 
 /** A pair card does not work while one of its animals is paralysed (Cnidocytes). */
-const linkOff = (view: PlayerView, l: Link) => !!view.animals[l.a]?.paralysed || !!view.animals[l.b]?.paralysed;
+const linkOff = (view: PlayerView, l: Link) => [l.a, l.b].some((id) => view.animals[id]?.paralysed || view.animals[id]?.drugged);
 
 const LOC_IN_SHORT: Record<string, string> = { laurasia: 'в Лавразии', gondwana: 'в Гондване', ocean: 'в Океане' };
 
