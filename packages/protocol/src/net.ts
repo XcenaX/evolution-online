@@ -100,7 +100,7 @@ export interface C2S {
   'room:gambler': { gambler: boolean };
   /** `sets` must include 'base'; `sets`, `short` and `gambler` default to what was picked in the lobby. */
   'room:start': { sets?: CardSet[]; short?: boolean; gambler?: boolean };
-  /** Host: turn an absent human seat into a bot (only after the player is gone for a minute). */
+  /** Host, during a game: a bot takes the place of another human for good (they stay as a spectator). */
   'room:replace': { pid: Pid };
   'game:intent': { intent: Intent };
   /** "I am back": a bot that plays for a timed-out human hands the seat back. */

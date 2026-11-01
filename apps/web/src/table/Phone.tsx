@@ -47,6 +47,7 @@ export function PhoneHeader(p: {
   status: Status;
   me: string;
   code?: string;
+  clock?: ReactNode;
   journalOpen: boolean;
   unread: number;
   onJournal(): void;
@@ -71,6 +72,8 @@ export function PhoneHeader(p: {
           <span>{PHASE_SHORT[p.phase]}</span>
         </div>
         <div className="tb-phase">{p.status.text}</div>
+        {/* online: kept empty between clocks, so the table does not jump */}
+        {p.code && <div className="tb-timer">{p.clock}</div>}
       </div>
       <button className={`journal-toggle round ${p.unread > 0 && !p.journalOpen ? 'has-unread' : ''}`} onClick={p.onJournal} aria-label="Журнал">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
@@ -250,7 +253,7 @@ export function OppSheet({ view, pid, me, actor, item, onClose }: { view: Player
 }
 
 /** Full-screen animal: big card, every trait's text, who may attack it; swipe to the neighbours; actions if any. */
-export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: string; actionsOf: (id: Cid) => Intent[] | null; onClose(): void }) {
+export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: string; clock?: ReactNode; actionsOf: (id: Cid) => Intent[] | null; onClose(): void }) {
   const [i, setI] = useState(Math.max(0, p.ids.indexOf(p.start)));
   const labels = useDirector((s) => s.labels);
   const touch = useRef<number | null>(null);
@@ -277,6 +280,7 @@ export function AnimalZoom(p: { view: PlayerView; ids: Cid[]; start: Cid; me: st
           if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
         }}
       >
+        {p.clock !== undefined && <div className="zoom-clock">{p.clock}</div>}
         <div className="azoom-card">
           <AnimalCard a={a} view={p.view} label={labels[id] ?? ''} size="lg" mine={a.owner === p.me} still />
         </div>

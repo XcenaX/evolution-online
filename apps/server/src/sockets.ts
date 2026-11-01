@@ -52,6 +52,14 @@ export function attachSockets(io: EvoServer, rooms: RoomManager) {
     kicked(room, pid) {
       for (const s of [...(members.get(room.code) ?? [])]) {
         if (s.data.pid !== pid) continue;
+        if (room.started) {
+          // the game goes on without them: they may watch it to the end
+          s.data.pid = undefined;
+          room.attach(s.id, null);
+          const u = room.updateFor(null);
+          if (u) s.emit('game', u);
+          continue;
+        }
         exit(s);
         s.emit('error', { code: 'not_in_room', message: 'Хозяин убрал вас из комнаты' });
       }

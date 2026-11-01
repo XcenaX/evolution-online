@@ -17,6 +17,8 @@ export interface GameSource {
   close(): void;
   /** Online only: connection, whose clock is running, room notices. The latest state is replayed to a new subscriber. */
   onStatus?(cb: (s: SourceStatus) => void): () => void;
+  /** Online, the host: a bot takes the place of this player for good. Rejects with a message. */
+  kick?(pid: Pid): Promise<void>;
 }
 
 export interface SourceStatus {
@@ -27,4 +29,6 @@ export interface SourceStatus {
   notice: { text: string; at: number } | null;
   /** The room code (for the «Стол CODE» chip and the invite link). */
   code?: string;
+  /** The players the viewer may kick: other humans, for the host of a running game. */
+  kickable: Pid[];
 }

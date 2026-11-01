@@ -1,6 +1,6 @@
 // The expanded card of a player (ЭСБМ SeatExpanded): avatar, score, number tiles and every animal with the full
 // text of its traits, its food and who may attack it. Opens from the seat plate; Esc / a click outside closes it.
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { LOCS, LOC_NAMES, type Cid, type PlayerView } from '@evo/engine';
@@ -81,6 +81,36 @@ export function SeatExpanded(props: { view: PlayerView; pid: string; me: string;
   );
 }
 
+/** Online, the host: who may be kicked and how (the card and the phone sheet open deep under the table). */
+export const KickContext = createContext<{ pids: string[]; kick(pid: string): Promise<void> } | null>(null);
+
+/** «Выгнать из игры» with a confirmation: a bot takes the seat, there is no way back for the player. */
+function KickButton({ pid, name }: { pid: string; name: string }) {
+  const k = useContext(KickContext);
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!k?.pids.includes(pid)) return null;
+  if (!asking)
+    return (
+      <button type="button" className="btn secondary small sx-kick" onClick={() => setAsking(true)}>
+        Выгнать из игры
+      </button>
+    );
+  return (
+    <div className="tbs-leave">
+      <b>{error ?? `Выгнать: ${name}? Дальше за этим местом играет бот`}</b>
+      <div className="tb-leave-btns">
+        <button type="button" className="btn small" onClick={() => k.kick(pid).catch((e) => setError(String(e)))}>
+          Выгнать
+        </button>
+        <button type="button" className="btn secondary small" onClick={() => setAsking(false)}>
+          Отмена
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Everything about a player: avatar, status, tiles, every animal with the full trait texts (the card and the phone sheet). */
 export function SeatDetails(props: { view: PlayerView; pid: string; me: string; actor: string | null; item?: QueueItem }) {
   const { view, pid } = props;
@@ -121,6 +151,7 @@ export function SeatDetails(props: { view: PlayerView; pid: string; me: string; 
         <small>сброс</small>
       </div>
     </div>
+    <KickButton pid={pid} name={p.name} />
     <div className="sx-body">
       {p.animals.length === 0 && <div className="sx-empty">Животных пока нет.</div>}
       {/* Continents: the animals under the name of their location (Laurasia, Gondwana, the Ocean) */}

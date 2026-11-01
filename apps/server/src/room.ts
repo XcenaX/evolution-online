@@ -53,8 +53,6 @@ export interface Timing {
   awayDefenseMs: number;
   /** Consecutive timeouts after which a bot keeps playing for the human until they come back. */
   autoAfter: number;
-  /** How long a human must be gone before the host may replace them with a bot. */
-  replaceAfterMs: number;
   /** A host gone this long hands the room to another connected human. */
   hostAwayMs: number;
   /** A room nobody is connected to is dropped after this. */
@@ -70,7 +68,6 @@ export const DEFAULT_TIMING: Timing = {
   awayTurnMs: 45_000,
   awayDefenseMs: 15_000,
   autoAfter: 2,
-  replaceAfterMs: 60_000,
   hostAwayMs: 30_000,
   emptyRoomMs: 30 * 60_000,
 };
@@ -83,7 +80,7 @@ export interface RoomHooks {
   notice(room: Room, text: string): void;
   /** Something worth saving changed. */
   changed(room: Room): void;
-  /** A human seat was removed by the host: drop that player's sockets from the room. */
+  /** A human seat was taken by the host: drop that player's sockets from a lobby, make them spectators of a game. */
   kicked(room: Room, pid: Pid): void;
 }
 
@@ -318,14 +315,13 @@ export class Room {
     this.hooks.room(this);
   }
 
-  /** Host: an absent human gives their place to a bot. */
+  /** Host: a bot takes the place of another human for good, whether they are connected or not. */
   replace(by: Pid | null, pid: Pid) {
     this.requireHost(by);
     if (!this.started) throw new RoomError('not_started', 'Игра ещё не началась');
+    if (pid === by) throw new RoomError('bad_request', 'Своё место отдать нельзя');
     const seat = this.seat(pid);
     if (!seat || seat.bot) throw new RoomError('bad_request', 'Нет такого игрока');
-    if (this.isConnected(pid) || seat.goneAt === null || Date.now() - seat.goneAt < this.timing.replaceAfterMs)
-      throw new RoomError('busy', 'Игрок ещё может вернуться');
     this.becomeBot(seat);
   }
 
@@ -334,8 +330,11 @@ export class Room {
     seat.tokenHash = null;
     seat.auto = seat.runAuto = false;
     seat.goneAt = null;
-    this.say(`${seat.name} ушёл — на его место встал бот`);
+    // the same flag a restored game gets from its seats
+    this.state = this.state && { ...this.state, players: this.state.players.map((p) => (p.id === seat.pid ? { ...p, isBot: true } : p)) };
+    this.say(`${seat.name} выходит из игры — дальше играет бот`);
     this.touch();
+    this.hooks.kicked(this, seat.pid);
     this.schedule();
     this.hooks.room(this);
   }
