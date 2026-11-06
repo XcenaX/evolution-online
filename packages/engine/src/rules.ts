@@ -173,8 +173,9 @@ const predatorCards = (s: GameState, pred: Animal): number => {
 export function blockers(s: GameState, pred: Animal, target: Animal, o: AttackOpts = {}): TraitId[] | null {
   // a shelter token stops any attack, Intellect or not
   if (pred.id === target.id || !has(pred, 'carnivorous') || !sameLocation(s, pred, target) || target.cover) return null;
-  // a swimming predator hunts only swimmers: its own limit, no target trait to ignore
-  if (swims(pred) && !swims(target)) return null;
+  // a swimming predator hunts only swimmers: its own limit, no target trait to ignore (⚖️ house rule: with Migration it
+  // hunts anybody of its location)
+  if (swims(pred) && !swims(target) && !has(pred, 'migration')) return null;
   const out: TraitId[] = [];
   if (has(target, 'big') && !has(pred, 'big')) out.push('big');
   if (swims(target) && !swims(pred)) out.push('swimming');

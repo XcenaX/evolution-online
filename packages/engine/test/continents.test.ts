@@ -183,6 +183,23 @@ describe('The Ocean', () => {
     expect(canAttack(s, s.animals[lp], s.animals[lv])).toBe(false);
     expect(scoreOf(s, 'B')).toMatchObject({ animals: 3, traits: 1, ocean: 1, total: 3 * 2 + 1 + 1 });
   });
+
+  it('⚖️ a swimming predator with Migration hunts anybody of its location (house rule)', () => {
+    const s = continents(feedingAt(table(2), { gondwana: 3 }));
+    const mp = animal(s, 'A', ['carnivorous', 'migration', 'swimming'], 'gondwana');
+    const sp = animal(s, 'A', ['carnivorous', 'swimming'], 'gondwana');
+    const lv = animal(s, 'B', [], 'gondwana');
+    const sw = animal(s, 'B', ['swimming'], 'gondwana');
+    const big = animal(s, 'B', ['big'], 'gondwana');
+    const far = animal(s, 'B', [], 'laurasia');
+    expect(canAttack(s, s.animals[mp], s.animals[lv])).toBe(true);
+    expect(canAttack(s, s.animals[mp], s.animals[sw])).toBe(true);
+    // the other defences still hold, and so do the locations
+    expect(canAttack(s, s.animals[mp], s.animals[big])).toBe(false);
+    expect(canAttack(s, s.animals[mp], s.animals[far])).toBe(false);
+    // without Migration a swimmer still hunts only swimmers
+    expect(canAttack(s, s.animals[sp], s.animals[lv])).toBe(false);
+  });
 });
 
 describe('Extinction and the deal', () => {
@@ -451,14 +468,26 @@ describe('Migration', () => {
     expect(s.animals[o].traits).toContainEqual({ cid: sw, trait: 'swimming' });
     expect(s.players[0].discard).not.toContain(sw);
     expect(events(s, 'moved')[0]).toMatchObject({ from: 'ocean', to: 'laurasia', via: 'migration', card: sw, swim: 'taken' });
-    // next turn: a swimmer on a continent may only go back to the Ocean
+    // next turn: ⚖️ house rule, a swimmer with Migration goes back to the Ocean or on to the other continent
     s.animals[o].migrated = false;
     s = feedingAt(s, { laurasia: 1 }, 0);
-    expect(migrationTargets(s, s.animals[o])).toEqual(['ocean']);
+    expect(migrationTargets(s, s.animals[o])).toEqual(['ocean', 'gondwana']);
     s = run(s, { t: 'migrate', by: 'A', animal: o, to: 'ocean' });
     expect(s.animals[o].loc).toBe('ocean');
     expect(traitsOf(s, o)).toEqual(['migration']);
     expect(s.players[0].discard).toContain(sw);
+  });
+
+  it('⚖️ a swimmer with Migration crosses between the continents and keeps its Swimming card (house rule)', () => {
+    let s = continents(feedingAt(table(2), { laurasia: 2, gondwana: 2 }));
+    const m = animal(s, 'A', ['migration', 'swimming'], 'laurasia');
+    const sw = cidOf(s, m, 'swimming');
+    animal(s, 'B', [], 'gondwana');
+    expect(migrationTargets(s, s.animals[m])).toEqual(['ocean', 'gondwana']);
+    s = run(s, { t: 'migrate', by: 'A', animal: m, to: 'gondwana' });
+    expect(s.animals[m].loc).toBe('gondwana');
+    expect(s.animals[m].traits).toContainEqual({ cid: sw, trait: 'swimming' });
+    expect(s.players[0].discard).not.toContain(sw);
   });
 
   it('Flight with 1–2 trait cards migrates between the continents like Migration', () => {

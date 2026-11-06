@@ -519,8 +519,9 @@ export function migrationTargets(s: GameState, a: Animal): Loc[] {
   const otherContinent: Loc = a.loc === 'laurasia' ? 'gondwana' : 'laurasia';
   // out of the Ocean only with Migration, taking a Swimming card from the owner's discard
   if (a.loc === 'ocean') return mig && swimCardIn(s, a.owner) !== undefined && regenAllows(s, a, 'swimming') ? ['laurasia', 'gondwana'] : [];
-  // a swimmer on a continent migrates back to the Ocean; only flying it may skip the Ocean
-  if (has(a, 'swimming')) return [...(mig ? (['ocean'] as Loc[]) : []), ...(fly ? [otherContinent] : [])];
+  // a swimmer on a continent migrates back to the Ocean or (⚖️ house rule) on to the other continent, keeping its
+  // Swimming card; flying, it reaches only the other continent
+  if (has(a, 'swimming')) return mig ? ['ocean', otherContinent] : fly ? [otherContinent] : [];
   return [otherContinent];
 }
 
